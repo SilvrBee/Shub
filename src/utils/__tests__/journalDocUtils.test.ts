@@ -16,7 +16,7 @@ import {
 import { JournalDayStat, JournalDocConnection } from '../../types/dashboard';
 
 describe('extractGoogleDocId & buildGoogleDocUrl', () => {
-  it('extracts Google Doc IDs from standard share/edit URLs, account-scoped URLs, and raw IDs', () => {
+  it('extracts Google Doc IDs from standard share/edit URLs, domain-scoped URLs, Drive links, and raw IDs while rejecting publish URLs', () => {
     expect(
       extractGoogleDocId('https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz123456/edit#heading=h.123')
     ).toBe('1AbCdEfGhIjKlMnOpQrStUvWxYz123456');
@@ -24,6 +24,22 @@ describe('extractGoogleDocId & buildGoogleDocUrl', () => {
     expect(
       extractGoogleDocId('https://docs.google.com/document/u/0/d/doc_id-9876543210/view')
     ).toBe('doc_id-9876543210');
+
+    expect(
+      extractGoogleDocId('https://docs.google.com/a/example.com/document/u/1/d/workspaceDocId_12345/edit')
+    ).toBe('workspaceDocId_12345');
+
+    expect(
+      extractGoogleDocId('https://drive.google.com/file/d/driveDocId_123456789/view?usp=sharing')
+    ).toBe('driveDocId_123456789');
+
+    expect(
+      extractGoogleDocId('https://drive.google.com/open?id=openDocId_123456789')
+    ).toBe('openDocId_123456789');
+
+    expect(
+      extractGoogleDocId('https://docs.google.com/document/d/e/2PACX-1vR9xyz1234567890/pub')
+    ).toBeNull();
 
     expect(extractGoogleDocId('1AbCdEfGhIjKlMnOpQrStUvWxYz123456')).toBe(
       '1AbCdEfGhIjKlMnOpQrStUvWxYz123456'
@@ -44,13 +60,22 @@ describe('extractGoogleDocId & buildGoogleDocUrl', () => {
 });
 
 describe('parseJournalHeadingDate & extractMonthFromTabTitle', () => {
-  it('parses Nov 22, 22 Nov, Nov 22, 2026, full month names, and ordinals using docYear', () => {
+  it('parses Nov 22, 22 Nov, Nov 22, 2026, weekdays, ISO dates, and ordinals using docYear', () => {
     expect(parseJournalHeadingDate('Nov 22', 2026)).toBe('2026-11-22');
     expect(parseJournalHeadingDate('22 Nov', 2026)).toBe('2026-11-22');
     expect(parseJournalHeadingDate('Nov 22, 2026', 2026)).toBe('2026-11-22');
     expect(parseJournalHeadingDate('November 22nd, 2025', 2026)).toBe('2026-11-22');
     expect(parseJournalHeadingDate('22nd Nov 2026:', 2026)).toBe('2026-11-22');
     expect(parseJournalHeadingDate('Sept 5', 2026)).toBe('2026-09-05');
+    expect(parseJournalHeadingDate('Sun, Nov 22', 2026)).toBe('2026-11-22');
+    expect(parseJournalHeadingDate('Nov 22 (Sunday)', 2026)).toBe('2026-11-22');
+    expect(parseJournalHeadingDate('2026-11-22', 2026)).toBe('2026-11-22');
+    expect(
+      parseJournalHeadingDate('Nov 22 — Morning walk', 2026, { allowTrailingNote: true })
+    ).toBe('2026-11-22');
+    expect(
+      parseJournalHeadingDate('Nov 22 was a busy day.', 2026, { allowTrailingNote: false })
+    ).toBeNull();
   });
 
   it('validates calendar dates including leap days and rejects non-date headings', () => {
@@ -63,6 +88,7 @@ describe('parseJournalHeadingDate & extractMonthFromTabTitle', () => {
 
   it('extracts month index (1..12) from tab titles', () => {
     expect(extractMonthFromTabTitle('November 2026')).toBe(11);
+    expect(extractMonthFromTabTitle('Nov2026')).toBe(11);
     expect(extractMonthFromTabTitle('01 - Jan')).toBe(1);
     expect(extractMonthFromTabTitle('Overview')).toBeNull();
   });
@@ -192,6 +218,159 @@ describe('parseGoogleDocJournal', () => {
     expect(stats).toHaveLength(1);
     expect((stats[0] as unknown as Record<string, unknown>).snippet).toBeUndefined();
     expect((stats[0] as unknown as Record<string, unknown>).content).toBeUndefined();
+  });
+
+  it('parses styled-text NORMAL_TEXT headings, soft breaks, @date smart chips, bold sublabels, and diagnostics across month tabs', () => {
+    const docWithMixedHeadings = {
+      documentId: 'doc_mixed_2026',
+      title: 'Journal 2026',
+      tabs: [
+        {
+          tabProperties: { tabId: 't.nov', title: 'November' },
+          documentTab: {
+            body: {
+              content: [
+                // Bold styled NORMAL_TEXT heading (not HEADING_1..6)
+                {
+                  paragraph: {
+                    paragraphStyle: { namedStyleType: 'NORMAL_TEXT' },
+                    elements: [
+                      {
+                        textRun: {
+                          content: 'Nov 22 — Late night reflection\n',
+                          textStyle: { bold: true },
+                        },
+                      },
+                    ],
+                  },
+                },
+                // Bold non-date sublabel inside entry must NOT end the active day
+                {
+                  paragraph: {
+                    paragraphStyle: { namedStyleType: 'NORMAL_TEXT' },
+                    elements: [
+                      {
+                        textRun: {
+                          content: 'Gratitude:\n',
+                          textStyle: { bold: true },
+                        },
+                      },
+                    ],
+                  },
+                },
+                makePara('Quiet rain outside.'),
+                // Larger font styled heading + Shift+Enter (\u000b) soft break in same paragraph
+                {
+                  paragraph: {
+                    paragraphStyle: { namedStyleType: 'NORMAL_TEXT' },
+                    elements: [
+                      {
+                        textRun: {
+                          content: 'Nov 23\u000b',
+                          textStyle: { fontSize: { magnitude: 15, unit: 'PT' } },
+                        },
+                      },
+                      {
+                        textRun: {
+                          content: 'Woke up early for a run.\n',
+                        },
+                      },
+                    ],
+                  },
+                },
+                // Standalone unstyled NORMAL_TEXT date line ("Nov 24")
+                makePara('Nov 24'),
+                makePara('Nov 22 was mentioned in this normal sentence and should stay prose.'),
+                // @date smart chip heading
+                {
+                  paragraph: {
+                    paragraphStyle: { namedStyleType: 'NORMAL_TEXT' },
+                    elements: [
+                      {
+                        dateElement: {
+                          dateElementProperties: {
+                            displayText: 'Nov 25, 2026',
+                            timestamp: '2026-11-25T00:00:00Z',
+                          },
+                        },
+                      },
+                      { textRun: { content: '\n' } },
+                    ],
+                  },
+                },
+                makePara('Smart chip day works cleanly.'),
+              ],
+            },
+          },
+        },
+        {
+          tabProperties: { tabId: 't.dec', title: 'Dec' },
+          documentTab: {
+            body: {
+              content: [
+                // Tab-day-only structural heading inside December tab
+                makeHeading('Day 2', 'h.dec2', 2),
+                makePara('First snow of the season.'),
+              ],
+            },
+          },
+        },
+      ],
+    };
+
+    const parsed = parseGoogleDocJournal(docWithMixedHeadings, 2026);
+    expect(parsed.stats.map((s) => s.dateKey)).toEqual([
+      '2026-11-22',
+      '2026-11-23',
+      '2026-11-24',
+      '2026-11-25',
+      '2026-12-02',
+    ]);
+    // Nov 22 includes "Gratitude:" + "Quiet rain outside." (4 words, 2 paragraphs)
+    expect(parsed.stats[0].paragraphs).toBe(2);
+    expect(parsed.stats[0].words).toBe(4);
+    expect(parsed.stats[0].tabId).toBe('t.nov');
+    // Nov 23 soft-break split heading from body
+    expect(parsed.stats[1].words).toBe(6);
+    // Nov 24 kept "Nov 22 was mentioned..." as prose rather than switching back to Nov 22
+    expect(parsed.stats[2].words).toBe(12);
+    // Nov 25 smart chip
+    expect(parsed.stats[3].words).toBe(5);
+    // Dec 2 from "Day 2" inside Dec tab
+    expect(parsed.stats[4].tabId).toBe('t.dec');
+
+    expect(parsed.diagnostics.tabsVisited).toBe(2);
+    expect(parsed.diagnostics.dateHeadingsFound).toBe(5);
+    expect(parsed.diagnostics.nonEmptyEntriesCount).toBe(5);
+    expect(parsed.diagnostics.detectedTitleYear).toBe(2026);
+    expect(parsed.diagnostics.explicitHeadingYears).toEqual([2026]);
+  });
+
+  it('reports zero dateHeadingsFound in diagnostics when doc has paragraphs but no recognizable date headings', () => {
+    const emptyOfDatesDoc = {
+      documentId: 'doc_no_dates',
+      title: 'Journal 2025',
+      tabs: [
+        {
+          tabProperties: { tabId: 't.main', title: 'Notes' },
+          documentTab: {
+            body: {
+              content: [
+                makeHeading('Random Ideas', 'h.1', 1),
+                makePara('Just some unstructured notes without date headings.'),
+              ],
+            },
+          },
+        },
+      ],
+    };
+
+    const parsed = parseGoogleDocJournal(emptyOfDatesDoc, 2026);
+    expect(parsed.stats).toEqual([]);
+    expect(parsed.diagnostics.tabsVisited).toBe(1);
+    expect(parsed.diagnostics.paragraphsVisited).toBe(2);
+    expect(parsed.diagnostics.dateHeadingsFound).toBe(0);
+    expect(parsed.diagnostics.detectedTitleYear).toBe(2025);
   });
 });
 

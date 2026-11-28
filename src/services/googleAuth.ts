@@ -222,15 +222,58 @@ async function clearStoredToken(): Promise<void> {
   }
 }
 
-function buildGoogleProvider(loginHint?: string | null): GoogleAuthProvider {
+export const DOCS_READONLY_SCOPE = 'https://www.googleapis.com/auth/documents.readonly';
+export const DOCS_FULL_SCOPE = 'https://www.googleapis.com/auth/documents';
+
+function buildGoogleProvider(
+  loginHint?: string | null,
+  forceConsent = false
+): GoogleAuthProvider {
   const provider = new GoogleAuthProvider();
   for (const scope of SCOPES) {
     provider.addScope(scope);
   }
+  const customParams: Record<string, string> = {
+    include_granted_scopes: 'true',
+  };
   if (loginHint) {
-    provider.setCustomParameters({ login_hint: loginHint });
+    customParams.login_hint = loginHint;
   }
+  if (forceConsent) {
+    customParams.prompt = 'consent';
+  }
+  provider.setCustomParameters(customParams);
   return provider;
+}
+
+export interface GoogleTokenInspection {
+  valid: boolean;
+  scopes: string[];
+  hasDocsScope: boolean;
+}
+
+export async function inspectGoogleAccessToken(
+  token: string
+): Promise<GoogleTokenInspection | null> {
+  if (!token) return null;
+  try {
+    const res = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(token)}`
+    );
+    if (res.status === 400 || res.status === 401) {
+      return { valid: false, scopes: [], hasDocsScope: false };
+    }
+    if (!res.ok) return null;
+    const data = (await res.json()) as { scope?: string };
+    const scopes = typeof data.scope === 'string'
+      ? data.scope.split(/\s+/).filter(Boolean)
+      : [];
+    const hasDocsScope =
+      scopes.includes(DOCS_READONLY_SCOPE) || scopes.includes(DOCS_FULL_SCOPE);
+    return { valid: true, scopes, hasDocsScope };
+  } catch {
+    return null;
+  }
 }
 
 let isSigningIn = false;
@@ -272,9 +315,13 @@ export const initAuth = (
   };
 };
 
-export const googleSignIn = async (loginHint?: string | null): Promise<{
+export const googleSignIn = async (
+  loginHint?: string | null,
+  options?: { forceConsent?: boolean }
+): Promise<{
   user: User;
   accessToken: string;
+  hasDocsScope: boolean | null;
 }> => {
   if (!auth) {
     throw new Error(authInitError || 'Google Sign-In is unavailable in this environment.');
@@ -283,14 +330,23 @@ export const googleSignIn = async (loginHint?: string | null): Promise<{
   try {
     isSigningIn = true;
     const hint = loginHint || auth.currentUser?.email || undefined;
-    const result = await signInWithPopup(auth, buildGoogleProvider(hint));
+    const result = await signInWithPopup(
+      auth,
+      buildGoogleProvider(hint, Boolean(options?.forceConsent))
+    );
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
       throw new Error('Unable to obtain Google access token. Please try again.');
     }
     cachedAccessToken = credential.accessToken;
     void saveStoredToken(result.user.uid, cachedAccessToken);
-    return { user: result.user, accessToken: cachedAccessToken };
+
+    const inspection = await inspectGoogleAccessToken(cachedAccessToken);
+    return {
+      user: result.user,
+      accessToken: cachedAccessToken,
+      hasDocsScope: inspection ? inspection.hasDocsScope : null,
+    };
   } catch (err) {
     const code = (err as { code?: string })?.code;
     if (code === 'auth/unauthorized-domain') {

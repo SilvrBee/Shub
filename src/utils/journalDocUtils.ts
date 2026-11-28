@@ -69,11 +69,30 @@ export function extractGoogleDocId(input: string): string | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
 
-  const urlMatch = trimmed.match(
-    /docs\.google\.com\/document\/(?:u\/\d+\/)?d\/([a-zA-Z0-9_-]{10,200})/i
+  // Published-to-web URLs (/document/d/e/2PACX-...) use a publish token rather than a Docs API documentId.
+  if (/docs\.google\.com\/(?:a\/[^/]+\/)?document\/(?:u\/\d+\/)?d\/e\//i.test(trimmed)) {
+    return null;
+  }
+
+  const docsMatch = trimmed.match(
+    /docs\.google\.com\/(?:a\/[^/]+\/)?document\/(?:u\/\d+\/)?d\/([a-zA-Z0-9_-]{10,200})/i
   );
-  if (urlMatch?.[1]) {
-    return urlMatch[1];
+  if (docsMatch?.[1]) {
+    return docsMatch[1];
+  }
+
+  const driveFileMatch = trimmed.match(
+    /drive\.google\.com\/(?:a\/[^/]+\/)?(?:u\/\d+\/)?file\/d\/([a-zA-Z0-9_-]{10,200})/i
+  );
+  if (driveFileMatch?.[1]) {
+    return driveFileMatch[1];
+  }
+
+  const driveOpenMatch = trimmed.match(
+    /(?:drive|docs)\.google\.com\/.*[?&]id=([a-zA-Z0-9_-]{10,200})/i
+  );
+  if (driveOpenMatch?.[1]) {
+    return driveOpenMatch[1];
   }
 
   if (/^https?:\/\//i.test(trimmed)) {
@@ -98,6 +117,13 @@ export function buildGoogleDocUrl(
   return `https://docs.google.com/document/d/${cleanId}/edit${tabQuery}${headingHash}`;
 }
 
+export function detectYearFromText(text: string): number | null {
+  const matches = text.match(/\b(19\d{2}|20\d{2}|21\d{2})\b/g);
+  if (!matches || matches.length === 0) return null;
+  const yr = Number(matches[0]);
+  return Number.isInteger(yr) && yr >= 1900 && yr <= 2200 ? yr : null;
+}
+
 function isValidCalendarDate(year: number, month: number, day: number): boolean {
   if (!Number.isInteger(year) || year < 1900 || year > 2200) return false;
   if (!Number.isInteger(month) || month < 1 || month > 12) return false;
@@ -110,56 +136,169 @@ function isValidCalendarDate(year: number, month: number, day: number): boolean 
   );
 }
 
-/**
- * Parses a journal heading into YYYY-MM-DD using `docYear` as the authoritative year.
- * Tolerates "Nov 22", "22 Nov", "Nov 22, 2026", "November 22nd", "22 November 2026", etc.
- * Non-date headings return null and are ignored.
- */
-export function parseJournalHeadingDate(
+const WEEKDAY_TOKEN_PATTERN =
+  '(?:monday|mon|tuesday|tues|tue|wednesday|wed|thursday|thurs|thu|friday|fri|saturday|sat|sunday|sun)';
+
+export interface ParseJournalHeadingOptions {
+  allowTrailingNote?: boolean;
+  allowTabDayOnly?: boolean;
+  fallbackMonth?: number | null;
+}
+
+interface InternalHeadingParseResult {
+  dateKey: string;
+  explicitYear: number | null;
+}
+
+function parseJournalHeadingInternal(
   headingText: string,
-  docYear: number
-): string | null {
+  docYear: number,
+  options?: ParseJournalHeadingOptions
+): InternalHeadingParseResult | null {
   if (!Number.isInteger(docYear) || docYear < 1900 || docYear > 2200) return null;
-  const cleaned = headingText
+
+  let cleaned = headingText
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
+    // Strip optional leading bullet/emoji markers and trailing punctuation
+    .replace(/^[\s•·*#@\-–—📅📝✨]+\s*/gu, '')
     .replace(/[:.\-–—]+$/g, '')
     .trim();
 
   if (!cleaned) return null;
 
+  // Strip optional leading weekday: "Sun, Nov 22", "Sunday - Nov 22"
+  cleaned = cleaned
+    .replace(new RegExp(`^${WEEKDAY_TOKEN_PATTERN}\\.?\\s*[,\\-–—:|]?\\s+`, 'i'), '')
+    .trim();
+
+  // Strip optional trailing weekday in parens or after comma/dash: "Nov 22 (Sun)", "Nov 22, Sunday"
+  cleaned = cleaned
+    .replace(new RegExp(`\\s*[,(]\\s*${WEEKDAY_TOKEN_PATTERN}\\.?\\)?$`, 'i'), '')
+    .replace(new RegExp(`\\s*[\\-–—]\\s*${WEEKDAY_TOKEN_PATTERN}\\.?$`, 'i'), '')
+    .trim();
+
+  if (!cleaned) return null;
+
+  const trailingNoteSuffix = options?.allowTrailingNote
+    ? '(?:\\s*(?:[-–—:|]|\\([^)]*\\))\\s*.*)?'
+    : '';
+
   let monthNum: number | undefined;
   let dayNum: number | undefined;
+  let explicitYear: number | null = null;
 
   // Format A: "Nov 22", "Nov. 22", "Nov 22nd", "Nov 22, 2026", "November 22 2026"
   const monthFirst = cleaned.match(
-    /^([A-Za-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s*,?\s*(\d{4}))?$/i
+    new RegExp(
+      `^([A-Za-z]+)\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s*,?\\s*(\\d{4}))?${trailingNoteSuffix}$`,
+      'i'
+    )
   );
-  if (monthFirst) {
-    monthNum = MONTH_ALIASES[monthFirst[1].toLowerCase()];
+  const monthFirstAlias = monthFirst ? MONTH_ALIASES[monthFirst[1].toLowerCase()] : undefined;
+
+  // Format B: "22 Nov", "22nd Nov", "22 of November", "22 Nov 2026", "22 November, 2026"
+  const dayFirst = cleaned.match(
+    new RegExp(
+      `^(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?([A-Za-z]+)\\.?(?:\\s*,?\\s*(\\d{4}))?${trailingNoteSuffix}$`,
+      'i'
+    )
+  );
+  const dayFirstAlias = dayFirst ? MONTH_ALIASES[dayFirst[2].toLowerCase()] : undefined;
+
+  if (monthFirst && monthFirstAlias) {
+    monthNum = monthFirstAlias;
     dayNum = Number(monthFirst[2]);
+    if (monthFirst[3]) explicitYear = Number(monthFirst[3]);
+  } else if (dayFirst && dayFirstAlias) {
+    dayNum = Number(dayFirst[1]);
+    monthNum = dayFirstAlias;
+    if (dayFirst[3]) explicitYear = Number(dayFirst[3]);
   } else {
-    // Format B: "22 Nov", "22nd Nov", "22 Nov 2026", "22 November, 2026"
-    const dayFirst = cleaned.match(
-      /^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)\.?(?:\s*,?\s*(\d{4}))?$/i
+    // Format C: ISO date "2026-11-22" or "2026/11/22"
+    const isoMatch = cleaned.match(
+      new RegExp(`^(\\d{4})[-/](\\d{1,2})[-/](\\d{1,2})${trailingNoteSuffix}$`)
     );
-    if (dayFirst) {
-      dayNum = Number(dayFirst[1]);
-      monthNum = MONTH_ALIASES[dayFirst[2].toLowerCase()];
+    if (isoMatch) {
+      explicitYear = Number(isoMatch[1]);
+      monthNum = Number(isoMatch[2]);
+      dayNum = Number(isoMatch[3]);
+    } else {
+      // Format D: Slash/dash numeric "11/22", "22/11", "11/22/2026"
+      const slashMatch = cleaned.match(
+        new RegExp(
+          `^(\\d{1,2})[/-](\\d{1,2})(?:[/-](\\d{2,4}))?${trailingNoteSuffix}$`
+        )
+      );
+      if (slashMatch) {
+        const p1 = Number(slashMatch[1]);
+        const p2 = Number(slashMatch[2]);
+        if (slashMatch[3]) {
+          const rawY = Number(slashMatch[3]);
+          explicitYear = rawY < 100 ? 2000 + rawY : rawY;
+        }
+        if (p1 > 12 && p2 >= 1 && p2 <= 12) {
+          dayNum = p1;
+          monthNum = p2;
+        } else if (p2 > 12 && p1 >= 1 && p1 <= 12) {
+          monthNum = p1;
+          dayNum = p2;
+        } else if (options?.fallbackMonth && p1 === options.fallbackMonth) {
+          monthNum = p1;
+          dayNum = p2;
+        } else if (options?.fallbackMonth && p2 === options.fallbackMonth) {
+          dayNum = p1;
+          monthNum = p2;
+        } else if (p1 >= 1 && p1 <= 12 && p2 >= 1 && p2 <= 31) {
+          monthNum = p1;
+          dayNum = p2;
+        }
+      } else if (options?.allowTabDayOnly && options.fallbackMonth) {
+        // Format E: "22", "22nd", "Day 22" inside a known month tab (e.g., "November")
+        const tabDayMatch = cleaned.match(
+          new RegExp(`^(?:day\\s+)?(\\d{1,2})(?:st|nd|rd|th)?${trailingNoteSuffix}$`, 'i')
+        );
+        if (tabDayMatch) {
+          monthNum = options.fallbackMonth;
+          dayNum = Number(tabDayMatch[1]);
+        }
+      }
     }
   }
 
   if (!monthNum || !dayNum) return null;
   if (!isValidCalendarDate(docYear, monthNum, dayNum)) return null;
 
-  return `${String(docYear).padStart(4, '0')}-${String(monthNum).padStart(2, '0')}-${String(
-    dayNum
-  ).padStart(2, '0')}`;
+  return {
+    dateKey: `${String(docYear).padStart(4, '0')}-${String(monthNum).padStart(2, '0')}-${String(
+      dayNum
+    ).padStart(2, '0')}`,
+    explicitYear:
+      explicitYear && explicitYear >= 1900 && explicitYear <= 2200 ? explicitYear : null,
+  };
+}
+
+/**
+ * Parses a journal heading into YYYY-MM-DD using `docYear` as the authoritative year.
+ * Tolerates "Nov 22", "22 Nov", "Nov 22, 2026", "November 22nd", "Sun, Nov 22", "2026-11-22", etc.
+ * Non-date headings return null and are ignored.
+ */
+export function parseJournalHeadingDate(
+  headingText: string,
+  docYear: number,
+  options?: ParseJournalHeadingOptions
+): string | null {
+  return parseJournalHeadingInternal(headingText, docYear, options)?.dateKey ?? null;
 }
 
 export function extractMonthFromTabTitle(title: string): number | null {
-  const cleaned = title.replace(/\s+/g, ' ').trim().toLowerCase();
+  const cleaned = title
+    .replace(/([a-z])(\d)/gi, '$1 $2')
+    .replace(/(\d)([a-z])/gi, '$1 $2')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
   if (!cleaned) return null;
 
   const words = cleaned.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
@@ -171,17 +310,39 @@ export function extractMonthFromTabTitle(title: string): number | null {
   return null;
 }
 
+interface DocsTextStyle {
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  fontSize?: {
+    magnitude?: number;
+    unit?: string;
+  };
+  foregroundColor?: unknown;
+}
+
 interface DocsTextRun {
   content?: string;
+  textStyle?: DocsTextStyle;
+}
+
+interface DocsDateElement {
+  dateElementProperties?: {
+    displayText?: string;
+    timestamp?: string;
+  };
 }
 
 interface DocsParagraphElement {
   textRun?: DocsTextRun;
   richLink?: { richLinkProperties?: { title?: string } };
+  dateElement?: DocsDateElement;
+  person?: { personProperties?: { name?: string } };
 }
 
 interface DocsParagraph {
   elements?: DocsParagraphElement[];
+  bullet?: unknown;
   paragraphStyle?: {
     namedStyleType?: string;
     headingId?: string;
@@ -221,22 +382,97 @@ interface DocsDocumentShape {
   tabs?: DocsTab[];
 }
 
-function extractParagraphRawText(paragraph: DocsParagraph | undefined): string {
-  if (!paragraph?.elements) return '';
-  let out = '';
-  for (const el of paragraph.elements) {
-    if (typeof el.textRun?.content === 'string') {
-      out += el.textRun.content;
-    } else if (typeof el.richLink?.richLinkProperties?.title === 'string') {
-      out += el.richLink.richLinkProperties.title;
-    }
-  }
-  return out.replace(/\r?\n$/g, '');
+interface ParagraphLogicalLine {
+  text: string;
+  isStyledHeading: boolean;
 }
 
-function isHeadingStyle(namedStyleType: string | undefined): boolean {
-  if (!namedStyleType) return false;
-  return /^HEADING_[1-6]$/.test(namedStyleType);
+function isHeadingTextStyle(style: DocsTextStyle | undefined): boolean {
+  if (!style) return false;
+  if (style.bold) return true;
+  if (style.underline) return true;
+  const fontMag = style.fontSize?.magnitude;
+  if (typeof fontMag === 'number' && fontMag >= 12) return true;
+  if (style.foregroundColor) return true;
+  return false;
+}
+
+function extractParagraphLines(paragraph: DocsParagraph | undefined): ParagraphLogicalLine[] {
+  if (!paragraph?.elements) return [];
+
+  interface Segment {
+    text: string;
+    styled: boolean;
+  }
+
+  const lines: Segment[][] = [[]];
+
+  const pushSegment = (text: string, styled: boolean) => {
+    // Google Docs uses \u000b (Shift+Enter) for soft line breaks inside a paragraph
+    const parts = text.split(/\u000b|\r?\n/);
+    for (let i = 0; i < parts.length; i += 1) {
+      if (i > 0) {
+        lines.push([]);
+      }
+      if (parts[i]) {
+        lines[lines.length - 1].push({ text: parts[i], styled });
+      }
+    }
+  };
+
+  for (const el of paragraph.elements) {
+    if (typeof el.textRun?.content === 'string') {
+      pushSegment(el.textRun.content, isHeadingTextStyle(el.textRun.textStyle));
+    } else if (typeof el.dateElement?.dateElementProperties?.displayText === 'string') {
+      pushSegment(el.dateElement.dateElementProperties.displayText, true);
+    } else if (typeof el.richLink?.richLinkProperties?.title === 'string') {
+      pushSegment(el.richLink.richLinkProperties.title, false);
+    } else if (typeof el.person?.personProperties?.name === 'string') {
+      pushSegment(el.person.personProperties.name, false);
+    }
+  }
+
+  const result: ParagraphLogicalLine[] = [];
+  for (const segs of lines) {
+    const raw = segs.map((s) => s.text).join('');
+    // Ignore trailing empty newline segment produced by Google Docs paragraph-terminating "\n"
+    if (!raw && result.length > 0 && segs === lines[lines.length - 1]) {
+      continue;
+    }
+    const trimmed = raw.trim();
+    let totalNonWsChars = 0;
+    let styledNonWsChars = 0;
+    for (const seg of segs) {
+      const nonWs = seg.text.replace(/\s+/g, '').length;
+      if (nonWs > 0) {
+        totalNonWsChars += nonWs;
+        if (seg.styled) styledNonWsChars += nonWs;
+      }
+    }
+    const isStyledHeading =
+      trimmed.length > 0 &&
+      trimmed.length <= 100 &&
+      totalNonWsChars > 0 &&
+      styledNonWsChars === totalNonWsChars;
+
+    result.push({
+      text: raw,
+      isStyledHeading,
+    });
+  }
+
+  if (result.length === 0) {
+    result.push({ text: '', isStyledHeading: false });
+  }
+  return result;
+}
+
+function isStructuralHeadingStyle(paragraphStyle: DocsParagraph['paragraphStyle']): boolean {
+  if (!paragraphStyle) return false;
+  if (paragraphStyle.headingId) return true;
+  const named = paragraphStyle.namedStyleType;
+  if (!named) return false;
+  return /^HEADING_[1-6]$/.test(named) || named === 'TITLE' || named === 'SUBTITLE';
 }
 
 function countWordsInText(text: string): number {
@@ -258,6 +494,17 @@ function buildLiveSnippet(paragraphs: string[], maxLen = 200): string {
   return `${flat.slice(0, maxLen - 1).trimEnd()}…`;
 }
 
+export interface JournalParseDiagnostics {
+  tabsVisited: number;
+  paragraphsVisited: number;
+  structuralHeadingsFound: number;
+  styledHeadingsFound: number;
+  dateHeadingsFound: number;
+  nonEmptyEntriesCount: number;
+  detectedTitleYear: number | null;
+  explicitHeadingYears: number[];
+}
+
 export interface ParsedGoogleDocJournal {
   docId: string;
   docTitle: string;
@@ -265,6 +512,7 @@ export interface ParsedGoogleDocJournal {
   stats: JournalDayStat[];
   liveEntries: Record<string, JournalLiveEntry>;
   monthTabIds: Record<number, string>;
+  diagnostics: JournalParseDiagnostics;
 }
 
 interface ActiveDayAccumulator {
@@ -284,10 +532,18 @@ export function parseGoogleDocJournal(
   const docTitle = typeof docObj.title === 'string' ? docObj.title : `Journal ${docYear}`;
   const monthTabIds: Record<number, string> = {};
   const accumulators = new Map<string, ActiveDayAccumulator>();
+  const explicitYearsSet = new Set<number>();
+
+  let tabsVisited = 0;
+  let paragraphsVisited = 0;
+  let structuralHeadingsFound = 0;
+  let styledHeadingsFound = 0;
+  let dateHeadingsFound = 0;
 
   const processBodyContent = (
     elements: DocsStructuralElement[] | undefined,
-    tabId: string | undefined
+    tabId: string | undefined,
+    tabMonth: number | null
   ) => {
     if (!Array.isArray(elements)) return;
     let active: ActiveDayAccumulator | null = null;
@@ -299,41 +555,105 @@ export function parseGoogleDocJournal(
       active.paragraphs.push(trimmed);
     };
 
-    for (const el of elements) {
-      if (el.paragraph) {
-        const namedStyle = el.paragraph.paragraphStyle?.namedStyleType;
-        const rawText = extractParagraphRawText(el.paragraph);
+    const processParagraph = (paragraph: DocsParagraph) => {
+      paragraphsVisited += 1;
+      const isStructural = isStructuralHeadingStyle(paragraph.paragraphStyle);
+      const isBulleted = Boolean(paragraph.bullet);
+      const lines = extractParagraphLines(paragraph);
 
-        if (isHeadingStyle(namedStyle)) {
-          const parsedDate = parseJournalHeadingDate(rawText, docYear);
-          if (parsedDate) {
-            const existing = accumulators.get(parsedDate);
+      if (isStructural) {
+        structuralHeadingsFound += 1;
+      }
+
+      for (const line of lines) {
+        const trimmedLine = line.text.trim();
+        if (!trimmedLine) continue;
+
+        const isHeadingCandidate = isStructural || line.isStyledHeading;
+        if (line.isStyledHeading && !isStructural) {
+          styledHeadingsFound += 1;
+        }
+
+        if (isHeadingCandidate) {
+          const parsed = parseJournalHeadingInternal(trimmedLine, docYear, {
+            allowTrailingNote: true,
+            allowTabDayOnly: isStructural,
+            fallbackMonth: tabMonth,
+          });
+          if (parsed) {
+            dateHeadingsFound += 1;
+            if (parsed.explicitYear !== null) {
+              explicitYearsSet.add(parsed.explicitYear);
+            }
+            const existing = accumulators.get(parsed.dateKey);
             if (existing) {
               active = existing;
             } else {
               active = {
-                dateKey: parsedDate,
+                dateKey: parsed.dateKey,
                 tabId,
-                headingId: el.paragraph.paragraphStyle?.headingId,
-                headingText: rawText.trim(),
+                headingId: paragraph.paragraphStyle?.headingId,
+                headingText: trimmedLine,
                 paragraphs: [],
               };
-              accumulators.set(parsedDate, active);
+              accumulators.set(parsed.dateKey, active);
             }
-          } else {
-            // Non-date heading terminates any prior entry so subsequent prose isn't misattributed.
-            active = null;
+            continue;
           }
+
+          if (isStructural) {
+            // Non-date structural heading terminates any prior entry so subsequent prose isn't misattributed.
+            active = null;
+            continue;
+          }
+
+          // Styled (e.g. bold) non-date line like "Gratitude:" inside an entry remains part of the active entry.
+          pushParagraphText(line.text);
           continue;
         }
 
-        pushParagraphText(rawText);
-      } else if (el.table && active) {
+        // Plain unstyled NORMAL_TEXT: still recognize a standalone pure date line (e.g. "Nov 22")
+        if (!isBulleted && trimmedLine.length <= 45) {
+          const standaloneParsed = parseJournalHeadingInternal(trimmedLine, docYear, {
+            allowTrailingNote: false,
+            allowTabDayOnly: false,
+            fallbackMonth: tabMonth,
+          });
+          if (standaloneParsed) {
+            dateHeadingsFound += 1;
+            if (standaloneParsed.explicitYear !== null) {
+              explicitYearsSet.add(standaloneParsed.explicitYear);
+            }
+            const existing = accumulators.get(standaloneParsed.dateKey);
+            if (existing) {
+              active = existing;
+            } else {
+              active = {
+                dateKey: standaloneParsed.dateKey,
+                tabId,
+                headingId: paragraph.paragraphStyle?.headingId,
+                headingText: trimmedLine,
+                paragraphs: [],
+              };
+              accumulators.set(standaloneParsed.dateKey, active);
+            }
+            continue;
+          }
+        }
+
+        pushParagraphText(line.text);
+      }
+    };
+
+    for (const el of elements) {
+      if (el.paragraph) {
+        processParagraph(el.paragraph);
+      } else if (el.table) {
         for (const row of el.table.tableRows ?? []) {
           for (const cell of row.tableCells ?? []) {
             for (const cellEl of cell.content ?? []) {
               if (cellEl.paragraph) {
-                pushParagraphText(extractParagraphRawText(cellEl.paragraph));
+                processParagraph(cellEl.paragraph);
               }
             }
           }
@@ -343,15 +663,14 @@ export function parseGoogleDocJournal(
   };
 
   const traverseTab = (tab: DocsTab) => {
+    tabsVisited += 1;
     const tabId = tab.tabProperties?.tabId;
     const tabTitle = tab.tabProperties?.title ?? '';
-    if (tabId && tabTitle) {
-      const m = extractMonthFromTabTitle(tabTitle);
-      if (m && monthTabIds[m] === undefined) {
-        monthTabIds[m] = tabId;
-      }
+    const tabMonth = tabTitle ? extractMonthFromTabTitle(tabTitle) : null;
+    if (tabId && tabMonth && monthTabIds[tabMonth] === undefined) {
+      monthTabIds[tabMonth] = tabId;
     }
-    processBodyContent(tab.documentTab?.body?.content, tabId);
+    processBodyContent(tab.documentTab?.body?.content, tabId, tabMonth);
     for (const child of tab.childTabs ?? []) {
       traverseTab(child);
     }
@@ -362,7 +681,8 @@ export function parseGoogleDocJournal(
       traverseTab(tab);
     }
   } else if (docObj.body?.content) {
-    processBodyContent(docObj.body.content, undefined);
+    tabsVisited = 1;
+    processBodyContent(docObj.body.content, undefined, null);
   }
 
   const stats: JournalDayStat[] = [];
@@ -414,6 +734,16 @@ export function parseGoogleDocJournal(
     stats,
     liveEntries,
     monthTabIds,
+    diagnostics: {
+      tabsVisited,
+      paragraphsVisited,
+      structuralHeadingsFound,
+      styledHeadingsFound,
+      dateHeadingsFound,
+      nonEmptyEntriesCount: stats.length,
+      detectedTitleYear: detectYearFromText(docTitle),
+      explicitHeadingYears: Array.from(explicitYearsSet).sort((a, b) => a - b),
+    },
   };
 }
 

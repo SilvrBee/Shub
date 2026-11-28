@@ -1168,48 +1168,76 @@ export const fsJournalStats = {
   ): Promise<void> => {
     const firestore = getDb();
     const path = `users/${uid}/journalStats`;
-    const yearPrefix = `${String(Math.round(year))}-`;
-    const existingByDate = new Map(
-      existingForYear
-        .filter((s) => s.dateKey.startsWith(yearPrefix))
-        .map((s) => [s.dateKey, s])
-    );
-    const nextDateSet = new Set(nextStats.map((s) => s.dateKey));
-
-    type Op =
-      | { kind: 'create'; stat: JournalDayStat }
-      | { kind: 'update'; stat: JournalDayStat }
-      | { kind: 'delete'; dateKey: string };
-
-    const ops: Op[] = [];
-
-    for (const stat of nextStats) {
-      if (!stat.dateKey.startsWith(yearPrefix)) continue;
-      const prev = existingByDate.get(stat.dateKey);
-      if (!prev) {
-        ops.push({ kind: 'create', stat });
-      } else if (
-        prev.words !== stat.words ||
-        prev.letters !== stat.letters ||
-        prev.characters !== stat.characters ||
-        prev.paragraphs !== stat.paragraphs ||
-        prev.docId !== stat.docId ||
-        prev.tabId !== stat.tabId ||
-        prev.headingId !== stat.headingId
-      ) {
-        ops.push({ kind: 'update', stat });
-      }
-    }
-
-    for (const prev of existingByDate.values()) {
-      if (!nextDateSet.has(prev.dateKey)) {
-        ops.push({ kind: 'delete', dateKey: prev.dateKey });
-      }
-    }
-
-    if (ops.length === 0) return;
+    const yearInt = Math.round(year);
+    const yearPrefix = `${String(yearInt)}-`;
 
     try {
+      // Query authoritative existing docs in Firestore so create vs update never races with local snapshot state
+      const existingSnap = await getDocs(
+        query(collection(firestore, 'users', uid, 'journalStats'), where('ownerId', '==', uid))
+      );
+      const existingByDate = new Map<string, JournalDayStat>();
+      for (const docSnap of existingSnap.docs) {
+        if (!docSnap.id.startsWith(yearPrefix)) continue;
+        const raw = docSnap.data() as Record<string, unknown>;
+        existingByDate.set(docSnap.id, {
+          id: docSnap.id,
+          dateKey: typeof raw.dateKey === 'string' ? raw.dateKey : docSnap.id,
+          year: typeof raw.year === 'number' ? raw.year : yearInt,
+          words: typeof raw.words === 'number' ? raw.words : 0,
+          letters: typeof raw.letters === 'number' ? raw.letters : 0,
+          characters: typeof raw.characters === 'number' ? raw.characters : 0,
+          paragraphs: typeof raw.paragraphs === 'number' ? raw.paragraphs : 0,
+          docId: typeof raw.docId === 'string' ? raw.docId : undefined,
+          tabId: typeof raw.tabId === 'string' ? raw.tabId : undefined,
+          headingId: typeof raw.headingId === 'string' ? raw.headingId : undefined,
+        });
+      }
+
+      // Include any fallback entries if snapshot hadn't synced locally yet (noop if already in map)
+      for (const item of existingForYear) {
+        if (item.dateKey.startsWith(yearPrefix) && !existingByDate.has(item.dateKey)) {
+          existingByDate.set(item.dateKey, item);
+        }
+      }
+
+      const nextDateSet = new Set(
+        nextStats.filter((s) => s.dateKey.startsWith(yearPrefix)).map((s) => s.dateKey)
+      );
+
+      type Op =
+        | { kind: 'create'; stat: JournalDayStat }
+        | { kind: 'update'; stat: JournalDayStat }
+        | { kind: 'delete'; dateKey: string };
+
+      const ops: Op[] = [];
+
+      for (const stat of nextStats) {
+        if (!stat.dateKey.startsWith(yearPrefix)) continue;
+        const prev = existingByDate.get(stat.dateKey);
+        if (!prev) {
+          ops.push({ kind: 'create', stat });
+        } else if (
+          prev.words !== stat.words ||
+          prev.letters !== stat.letters ||
+          prev.characters !== stat.characters ||
+          prev.paragraphs !== stat.paragraphs ||
+          prev.docId !== stat.docId ||
+          prev.tabId !== stat.tabId ||
+          prev.headingId !== stat.headingId
+        ) {
+          ops.push({ kind: 'update', stat });
+        }
+      }
+
+      for (const prev of existingByDate.values()) {
+        if (!nextDateSet.has(prev.dateKey)) {
+          ops.push({ kind: 'delete', dateKey: prev.dateKey });
+        }
+      }
+
+      if (ops.length === 0) return;
+
       const CHUNK_SIZE = 400;
       for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
         const batch = writeBatch(firestore);
@@ -1224,14 +1252,14 @@ export const fsJournalStats = {
               cleanPayload({
                 ownerId: uid,
                 dateKey: s.dateKey,
-                year: s.year,
+                year: yearInt,
                 words: Math.max(0, Math.min(500_000, Math.round(s.words))),
                 letters: Math.max(0, Math.min(2_500_000, Math.round(s.letters))),
                 characters: Math.max(0, Math.min(5_000_000, Math.round(s.characters))),
                 paragraphs: Math.max(0, Math.min(50_000, Math.round(s.paragraphs))),
-                docId: s.docId?.slice(0, 200),
-                tabId: s.tabId?.slice(0, 128),
-                headingId: s.headingId?.slice(0, 200),
+                docId: s.docId ? s.docId.slice(0, 200) : undefined,
+                tabId: s.tabId ? s.tabId.slice(0, 128) : undefined,
+                headingId: s.headingId ? s.headingId.slice(0, 200) : undefined,
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
               })

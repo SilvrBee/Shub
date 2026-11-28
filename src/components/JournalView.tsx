@@ -31,6 +31,7 @@ import {
   computeJournalSummaryStats,
   extractGoogleDocId,
   findOnThisDayEntries,
+  JournalParseDiagnostics,
   resolveTodayJournalUrl,
 } from '../utils/journalDocUtils';
 import { formatShortDateLabel } from '../utils/taskUtils';
@@ -42,8 +43,10 @@ interface JournalViewProps {
   journalStats: JournalDayStat[];
   liveEntries: Record<string, JournalLiveEntry>;
   monthTabIdsByYear: Record<number, Record<number, string>>;
+  diagnosticsByYear?: Record<number, JournalParseDiagnostics>;
   isRefreshing: boolean;
   syncError: JournalFetchError | null;
+  authError?: string | null;
   lastRefreshedAt: string | null;
   hasGoogleToken: boolean;
   isSigningIn: boolean;
@@ -72,8 +75,10 @@ export function JournalView({
   journalStats,
   liveEntries,
   monthTabIdsByYear,
+  diagnosticsByYear = {},
   isRefreshing,
   syncError,
+  authError = null,
   lastRefreshedAt,
   hasGoogleToken,
   isSigningIn,
@@ -94,7 +99,7 @@ export function JournalView({
     return Array.from(yearSet).sort((a, b) => b - a);
   }, [currentYear, connectedDocs, journalStats]);
 
-  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+  const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [hoveredCellDate, setHoveredCellDate] = useState<string | null>(null);
   const [hoveredMonthIndex, setHoveredMonthIndex] = useState<number | null>(null);
 
@@ -106,7 +111,28 @@ export function JournalView({
 
   const connectInputRef = useRef<HTMLInputElement | null>(null);
 
-  const activeYear = availableYears.includes(selectedYear) ? selectedYear : currentYear;
+  const hasCurrentYearData = useMemo(
+    () =>
+      connectedDocs.some((d) => d.year === currentYear) ||
+      journalStats.some((s) => s.year === currentYear && s.words > 0),
+    [connectedDocs, journalStats, currentYear]
+  );
+
+  const activeYear = useMemo(() => {
+    if (selectedYear !== null && availableYears.includes(selectedYear)) {
+      return selectedYear;
+    }
+    if (hasCurrentYearData || connectedDocs.length === 0) {
+      return currentYear;
+    }
+    return connectedDocs[0].year;
+  }, [selectedYear, availableYears, hasCurrentYearData, connectedDocs, currentYear]);
+
+  const activeYearDoc = useMemo(
+    () => connectedDocs.find((d) => d.year === activeYear) ?? null,
+    [connectedDocs, activeYear]
+  );
+  const activeDiagnostics = diagnosticsByYear[activeYear] ?? null;
 
   const summary = useMemo(
     () => computeJournalSummaryStats(journalStats, activeYear, now),
@@ -214,6 +240,10 @@ export function JournalView({
         setFormInput('');
         setSelectedYear(formYear);
       }
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : 'Unable to connect this Google Doc.'
+      );
     } finally {
       setIsConnecting(false);
     }
@@ -319,8 +349,8 @@ export function JournalView({
         </div>
       </div>
 
-      {/* Scope / Token / API / Doc Error Callout */}
-      {(needsReconnect || syncError) && (
+      {/* Scope / Token / API / Doc / Auth Error Callout */}
+      {(needsReconnect || syncError || authError) && (
         <section
           role="alert"
           className="cadence-card bg-white dark:bg-[#121927] border border-amber-300/80 dark:border-amber-700/60 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
@@ -337,23 +367,37 @@ export function JournalView({
             </span>
             <div className="min-w-0 space-y-1">
               <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                {syncError?.kind === 'api_disabled'
-                  ? 'Google Docs API is disabled'
-                  : syncError?.kind === 'not_found'
-                    ? 'Google Doc could not be found'
-                    : needsReconnect
-                      ? 'Reconnect Google to read your journal'
-                      : 'Unable to refresh journal right now'}
+                {authError
+                  ? 'Google Sign-In could not complete'
+                  : syncError?.kind === 'api_disabled'
+                    ? 'Google Docs API is disabled'
+                    : syncError?.kind === 'permission_denied'
+                      ? 'Google Docs permission denied'
+                      : syncError?.kind === 'unsupported_doc'
+                        ? 'File is not a native Google Doc'
+                        : syncError?.kind === 'not_found'
+                          ? 'Google Doc could not be found'
+                          : syncError?.kind === 'firestore_error'
+                            ? 'Could not save journal stats to Firestore'
+                            : needsReconnect
+                              ? 'Reconnect Google to read your journal'
+                              : 'Unable to refresh journal right now'}
               </p>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                {syncError?.message ??
+                {authError ??
+                  syncError?.message ??
                   'Your Google access token is missing or expired. Reconnect Google with read-only Docs permission to sync stats and live memories.'}
               </p>
+              {syncError?.detail && (
+                <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 break-words">
+                  Details: {syncError.detail}
+                </p>
+              )}
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {needsReconnect ? (
+            {needsReconnect || authError ? (
               <button
                 type="button"
                 onClick={onReconnectGoogle}
@@ -377,6 +421,56 @@ export function JournalView({
           </div>
         </section>
       )}
+
+      {/* Parser / Structure Diagnostics when Docs API succeeded but produced no headings/entries or year mismatch */}
+      {!syncError &&
+        !isRefreshing &&
+        activeYearDoc &&
+        activeDiagnostics &&
+        (activeDiagnostics.dateHeadingsFound === 0 ||
+          activeDiagnostics.nonEmptyEntriesCount === 0 ||
+          (activeDiagnostics.detectedTitleYear !== null &&
+            activeDiagnostics.detectedTitleYear !== activeYearDoc.year) ||
+          (activeDiagnostics.explicitHeadingYears.length > 0 &&
+            !activeDiagnostics.explicitHeadingYears.includes(activeYearDoc.year))) && (
+          <section
+            role="status"
+            className="cadence-card bg-white dark:bg-[#121927] border border-amber-300/80 dark:border-amber-700/60 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div className="flex items-start gap-3 min-w-0">
+              <span
+                className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--cadence-area-people) 14%, transparent)',
+                  color: 'var(--cadence-area-people)',
+                }}
+              >
+                <AlertTriangle className="w-4.5 h-4.5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 space-y-1">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  {activeDiagnostics.dateHeadingsFound === 0
+                    ? `No date headings found in "${activeYearDoc.docTitle || `Journal ${activeYear}`}"`
+                    : activeDiagnostics.nonEmptyEntriesCount === 0
+                      ? `Found ${activeDiagnostics.dateHeadingsFound} date heading(s), but 0 written entries`
+                      : `Possible year mismatch for "${activeYearDoc.docTitle || `Journal ${activeYear}`}"`}
+                </p>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {activeDiagnostics.dateHeadingsFound === 0
+                    ? `Scanned ${activeDiagnostics.tabsVisited} tab(s) and ${activeDiagnostics.paragraphsVisited} paragraph(s), but none matched a day heading like "Nov 22" or "22 Nov" (using Heading styles, bold/styled text, or standalone date lines).`
+                    : activeDiagnostics.nonEmptyEntriesCount === 0
+                      ? `Found ${activeDiagnostics.dateHeadingsFound} day heading(s) across ${activeDiagnostics.tabsVisited} tab(s), but no text appeared underneath them yet.`
+                      : `This doc is connected under ${activeYearDoc.year}, while its title or date headings reference ${
+                          activeDiagnostics.detectedTitleYear &&
+                          activeDiagnostics.detectedTitleYear !== activeYearDoc.year
+                            ? activeDiagnostics.detectedTitleYear
+                            : activeDiagnostics.explicitHeadingYears.join(', ')
+                        }. If it belongs to another year, disconnect it below and reconnect under that year.`}
+                </p>
+              </div>
+            </div>
+          </section>
+        )}
 
       {/* Today Box */}
       <section

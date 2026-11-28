@@ -47,6 +47,7 @@ import {
 import {
   buildGoogleDocUrl,
   extractGoogleDocId,
+  JournalParseDiagnostics,
   validateJournalDocs,
   validateJournalStats,
 } from './utils/journalDocUtils';
@@ -333,7 +334,12 @@ export default function App() {
   useEffect(() => {
     const unsubscribe = initAuth((authUser, token) => {
       setUser(authUser);
-      setAccessToken(token);
+      setAccessToken((prev) => {
+        if (!prev && token) {
+          lastJournalAutoSyncMsRef.current = 0;
+        }
+        return token;
+      });
     });
     return () => unsubscribe();
   }, []);
@@ -650,6 +656,9 @@ export default function App() {
   const [journalMonthTabIdsByYear, setJournalMonthTabIdsByYear] = useState<
     Record<number, Record<number, string>>
   >({});
+  const [journalDiagnosticsByYear, setJournalDiagnosticsByYear] = useState<
+    Record<number, JournalParseDiagnostics>
+  >({});
   const [journalRefreshing, setJournalRefreshing] = useState(false);
   const [journalSyncError, setJournalSyncError] = useState<JournalFetchError | null>(null);
   const [journalLastRefreshedAt, setJournalLastRefreshedAt] = useState<string | null>(null);
@@ -686,6 +695,7 @@ export default function App() {
       setCloudVisionGoals([]);
       setJournalLiveEntries({});
       setJournalMonthTabIdsByYear({});
+      setJournalDiagnosticsByYear({});
       setJournalSyncError(null);
       setJournalLastRefreshedAt(null);
       lastJournalAutoSyncMsRef.current = 0;
@@ -700,6 +710,7 @@ export default function App() {
     setCloudAreaSettingsLoaded(false);
     setJournalLiveEntries({});
     setJournalMonthTabIdsByYear({});
+    setJournalDiagnosticsByYear({});
     setJournalSyncError(null);
     setJournalLastRefreshedAt(null);
     lastJournalAutoSyncMsRef.current = 0;
@@ -1255,13 +1266,25 @@ export default function App() {
     });
   };
 
-  const handleGoogleSignIn = async () => {
+  const handleGoogleSignIn = async (options?: { forceConsent?: boolean }) => {
     setIsSigningIn(true);
     setAuthError(null);
     try {
-      const result = await googleSignIn(user?.email);
+      const result = await googleSignIn(user?.email, options);
       setUser(result.user);
       setAccessToken(result.accessToken);
+      lastJournalAutoSyncMsRef.current = 0;
+
+      if (result.hasDocsScope === false) {
+        setJournalSyncError(
+          new JournalFetchError(
+            'missing_scope',
+            'Google Sign-In succeeded, but the read-only Google Docs scope (documents.readonly) was not granted. Click Reconnect Google and check the Google Docs permission box.'
+          )
+        );
+        return;
+      }
+
       if (
         result.accessToken &&
         activeView === DashboardView.Journal &&
@@ -1873,7 +1896,7 @@ export default function App() {
 
       const token = options?.overrideToken ?? accessToken;
       if (!token) {
-        lastJournalAutoSyncMsRef.current = nowMs;
+        // Do not advance cooldown timestamp when token isn't ready yet (e.g. during async IDB restore)
         setJournalSyncError(
           new JournalFetchError(
             'missing_token',
@@ -1913,6 +1936,11 @@ export default function App() {
               [conn.year]: parsed.monthTabIds,
             }));
 
+            setJournalDiagnosticsByYear((prev) => ({
+              ...prev,
+              [conn.year]: parsed.diagnostics,
+            }));
+
             const updatedConn: JournalDocConnection = {
               ...conn,
               docTitle: parsed.docTitle || conn.docTitle,
@@ -1921,8 +1949,27 @@ export default function App() {
             };
 
             if (uid) {
-              await fsJournalDocs.upsert(uid, updatedConn);
-              await fsJournalStats.syncYear(uid, conn.year, parsed.stats, prevStatsSnapshot);
+              try {
+                await fsJournalDocs.upsert(uid, updatedConn);
+                await fsJournalStats.syncYear(uid, conn.year, parsed.stats, prevStatsSnapshot);
+              } catch (fsErr) {
+                let fsDetail = fsErr instanceof Error ? fsErr.message : 'Firestore write failed.';
+                let fsMsg = 'Could not save derived journal stats to Firestore.';
+                try {
+                  const parsedErr = JSON.parse(fsDetail) as { error?: string; path?: string };
+                  if (parsedErr.error) {
+                    fsMsg = `Firestore denied or failed saving journal stats (${parsedErr.error}).`;
+                    fsDetail = `${parsedErr.path || 'journalStats'}: ${parsedErr.error}`;
+                  }
+                } catch {
+                  // plain error message
+                }
+                if (!firstError) {
+                  firstError = new JournalFetchError('firestore_error', fsMsg, conn.docId, {
+                    detail: fsDetail,
+                  });
+                }
+              }
             } else {
               setLocalJournalDocs((prev) =>
                 validateJournalDocs([
@@ -1990,7 +2037,11 @@ export default function App() {
   ): Promise<{ error?: string }> => {
     const docId = extractGoogleDocId(input);
     if (!docId) {
-      return { error: 'Please paste a valid Google Docs link or document ID.' };
+      return {
+        error: /docs\.google\.com\/.*\/d\/e\//i.test(input)
+          ? 'That looks like a "Publish to web" link (/d/e/...). Paste the normal Google Doc edit link (/document/d/...).'
+          : 'Please paste a valid Google Docs link or document ID.',
+      };
     }
 
     const nextConn: JournalDocConnection = {
@@ -2000,15 +2051,24 @@ export default function App() {
       docUrl: buildGoogleDocUrl(docId),
     };
 
-    if (uid) {
-      await fsJournalDocs.upsert(uid, nextConn);
-    } else {
-      setLocalJournalDocs((prev) =>
-        validateJournalDocs([nextConn, ...prev.filter((d) => d.year !== year)])
-      );
+    try {
+      if (uid) {
+        await fsJournalDocs.upsert(uid, nextConn);
+      } else {
+        setLocalJournalDocs((prev) =>
+          validateJournalDocs([nextConn, ...prev.filter((d) => d.year !== year)])
+        );
+      }
+    } catch (err) {
+      return {
+        error:
+          err instanceof Error
+            ? `Failed to save doc link: ${err.message}`
+            : 'Failed to save Google Doc connection.',
+      };
     }
 
-    void refreshJournalDocs({ force: true, targetDocs: [nextConn] });
+    await refreshJournalDocs({ force: true, targetDocs: [nextConn] });
     return {};
   };
 
@@ -2029,6 +2089,11 @@ export default function App() {
       return next;
     });
     setJournalMonthTabIdsByYear((prev) => {
+      const next = { ...prev };
+      delete next[year];
+      return next;
+    });
+    setJournalDiagnosticsByYear((prev) => {
       const next = { ...prev };
       delete next[year];
       return next;
@@ -2466,12 +2531,14 @@ export default function App() {
                   journalStats={journalStats}
                   liveEntries={journalLiveEntries}
                   monthTabIdsByYear={journalMonthTabIdsByYear}
+                  diagnosticsByYear={journalDiagnosticsByYear}
                   isRefreshing={journalRefreshing}
                   syncError={journalSyncError}
+                  authError={authError}
                   lastRefreshedAt={journalLastRefreshedAt}
                   hasGoogleToken={Boolean(accessToken)}
                   isSigningIn={isSigningIn}
-                  onReconnectGoogle={() => void handleGoogleSignIn()}
+                  onReconnectGoogle={() => void handleGoogleSignIn({ forceConsent: true })}
                   onRefresh={() => void refreshJournalDocs({ force: true })}
                   onConnectDoc={handleConnectJournalDoc}
                   onDisconnectDoc={handleDisconnectJournalDoc}
