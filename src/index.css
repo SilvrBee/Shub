@@ -26,3 +26,69 @@
 @import "./styles/retro.css";
 @import "./styles/high-contrast.css";
 @import "./styles/animations.css";
+
+@page {
+  size: auto;
+  margin: 12mm;
+}
+
+@media print {
+  html,
+  body,
+  .cadence-shell {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #0f172a !important;
+    min-height: auto !important;
+    height: auto !important;
+    display: block !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .cadence-shell > aside,
+  .cadence-sidebar,
+  .cadence-header,
+  .cadence-shell > canvas,
+  .cadence-shell > div[aria-hidden="true"],
+  [aria-live="polite"],
+  .print\:hidden {
+    display: none !important;
+  }
+
+  .cadence-main {
+    max-width: none !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .cadence-report-print-root .cadence-card {
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+  }
+
+  .cadence-report-print-root .text-slate-100,
+  .cadence-report-print-root .text-slate-200,
+  .cadence-report-print-root .text-slate-300,
+  .cadence-report-print-root .dark\:text-slate-100,
+  .cadence-report-print-root .dark\:text-slate-200,
+  .cadence-report-print-root .dark\:text-slate-300 {
+    color: #0f172a !important;
+  }
+
+  .cadence-report-print-root .text-slate-400,
+  .cadence-report-print-root .text-slate-500,
+  .cadence-report-print-root .dark\:text-slate-400,
+  .cadence-report-print-root .dark\:text-slate-500 {
+    color: #475569 !important;
+  }
+
+  .cadence-report-section {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+

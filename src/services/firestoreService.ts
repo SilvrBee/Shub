@@ -42,6 +42,8 @@ import {
   TaskItem,
   TimelineEvent,
   VaultItem,
+  VisionGoal,
+  YearlyTheme,
 } from '../types/dashboard';
 import {
   normalizeMoodRating,
@@ -1272,6 +1274,148 @@ export const fsJournalStats = {
       handleFirestoreError(error, OperationType.DELETE, path);
     }
   },
+};
+
+export const fsYearlyThemes = {
+  upsert: async (uid: string, item: YearlyTheme): Promise<void> => {
+    const firestore = getDb();
+    const yearInt = Math.max(1900, Math.min(2200, Math.round(item.year)));
+    const yearId = String(yearInt);
+    const path = `users/${uid}/yearlyThemes/${yearId}`;
+    const phrase = (item.phrase || '').trim().slice(0, 120);
+    if (!phrase) return;
+    const description = (item.description || '').trim().slice(0, 240);
+    const color: ChapterColorId = VALID_CHAPTER_COLORS.includes(item.color)
+      ? item.color
+      : DEFAULT_CHAPTER_COLOR;
+
+    try {
+      const ref = doc(firestore, 'users', uid, 'yearlyThemes', yearId);
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        await updateDoc(ref, {
+          phrase,
+          description,
+          color,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(ref, {
+          ownerId: uid,
+          year: yearInt,
+          phrase,
+          description,
+          color,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  },
+  remove: async (uid: string, year: number): Promise<void> => {
+    const yearId = String(Math.max(1900, Math.min(2200, Math.round(year))));
+    await deleteUserDoc(uid, 'yearlyThemes', yearId);
+  },
+};
+
+function serializeVisionGoalPatch(patch: Partial<VisionGoal>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const has = (k: keyof VisionGoal) => Object.prototype.hasOwnProperty.call(patch, k);
+
+  if (has('title') && patch.title !== undefined) {
+    out.title = patch.title.trim().slice(0, 200);
+  }
+  if (has('note')) {
+    out.note = patch.note && patch.note.trim() ? patch.note.trim().slice(0, 2000) : deleteField();
+  }
+  if (has('areaId') && patch.areaId !== undefined) {
+    out.areaId = patch.areaId;
+  }
+  if (has('emoji') && patch.emoji !== undefined) {
+    out.emoji = patch.emoji.trim().slice(0, 16) || '🎯';
+  }
+  if (has('status') && patch.status !== undefined) {
+    out.status = patch.status;
+  }
+  if (has('horizon') && patch.horizon !== undefined) {
+    out.horizon = patch.horizon;
+  }
+  if (has('order') && patch.order !== undefined) {
+    out.order = Math.max(0, Math.min(1_000_000, Math.round(patch.order)));
+  }
+  if (has('milestones')) {
+    const cleanMilestones = (patch.milestones ?? [])
+      .filter((m) => m.title && m.title.trim())
+      .slice(0, 25)
+      .map((m) => ({
+        id: m.id.slice(0, 128),
+        title: m.title.trim().slice(0, 200),
+        completed: Boolean(m.completed),
+      }));
+    out.milestones = cleanMilestones.length > 0 ? cleanMilestones : deleteField();
+  }
+  if (has('completedAt')) {
+    out.completedAt =
+      patch.completedAt && /^\d{4}-\d{2}-\d{2}$/.test(patch.completedAt)
+        ? patch.completedAt.slice(0, 10)
+        : deleteField();
+  }
+
+  return out;
+}
+
+export const fsVisionGoals = {
+  create: (uid: string, item: VisionGoal) => {
+    const cleanMilestones = (item.milestones ?? [])
+      .filter((m) => m.title && m.title.trim())
+      .slice(0, 25)
+      .map((m) => ({
+        id: m.id.slice(0, 128),
+        title: m.title.trim().slice(0, 200),
+        completed: Boolean(m.completed),
+      }));
+
+    return createUserDoc(uid, 'visionGoals', item.id, {
+      title: item.title.trim().slice(0, 200),
+      note: item.note && item.note.trim() ? item.note.trim().slice(0, 2000) : undefined,
+      areaId: item.areaId,
+      emoji: item.emoji.trim().slice(0, 16) || '🎯',
+      status: item.status,
+      horizon: item.horizon,
+      order: Math.max(0, Math.min(1_000_000, Math.round(item.order))),
+      milestones: cleanMilestones.length > 0 ? cleanMilestones : undefined,
+      completedAt:
+        item.completedAt && /^\d{4}-\d{2}-\d{2}$/.test(item.completedAt)
+          ? item.completedAt.slice(0, 10)
+          : undefined,
+    });
+  },
+  update: (uid: string, id: string, patch: Partial<VisionGoal>) =>
+    updateUserDoc(uid, 'visionGoals', id, serializeVisionGoalPatch(patch)),
+  reorderBatch: async (uid: string, changedGoals: VisionGoal[]): Promise<void> => {
+    if (changedGoals.length === 0) return;
+    const firestore = getDb();
+    const path = `users/${uid}/visionGoals`;
+    try {
+      const CHUNK_SIZE = 400;
+      for (let i = 0; i < changedGoals.length; i += CHUNK_SIZE) {
+        const batch = writeBatch(firestore);
+        for (const goal of changedGoals.slice(i, i + CHUNK_SIZE)) {
+          batch.update(doc(firestore, 'users', uid, 'visionGoals', sanitizeId(goal.id)), {
+            horizon: goal.horizon,
+            order: Math.max(0, Math.min(1_000_000, Math.round(goal.order))),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        await batch.commit();
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  },
+  remove: (uid: string, id: string) => deleteUserDoc(uid, 'visionGoals', id),
 };
 
 export async function deleteAllJournalIntelligenceData(uid: string): Promise<void> {

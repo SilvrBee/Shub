@@ -25,4 +25,6 @@
 15. **Invalid countdown icon, bad date, or cross-user write on `countdowns`**: fails `isOwner(uid)`, `isValidDateKey(targetDate)`, and curated `icon` enum -> `PERMISSION_DENIED`.
 16. **Out-of-range `studyWeeklyGoalHours`, oversized `categoryAreaMap`, or shadow field on `areaSettings`**: fails `isOwner(uid)`, `[1..80]` integer bounds, and `keys().hasOnly(...)` -> `PERMISSION_DENIED`.
 17. **Invalid `chapters` range (`endDate < startDate`), invalid color token, shadow field, or cross-user access**: fails `isOwner(uid)`, `data.endDate >= data.startDate`, curated color enum, and strict `keys().hasOnly(...)` -> `PERMISSION_DENIED`.
+18. **Invalid `yearlyThemes` doc ID (`latest` vs `2026`), year mismatch, invalid color token, or cross-user access**: fails `isOwner(uid)`, `isValidYearId(yearId)`, `string(data.year) == yearId`, curated color enum, and strict `keys().hasOnly(...)` -> `PERMISSION_DENIED`.
+19. **Invalid `visionGoals` enum (`areaId`, `status`, `horizon`), bad `completedAt`, oversized `milestones`, or shadow field injection**: fails `isOwner(uid)`, enum checks, `isValidDateKey(completedAt)`, `isVisionMilestoneList(data)`, and strict `keys().hasOnly(...)` / `affectedKeys().hasOnly(...)` -> `PERMISSION_DENIED`.
 

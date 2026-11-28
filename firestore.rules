@@ -495,6 +495,55 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidYearlyTheme(data, yearId) {
+      return data.keys().hasAll(['ownerId', 'year', 'phrase', 'description', 'color', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'year', 'phrase', 'description', 'color', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && isValidYearId(yearId)
+        && data.year is int && data.year >= 1900 && data.year <= 2200
+        && string(data.year) == yearId
+        && data.phrase is string && data.phrase.size() >= 1 && data.phrase.size() <= 120
+        && data.description is string && data.description.size() <= 240
+        && data.color in ['blue', 'emerald', 'violet', 'amber', 'rose', 'cyan']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isVisionMilestoneList(data) {
+      return data.milestones is list
+        && data.milestones.size() <= 25
+        && (data.milestones.size() == 0 || (
+          data.milestones[0] is map
+          && data.milestones[0].keys().hasAll(['id', 'title', 'completed'])
+          && data.milestones[0].keys().hasOnly(['id', 'title', 'completed'])
+          && data.milestones[0].id is string && data.milestones[0].id.size() >= 1 && data.milestones[0].id.size() <= 128
+          && data.milestones[0].title is string && data.milestones[0].title.size() >= 1 && data.milestones[0].title.size() <= 200
+          && data.milestones[0].completed is bool
+        ));
+    }
+
+    function isValidVisionGoal(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'areaId', 'emoji', 'status', 'horizon', 'order', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'note', 'areaId', 'emoji', 'status', 'horizon', 'order',
+          'milestones', 'completedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && optStr(data, 'note', 2000)
+        && data.areaId in ['study', 'body', 'mind', 'people', 'skills', 'projects']
+        && data.emoji is string && data.emoji.size() >= 1 && data.emoji.size() <= 16
+        && data.status in ['not-started', 'in-progress', 'done']
+        && data.horizon in ['this-year', '5-years', '10-years', 'someday']
+        && data.order is number && data.order >= 0 && data.order <= 1000000
+        && (!('milestones' in data) || isVisionMilestoneList(data))
+        && (!('completedAt' in data) || isValidDateKey(data.completedAt))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /users/{uid} {
       allow get: if isValidId(uid) && isOwner(uid);
       allow list: if false;
@@ -921,6 +970,47 @@ service cloud.firestore {
             'words', 'letters', 'characters', 'paragraphs', 'docId', 'tabId', 'headingId', 'updatedAt'
           ]);
         allow delete: if isValidId(uid) && isValidDateKey(dateId) && isOwner(uid);
+      }
+
+      match /yearlyThemes/{yearId} {
+        allow get: if isValidId(uid) && isValidYearId(yearId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(uid) && isValidYearId(yearId) && isOwner(uid)
+          && isValidYearlyTheme(incoming(), yearId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidYearId(yearId) && isOwner(uid)
+          && isValidYearlyTheme(incoming(), yearId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().year == existing().year
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['phrase', 'description', 'color', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidYearId(yearId) && isOwner(uid);
+      }
+
+      match /visionGoals/{goalId} {
+        allow get: if isValidId(uid) && isValidId(goalId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(uid) && isValidId(goalId) && isOwner(uid)
+          && isValidVisionGoal(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(goalId) && isOwner(uid)
+          && isValidVisionGoal(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['order', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['horizon', 'order', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completedAt', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['milestones', 'status', 'completedAt', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'note', 'areaId', 'emoji', 'status', 'horizon', 'order', 'milestones', 'completedAt', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(uid) && isValidId(goalId) && isOwner(uid);
       }
     }
   }

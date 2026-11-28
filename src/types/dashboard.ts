@@ -535,3 +535,38 @@ export interface JournalLiveEntry {
   characters: number;
   paragraphs: number;
 }
+
+export type VisionHorizon = 'this-year' | '5-years' | '10-years' | 'someday';
+export type VisionGoalStatus = 'not-started' | 'in-progress' | 'done';
+
+export interface VisionMilestone {
+  id: string;
+  title: string;
+  completed: boolean;
+}
+
+export interface VisionGoal {
+  id: string;
+  title: string;
+  note?: string;
+  areaId: LifeAreaId;
+  emoji: string;
+  status: VisionGoalStatus;
+  horizon: VisionHorizon;
+  order: number;
+  milestones?: VisionMilestone[];
+  completedAt?: string; // YYYY-MM-DD (stamped when marked done / checked off)
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface YearlyTheme {
+  id: string; // YYYY (4-digit year string)
+  year: number;
+  phrase: string;
+  description: string;
+  color: ChapterColorId;
+  createdAt?: string;
+  updatedAt?: string;
+}
+

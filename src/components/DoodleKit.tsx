@@ -914,6 +914,49 @@ export function DoodleEmptyScene({ kind }: { kind: EmptyIllustrationKind }) {
         </svg>
       );
 
+    case 'vision':
+      return (
+        <svg viewBox="0 0 176 112" fill="none" aria-hidden="true" className="w-44 h-28 mx-auto overflow-visible">
+          <g transform="translate(22, 14)">
+            <DoodleStar size={24} className="doodle-sparkle-twinkle" />
+          </g>
+          <g transform="translate(132, 18)">
+            <DoodleSparkle size={20} className="doodle-sparkle-twinkle" />
+          </g>
+          {/* Mountain peaks with flag */}
+          <path
+            d="M20 92 L58 42 L84 72 L112 32 L154 92 Z"
+            fill="var(--doodle-accent-soft, #bfdbfe)"
+            stroke={DOODLE_INK}
+            strokeWidth="2.6"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M101 48 L112 32 L123 48 L116 44 L112 49 L108 44 Z"
+            fill="#ffffff"
+            stroke={DOODLE_INK}
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          <line x1="112" y1="14" x2="112" y2="32" stroke={DOODLE_INK} strokeWidth="2.5" strokeLinecap="round" />
+          <path
+            d="M112 14 L132 20 L112 26 Z"
+            fill="var(--doodle-coral, #fb7185)"
+            stroke={DOODLE_INK}
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
+          {/* Dotted climb trail */}
+          <path
+            d="M36 90 Q58 78, 70 76 T96 64"
+            stroke={DOODLE_INK}
+            strokeWidth="2.2"
+            strokeDasharray="4 4"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+
     case 'stats':
     case 'reports':
     case 'workspace':

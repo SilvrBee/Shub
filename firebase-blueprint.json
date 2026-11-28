@@ -441,6 +441,41 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "dateKey", "year", "words", "letters", "characters", "paragraphs", "createdAt", "updatedAt"]
+    },
+    "YearlyTheme": {
+      "title": "YearlyTheme",
+      "description": "One personal theme per calendar year keyed by 4-digit year (YYYY) with phrase, one-line description, and theme palette color token.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "year": { "type": "integer", "minimum": 1900, "maximum": 2200 },
+        "phrase": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 240 },
+        "color": { "type": "string", "enum": ["blue", "emerald", "violet", "amber", "rose", "cyan"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "year", "phrase", "description", "color", "createdAt", "updatedAt"]
+    },
+    "VisionGoal": {
+      "title": "VisionGoal",
+      "description": "Personal goal or bucket-list item grouped by horizon with life area, emoji, status, ordering rank, optional milestones, and completion date stamp.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "note": { "type": "string", "maxLength": 2000 },
+        "areaId": { "type": "string", "enum": ["study", "body", "mind", "people", "skills", "projects"] },
+        "emoji": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "status": { "type": "string", "enum": ["not-started", "in-progress", "done"] },
+        "horizon": { "type": "string", "enum": ["this-year", "5-years", "10-years", "someday"] },
+        "order": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+        "milestones": { "type": "array" },
+        "completedAt": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "areaId", "emoji", "status", "horizon", "order", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -539,6 +574,14 @@
     "/users/{uid}/journalStats/{dateId}": {
       "schema": { "$ref": "#/entities/JournalDayStat" },
       "description": "Derived daily journal word/letter/character/paragraph counts keyed by YYYY-MM-DD (never entry text)."
+    },
+    "/users/{uid}/yearlyThemes/{yearId}": {
+      "schema": { "$ref": "#/entities/YearlyTheme" },
+      "description": "User-owned yearly theme per calendar year keyed by 4-digit YYYY."
+    },
+    "/users/{uid}/visionGoals/{goalId}": {
+      "schema": { "$ref": "#/entities/VisionGoal" },
+      "description": "User-owned Vision goals and Someday bucket list items."
     }
   }
 }

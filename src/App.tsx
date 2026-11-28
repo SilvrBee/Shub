@@ -35,6 +35,8 @@ import {
   fsNotes,
   fsSchedule,
   fsTasks,
+  fsVisionGoals,
+  fsYearlyThemes,
   markUserChaptersMigrated,
   sanitizeId,
   subscribeUserCollection,
@@ -63,6 +65,14 @@ import {
   validateLifeProfile,
   validateMoodRatings,
 } from './utils/lifeUtils';
+import {
+  deriveVisionStatusFromMilestones,
+  getNextVisionOrder,
+  reorderVisionGoals,
+  toggleVisionGoalStatusWithDate,
+  validateVisionGoals,
+  validateYearlyThemes,
+} from './utils/visionUtils';
 import {
   completeTaskWithRecurrence,
   computeAutoPriorityEscalations,
@@ -122,6 +132,9 @@ import {
   ScheduleBlock,
   TaskItem,
   TaskPriority,
+  VisionGoal,
+  VisionHorizon,
+  YearlyTheme,
 } from './types/dashboard';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
@@ -130,8 +143,9 @@ import { AreaDetailView } from './components/AreaDetailView';
 import { BodyView } from './components/BodyView';
 import { JournalView } from './components/JournalView';
 import { ChapterInput, LifeSubTab, LifeView } from './components/LifeView';
+import { VisionGoalInput } from './components/VisionView';
 import { StatsView } from './components/StatsView';
-import { PlaceholderPageView } from './components/PlaceholderPageView';
+import { ReportsView } from './components/ReportsView';
 import { OverviewView } from './components/OverviewView';
 import { TasksView } from './components/TasksView';
 import { ScheduleView } from './components/ScheduleView';
@@ -280,6 +294,7 @@ export default function App() {
       : DashboardView.Home
   );
   const [selectedArea, setSelectedArea] = useState<LifeAreaId | null>(null);
+  const [selectedReportMonthKey, setSelectedReportMonthKey] = useState<string | null>(null);
   const [lifeSubTab, setLifeSubTab] = useState<LifeSubTab>('poster');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [categoryManagerOpen, setCategoryManagerOpen] = useState(false);
@@ -287,6 +302,12 @@ export default function App() {
   const handleSelectView = useCallback((view: DashboardView) => {
     setActiveView(view);
     setSelectedArea(null);
+  }, []);
+
+  const handleOpenMonthlyReport = useCallback((monthKey: string) => {
+    setSelectedReportMonthKey(monthKey);
+    setSelectedArea(null);
+    setActiveView(DashboardView.Reports);
   }, []);
 
   const handleOpenLifeChapters = useCallback(() => {
@@ -588,6 +609,16 @@ export default function App() {
     [],
     validateJournalStats
   );
+  const [localYearlyThemes, setLocalYearlyThemes] = useLocalStorage<YearlyTheme[]>(
+    'cadence_yearly_themes',
+    [],
+    validateYearlyThemes
+  );
+  const [localVisionGoals, setLocalVisionGoals] = useLocalStorage<VisionGoal[]>(
+    'cadence_vision_goals',
+    [],
+    validateVisionGoals
+  );
 
   // Cloud Firestore state when signed in
   const [cloudTasks, setCloudTasks] = useState<TaskItem[]>([]);
@@ -611,6 +642,8 @@ export default function App() {
   const [cloudBodySettings, setCloudBodySettings] = useState<Array<BodySettings & { id: string }>>([]);
   const [cloudJournalDocs, setCloudJournalDocs] = useState<JournalDocConnection[]>([]);
   const [cloudJournalStats, setCloudJournalStats] = useState<JournalDayStat[]>([]);
+  const [cloudYearlyThemes, setCloudYearlyThemes] = useState<YearlyTheme[]>([]);
+  const [cloudVisionGoals, setCloudVisionGoals] = useState<VisionGoal[]>([]);
 
   // Live Google Docs journal state (memory-only; entry text is never persisted)
   const [journalLiveEntries, setJournalLiveEntries] = useState<Record<string, JournalLiveEntry>>({});
@@ -649,6 +682,8 @@ export default function App() {
       setCloudBodySettings([]);
       setCloudJournalDocs([]);
       setCloudJournalStats([]);
+      setCloudYearlyThemes([]);
+      setCloudVisionGoals([]);
       setJournalLiveEntries({});
       setJournalMonthTabIdsByYear({});
       setJournalSyncError(null);
@@ -712,6 +747,8 @@ export default function App() {
       ),
       subscribeUserCollection<JournalDocConnection>(uid, 'journalDocs', setCloudJournalDocs),
       subscribeUserCollection<JournalDayStat>(uid, 'journalStats', setCloudJournalStats),
+      subscribeUserCollection<YearlyTheme>(uid, 'yearlyThemes', setCloudYearlyThemes),
+      subscribeUserCollection<VisionGoal>(uid, 'visionGoals', setCloudVisionGoals),
     ];
 
     void ensureUserRootProfile(user).catch((err) => {
@@ -874,6 +911,16 @@ export default function App() {
   const journalStats = useMemo(
     () => validateJournalStats(uid ? cloudJournalStats : localJournalStats),
     [uid, cloudJournalStats, localJournalStats]
+  );
+
+  const yearlyThemes = useMemo(
+    () => validateYearlyThemes(uid ? cloudYearlyThemes : localYearlyThemes),
+    [uid, cloudYearlyThemes, localYearlyThemes]
+  );
+
+  const visionGoals = useMemo(
+    () => validateVisionGoals(uid ? cloudVisionGoals : localVisionGoals),
+    [uid, cloudVisionGoals, localVisionGoals]
   );
 
   const areaPulses = useMemo(
@@ -2093,6 +2140,110 @@ export default function App() {
     }
   };
 
+  const handleSaveYearlyTheme = (theme: YearlyTheme) => {
+    if (uid) {
+      void fsYearlyThemes.upsert(uid, theme);
+    } else {
+      setLocalYearlyThemes((prev) =>
+        validateYearlyThemes([theme, ...prev.filter((t) => t.year !== theme.year)])
+      );
+    }
+  };
+
+  const handleDeleteYearlyTheme = (year: number) => {
+    if (uid) {
+      void fsYearlyThemes.remove(uid, year);
+    } else {
+      setLocalYearlyThemes((prev) => prev.filter((t) => t.year !== year));
+    }
+  };
+
+  const handleCreateVisionGoal = (input: VisionGoalInput) => {
+    const cleanTitle = input.title.trim().slice(0, 200);
+    if (!cleanTitle) return;
+    const newGoal: VisionGoal = {
+      id: makeId('vgoal'),
+      title: cleanTitle,
+      ...(input.note && input.note.trim() ? { note: input.note.trim().slice(0, 2000) } : {}),
+      areaId: input.areaId,
+      emoji: input.emoji.trim().slice(0, 16) || '🎯',
+      status: input.status,
+      horizon: input.horizon,
+      order: getNextVisionOrder(visionGoals, input.horizon),
+      ...(input.milestones && input.milestones.length > 0 ? { milestones: input.milestones } : {}),
+      ...(input.completedAt ? { completedAt: input.completedAt } : {}),
+      createdAt: new Date().toISOString(),
+    };
+    if (uid) {
+      void fsVisionGoals.create(uid, newGoal);
+    } else {
+      setLocalVisionGoals((prev) => validateVisionGoals([...prev, newGoal]));
+    }
+  };
+
+  const handleUpdateVisionGoal = (id: string, patch: Partial<VisionGoal>) => {
+    if (uid) {
+      void fsVisionGoals.update(uid, id, patch);
+    } else {
+      setLocalVisionGoals((prev) =>
+        validateVisionGoals(
+          prev.map((g) => (g.id === id ? { ...g, ...patch, updatedAt: new Date().toISOString() } : g))
+        )
+      );
+    }
+  };
+
+  const handleDeleteVisionGoal = (id: string) => {
+    if (uid) {
+      void fsVisionGoals.remove(uid, id);
+    } else {
+      setLocalVisionGoals((prev) => prev.filter((g) => g.id !== id));
+    }
+  };
+
+  const handleMoveReorderVisionGoal = (
+    draggedId: string,
+    targetHorizon: VisionHorizon,
+    targetIndex?: number
+  ) => {
+    const { nextGoals, changedGoals } = reorderVisionGoals(
+      visionGoals,
+      draggedId,
+      targetHorizon,
+      targetIndex
+    );
+    if (changedGoals.length === 0) return;
+    if (uid) {
+      void fsVisionGoals.reorderBatch(uid, changedGoals);
+    } else {
+      setLocalVisionGoals(nextGoals);
+    }
+  };
+
+  const handleToggleBucketGoal = (id: string) => {
+    const goal = visionGoals.find((g) => g.id === id);
+    if (!goal) return;
+    const nextStatus = goal.status === 'done' ? 'not-started' : 'done';
+    const patch = toggleVisionGoalStatusWithDate(goal, nextStatus, getTodayKey());
+    handleUpdateVisionGoal(id, patch);
+  };
+
+  const handleToggleVisionMilestone = (goalId: string, milestoneId: string) => {
+    const goal = visionGoals.find((g) => g.id === goalId);
+    if (!goal || !goal.milestones) return;
+    const nextMilestones = goal.milestones.map((m) =>
+      m.id === milestoneId ? { ...m, completed: !m.completed } : m
+    );
+    const nextStatus = deriveVisionStatusFromMilestones(nextMilestones, goal.status);
+    const completedAt =
+      nextStatus === 'done' ? goal.completedAt || getTodayKey() : undefined;
+    handleUpdateVisionGoal(goalId, {
+      milestones: nextMilestones,
+      status: nextStatus,
+      completedAt,
+    });
+  };
+
   const handleResetWorkspace = () => {
     setLocalTasks(INITIAL_TASKS);
     setLocalSchedule(INITIAL_SCHEDULE);
@@ -2107,6 +2258,8 @@ export default function App() {
       exportedAt: new Date().toISOString(),
       settings: appSettings,
       chapters,
+      yearlyThemes,
+      visionGoals,
       lifeProfile,
       areaSettings,
       bodySettings,
@@ -2256,12 +2409,14 @@ export default function App() {
                   journalDocs={journalDocs}
                   journalMonthTabIdsByYear={journalMonthTabIdsByYear}
                   userFirstName={userFirstName}
+                  chapters={chapters}
                   onToggleTask={handleToggleTask}
                   onToggleHabitDay={handleToggleHabitDay}
                   onSetMoodRating={handleSetMoodRating}
                   onSelectArea={setSelectedArea}
                   onNavigate={handleSelectView}
                   onOpenLifeChapters={handleOpenLifeChapters}
+                  onOpenMonthlyReport={handleOpenMonthlyReport}
                 />
               )}
 
@@ -2271,6 +2426,8 @@ export default function App() {
                   chapters={chapters}
                   countdowns={countdowns}
                   moodRatings={moodRatings}
+                  yearlyThemes={yearlyThemes}
+                  visionGoals={visionGoals}
                   activeSubTab={lifeSubTab}
                   onSelectSubTab={setLifeSubTab}
                   onSetMoodRating={handleSetMoodRating}
@@ -2281,6 +2438,14 @@ export default function App() {
                   onUpdateCountdown={handleUpdateCountdown}
                   onTogglePinCountdown={handleTogglePinCountdown}
                   onDeleteCountdown={handleDeleteCountdown}
+                  onSaveYearlyTheme={handleSaveYearlyTheme}
+                  onDeleteYearlyTheme={handleDeleteYearlyTheme}
+                  onCreateVisionGoal={handleCreateVisionGoal}
+                  onUpdateVisionGoal={handleUpdateVisionGoal}
+                  onDeleteVisionGoal={handleDeleteVisionGoal}
+                  onMoveReorderVisionGoal={handleMoveReorderVisionGoal}
+                  onToggleBucketGoal={handleToggleBucketGoal}
+                  onToggleVisionMilestone={handleToggleVisionMilestone}
                   onNavigate={handleSelectView}
                 />
               )}
@@ -2327,7 +2492,19 @@ export default function App() {
               )}
 
               {activeView === DashboardView.Reports && (
-                <PlaceholderPageView view={activeView} />
+                <ReportsView
+                  tasks={tasks}
+                  habits={habits}
+                  focusSessions={focusSessions}
+                  moodRatings={moodRatings}
+                  bodyLogs={bodyLogs}
+                  journalStats={journalStats}
+                  chapters={chapters}
+                  areaSettings={areaSettings}
+                  yearlyThemes={yearlyThemes}
+                  selectedMonthKey={selectedReportMonthKey}
+                  onSelectMonthKey={setSelectedReportMonthKey}
+                />
               )}
 
               {activeView === DashboardView.Overview && (

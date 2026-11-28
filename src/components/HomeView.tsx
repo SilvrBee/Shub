@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Compass,
   ExternalLink,
+  FileText,
   Flame,
   Minus,
   Pin,
@@ -43,6 +44,7 @@ import {
   getTodayTasksSorted,
   normalizeMoodRating,
 } from '../utils/lifeUtils';
+import { getLastMonthShortcutInfo } from '../utils/reportUtils';
 import { formatShortDateLabel, formatTimeShort } from '../utils/taskUtils';
 import { DoodleHeaderScene } from './DoodleKit';
 import { CountdownIcon, LifeAreaIcon, PulseTrendBadge } from './LifeAreaIcon';
@@ -66,12 +68,14 @@ interface HomeViewProps {
   journalDocs?: JournalDocConnection[];
   journalMonthTabIdsByYear?: Record<number, Record<number, string>>;
   userFirstName?: string | null;
+  chapters?: ChapterItem[];
   onToggleTask: (id: string) => void;
   onToggleHabitDay: (habitId: string, dayIndex: number) => void;
   onSetMoodRating: (dateKey: string, rating: number | null) => void;
   onSelectArea: (areaId: LifeAreaId) => void;
   onNavigate: (view: DashboardView) => void;
   onOpenLifeChapters: () => void;
+  onOpenMonthlyReport?: (monthKey: string) => void;
 }
 
 const SORT_MODE_LABELS: Record<AppSettings['smartSortMode'], string> = {
@@ -108,12 +112,14 @@ export function HomeView({
   journalDocs = [],
   journalMonthTabIdsByYear = {},
   userFirstName,
+  chapters = [],
   onToggleTask,
   onToggleHabitDay,
   onSetMoodRating,
   onSelectArea,
   onNavigate,
   onOpenLifeChapters,
+  onOpenMonthlyReport,
 }: HomeViewProps) {
   const [now, setNow] = useState(() => new Date());
 
@@ -206,6 +212,32 @@ export function HomeView({
   const nextUpCountdowns = useMemo(
     () => getNextUpCountdowns(countdowns, now, 2),
     [countdowns, now]
+  );
+
+  const lastMonthShortcut = useMemo(
+    () =>
+      getLastMonthShortcutInfo({
+        tasks,
+        habits,
+        focusSessions,
+        moodRatings,
+        bodyLogs,
+        journalStats,
+        chapters,
+        areaSettings,
+        now,
+      }),
+    [
+      tasks,
+      habits,
+      focusSessions,
+      moodRatings,
+      bodyLogs,
+      journalStats,
+      chapters,
+      areaSettings,
+      now,
+    ]
   );
 
   const formattedToday = useMemo(
@@ -658,6 +690,42 @@ export function HomeView({
               </div>
             )}
           </section>
+
+          {/* 5) Conditional Last Month Report Shortcut (days 1..7 of a new month only) */}
+          {lastMonthShortcut && onOpenMonthlyReport && (
+            <section
+              aria-label="Last month report"
+              className="order-5 lg:order-none editorial-rise editorial-rise-4 cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                  <FileText className="w-4 h-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                      Last month
+                    </span>
+                    <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                      {lastMonthShortcut.monthLabel}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    {lastMonthShortcut.summaryLine}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onOpenMonthlyReport(lastMonthShortcut.monthKey)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/60 hover:bg-blue-100 dark:hover:bg-blue-950/60 transition-colors shrink-0"
+              >
+                <span>Open report</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </section>
+          )}
         </div>
 
         {/* Right Column (~40% -> 5 of 12 cols) */}

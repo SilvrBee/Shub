@@ -12,6 +12,7 @@ export type EmptyIllustrationKind =
   | 'journal'
   | 'body'
   | 'life'
+  | 'vision'
   | 'stats'
   | 'reports';
 
@@ -383,6 +384,47 @@ export function IllustrationSvg({ kind }: { kind: EmptyIllustrationKind }) {
             strokeLinejoin="round"
           />
           <circle cx="60" cy="46" r="3.5" className="fill-blue-600 dark:fill-blue-400" />
+        </svg>
+      );
+
+    case 'vision':
+      return (
+        <svg viewBox="0 0 120 92" fill="none" aria-hidden="true" className="w-28 h-22 mx-auto">
+          <rect
+            x="16"
+            y="14"
+            width="88"
+            height="64"
+            rx="10"
+            className="fill-slate-50 dark:fill-slate-900/80 stroke-slate-200 dark:stroke-slate-700"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M24 64 L46 38 L62 54 L76 32 L96 64 Z"
+            className="fill-blue-600/12 dark:fill-blue-500/15 stroke-slate-300 dark:stroke-slate-600"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          <line
+            x1="76"
+            y1="20"
+            x2="76"
+            y2="32"
+            className="stroke-blue-600 dark:stroke-blue-400"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+          <path
+            d="M76 20 L88 24 L76 28 Z"
+            className="fill-blue-600 dark:fill-blue-400"
+          />
+          <circle
+            cx="36"
+            cy="28"
+            r="5"
+            className="fill-blue-600/15 dark:fill-blue-500/20 stroke-blue-600 dark:stroke-blue-400"
+            strokeWidth="1.5"
+          />
         </svg>
       );
 

@@ -11,6 +11,7 @@ import {
   Pin,
   PinOff,
   Plus,
+  Target,
   Timer,
   Trash2,
   X,
@@ -26,6 +27,9 @@ import {
   DEFAULT_CHAPTER_COLOR,
   LifeProfileSettings,
   MoodRatingRecord,
+  VisionGoal,
+  VisionHorizon,
+  YearlyTheme,
 } from '../types/dashboard';
 import {
   CHAPTER_COLOR_OPTIONS,
@@ -42,10 +46,11 @@ import { DoodleHeaderScene } from './DoodleKit';
 import { EmptyStateIllustration } from './EmptyStateIllustration';
 import { CountdownIcon } from './LifeAreaIcon';
 import { LifePosterView } from './LifePosterView';
+import { VisionGoalInput, VisionView } from './VisionView';
 import { YearInPixelsView } from './YearInPixelsView';
 
 export type ChapterInput = Omit<ChapterItem, 'id' | 'createdAt' | 'updatedAt'>;
-export type LifeSubTab = 'poster' | 'year' | 'chapters' | 'countdowns';
+export type LifeSubTab = 'poster' | 'year' | 'chapters' | 'countdowns' | 'vision';
 
 const LIFE_SUB_TABS: ReadonlyArray<{
   id: LifeSubTab;
@@ -56,6 +61,7 @@ const LIFE_SUB_TABS: ReadonlyArray<{
   { id: 'year', label: 'Year', icon: CalendarDays },
   { id: 'chapters', label: 'Chapters', icon: Compass },
   { id: 'countdowns', label: 'Countdowns', icon: Timer },
+  { id: 'vision', label: 'Vision', icon: Target },
 ] as const;
 
 interface LifeViewProps {
@@ -63,6 +69,8 @@ interface LifeViewProps {
   chapters: ChapterItem[];
   countdowns: CountdownItem[];
   moodRatings: MoodRatingRecord[];
+  yearlyThemes: YearlyTheme[];
+  visionGoals: VisionGoal[];
   activeSubTab?: LifeSubTab;
   onSelectSubTab?: (tab: LifeSubTab) => void;
   onSetMoodRating: (dateKey: string, rating: number | null) => void;
@@ -81,6 +89,18 @@ interface LifeViewProps {
   ) => void;
   onTogglePinCountdown: (id: string) => void;
   onDeleteCountdown: (id: string) => void;
+  onSaveYearlyTheme: (theme: YearlyTheme) => void;
+  onDeleteYearlyTheme: (year: number) => void;
+  onCreateVisionGoal: (input: VisionGoalInput) => void;
+  onUpdateVisionGoal: (id: string, patch: Partial<VisionGoal>) => void;
+  onDeleteVisionGoal: (id: string) => void;
+  onMoveReorderVisionGoal: (
+    draggedId: string,
+    targetHorizon: VisionHorizon,
+    targetIndex?: number
+  ) => void;
+  onToggleBucketGoal: (id: string) => void;
+  onToggleVisionMilestone: (goalId: string, milestoneId: string) => void;
   onNavigate: (view: DashboardView) => void;
 }
 
@@ -89,6 +109,8 @@ export function LifeView({
   chapters,
   countdowns,
   moodRatings,
+  yearlyThemes,
+  visionGoals,
   activeSubTab,
   onSelectSubTab,
   onSetMoodRating,
@@ -99,6 +121,14 @@ export function LifeView({
   onUpdateCountdown,
   onTogglePinCountdown,
   onDeleteCountdown,
+  onSaveYearlyTheme,
+  onDeleteYearlyTheme,
+  onCreateVisionGoal,
+  onUpdateVisionGoal,
+  onDeleteVisionGoal,
+  onMoveReorderVisionGoal,
+  onToggleBucketGoal,
+  onToggleVisionMilestone,
   onNavigate,
 }: LifeViewProps) {
   const activeStyle = useCadenceStyle();
@@ -1313,6 +1343,22 @@ export function LifeView({
           </p>
         </div>
       </section>
+      )}
+
+      {/* Vision Section */}
+      {currentSubTab === 'vision' && (
+        <VisionView
+          yearlyThemes={yearlyThemes}
+          visionGoals={visionGoals}
+          onSaveYearlyTheme={onSaveYearlyTheme}
+          onDeleteYearlyTheme={onDeleteYearlyTheme}
+          onCreateVisionGoal={onCreateVisionGoal}
+          onUpdateVisionGoal={onUpdateVisionGoal}
+          onDeleteVisionGoal={onDeleteVisionGoal}
+          onMoveReorderVisionGoal={onMoveReorderVisionGoal}
+          onToggleBucketGoal={onToggleBucketGoal}
+          onToggleVisionMilestone={onToggleVisionMilestone}
+        />
       )}
     </div>
   );
