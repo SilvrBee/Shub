@@ -17,6 +17,7 @@ import {
   Settings,
   Sun,
   Timer,
+  Wallet,
   X,
 } from 'lucide-react';
 import { DashboardView } from '../types/dashboard';
@@ -66,6 +67,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: DashboardView.Journal, label: 'Journal', icon: BookOpen },
       { id: DashboardView.Body, label: 'Body', icon: HeartPulse },
+      { id: DashboardView.Money, label: 'Money', icon: Wallet },
       { id: DashboardView.Life, label: 'Life', icon: Compass },
     ],
   },

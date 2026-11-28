@@ -8,6 +8,8 @@ import {
   JournalDayStat,
   LIFE_AREA_IDS,
   LifeAreaId,
+  MoneySavingsEntry,
+  MoneyTransaction,
   MoodRatingRecord,
   TaskItem,
 } from '../types/dashboard';
@@ -16,6 +18,7 @@ import {
   normalizeMoodRating,
   resolveCategoryToArea,
 } from './lifeUtils';
+import { computeMonthlyMoneyReportStats } from './moneyUtils';
 import { normalizeDateKey, parseDateKeyLocal } from './taskUtils';
 
 export interface ReportDataInput {
@@ -27,6 +30,8 @@ export interface ReportDataInput {
   journalStats: JournalDayStat[];
   chapters: ChapterItem[];
   areaSettings: AreaSettings;
+  moneyTransactions?: MoneyTransaction[];
+  moneySavingsEntries?: MoneySavingsEntry[];
   now?: Date;
 }
 
@@ -129,6 +134,15 @@ export interface MonthlyReport {
     totalWalkMinutes: number;
     longestWalkStreak: number;
     bestStepsDay: { dateKey: string; steps: number } | null;
+  };
+  money: {
+    hasData: boolean;
+    spending: number;
+    income: number;
+    net: number;
+    savedIntoGoals: number;
+    topCategory: { category: string; amount: number } | null;
+    transactionCount: number;
   };
   highlights: MonthlyReportHighlight[];
   areaPulses: MonthlyAreaPulseBar[];
@@ -431,6 +445,16 @@ export function getAvailableReportMonths(input: ReportDataInput): MonthlyReportL
   for (const j of input.journalStats) {
     if (j.words > 0 && j.dateKey && j.dateKey <= todayKey) {
       monthSet.add(j.dateKey.slice(0, 7));
+    }
+  }
+  for (const tx of input.moneyTransactions ?? []) {
+    if (tx.dateKey && tx.dateKey <= todayKey) {
+      monthSet.add(tx.dateKey.slice(0, 7));
+    }
+  }
+  for (const se of input.moneySavingsEntries ?? []) {
+    if (se.dateKey && se.dateKey <= todayKey) {
+      monthSet.add(se.dateKey.slice(0, 7));
     }
   }
 
@@ -852,6 +876,11 @@ export function computeMonthlyReport(
       longestWalkStreak,
       bestStepsDay,
     },
+    money: computeMonthlyMoneyReportStats(
+      (input.moneyTransactions ?? []).filter((tx) => tx.dateKey <= todayKey),
+      (input.moneySavingsEntries ?? []).filter((se) => se.dateKey <= todayKey),
+      monthKey
+    ),
     highlights,
     areaPulses: LIFE_AREA_IDS.map((id) => areaPulsesById[id]),
   };

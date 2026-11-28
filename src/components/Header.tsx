@@ -24,6 +24,7 @@ const VIEW_LABELS: Record<DashboardView, string> = {
   [DashboardView.Habits]: 'Habits',
   [DashboardView.Journal]: 'Journal',
   [DashboardView.Body]: 'Body',
+  [DashboardView.Money]: 'Money',
   [DashboardView.Life]: 'Life',
   [DashboardView.Stats]: 'Stats',
   [DashboardView.Reports]: 'Reports',

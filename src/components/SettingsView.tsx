@@ -36,18 +36,21 @@ import {
   DashboardView,
   DEFAULT_AREA_SETTINGS,
   DEFAULT_LIFE_PROFILE,
+  DEFAULT_MONEY_SETTINGS,
   DefaultReminderOffset,
   LayoutDensity,
   LIFE_AREA_IDS,
   LifeAreaId,
   LifeProfileSettings,
   MatrixImportantRule,
+  MoneySettings,
   ScheduleBlock,
   SmartSortMode,
   TaskItem,
   TaskPriority,
 } from '../types/dashboard';
 import { LIFE_AREA_META, resolveCategoryToArea } from '../utils/lifeUtils';
+import { MONEY_CURRENCY_PRESETS, sanitizeCurrencySymbol } from '../utils/moneyUtils';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { DoodleHeaderScene } from './DoodleKit';
 import { CustomCheckbox } from './ui/CustomCheckbox';
@@ -76,8 +79,10 @@ interface SettingsViewProps {
   onExportWorkspace: () => void;
   lifeProfile: LifeProfileSettings;
   areaSettings: AreaSettings;
+  moneySettings?: MoneySettings;
   onUpdateLifeProfile: (profile: LifeProfileSettings) => void;
   onUpdateAreaSettings: (areaSettings: AreaSettings) => void;
+  onUpdateMoneySettings?: (patch: Partial<MoneySettings>) => void;
   user: User | null;
   hasWorkspaceToken: boolean;
   isSigningIn: boolean;
@@ -156,6 +161,7 @@ const LANDING_VIEWS: Array<{ value: DashboardView; label: string }> = [
   { value: DashboardView.Habits, label: 'Habits' },
   { value: DashboardView.Journal, label: 'Journal' },
   { value: DashboardView.Body, label: 'Body' },
+  { value: DashboardView.Money, label: 'Money' },
   { value: DashboardView.Life, label: 'Life' },
   { value: DashboardView.Stats, label: 'Stats' },
   { value: DashboardView.Reports, label: 'Reports' },
@@ -201,8 +207,10 @@ export function SettingsView({
   onExportWorkspace,
   lifeProfile,
   areaSettings,
+  moneySettings = DEFAULT_MONEY_SETTINGS,
   onUpdateLifeProfile,
   onUpdateAreaSettings,
+  onUpdateMoneySettings,
   user,
   hasWorkspaceToken,
   isSigningIn,
@@ -215,6 +223,7 @@ export function SettingsView({
   const [studyGoalDraft, setStudyGoalDraft] = useState(
     String(areaSettings.studyWeeklyGoalHours)
   );
+  const [currencyDraft, setCurrencyDraft] = useState(moneySettings.currencySymbol);
   const [expandedSections, setExpandedSections] = useState<Record<SettingsSectionId, boolean>>(
     INITIAL_COLLAPSED_SECTIONS
   );
@@ -226,6 +235,10 @@ export function SettingsView({
   useEffect(() => {
     setStudyGoalDraft(String(areaSettings.studyWeeklyGoalHours));
   }, [areaSettings.studyWeeklyGoalHours]);
+
+  useEffect(() => {
+    setCurrencyDraft(moneySettings.currencySymbol);
+  }, [moneySettings.currencySymbol]);
 
   const commitExpectancy = () => {
     const parsed = Number(expectancyDraft.trim());
@@ -1151,6 +1164,78 @@ export function SettingsView({
                 ]}
               />
             </div>
+
+            {onUpdateMoneySettings && (
+              <>
+                <div>
+                  <label
+                    htmlFor="settings-money-currency"
+                    className="block text-sm font-medium text-slate-900 dark:text-slate-100 mb-1"
+                  >
+                    Money Currency
+                  </label>
+                  <CustomSelect
+                    id="settings-money-currency"
+                    ariaLabel="Money currency"
+                    value={
+                      MONEY_CURRENCY_PRESETS.some(
+                        (p) => p.symbol === moneySettings.currencySymbol
+                      )
+                        ? moneySettings.currencySymbol
+                        : 'custom'
+                    }
+                    onChange={(val) => {
+                      if (val !== 'custom') {
+                        const clean = sanitizeCurrencySymbol(val);
+                        setCurrencyDraft(clean);
+                        onUpdateMoneySettings({ currencySymbol: clean });
+                        showNotice(`Currency updated to ${clean}`);
+                      }
+                    }}
+                    size="md"
+                    className="w-full"
+                    options={[
+                      ...MONEY_CURRENCY_PRESETS.map((p) => ({
+                        value: p.symbol,
+                        label: p.label,
+                      })),
+                      { value: 'custom', label: 'Custom symbol' },
+                    ]}
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="settings-money-currency-symbol"
+                    className="block text-sm font-medium text-slate-900 dark:text-slate-100 mb-1"
+                  >
+                    Currency Symbol
+                  </label>
+                  <input
+                    id="settings-money-currency-symbol"
+                    type="text"
+                    maxLength={8}
+                    value={currencyDraft}
+                    onChange={(e) => setCurrencyDraft(e.target.value)}
+                    onBlur={() => {
+                      const clean = sanitizeCurrencySymbol(currencyDraft);
+                      setCurrencyDraft(clean);
+                      if (clean !== moneySettings.currencySymbol) {
+                        onUpdateMoneySettings({ currencySymbol: clean });
+                        showNotice(`Currency symbol set to ${clean}`);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    placeholder="₹"
+                    className="cadence-input w-full px-3.5 py-2 rounded-lg text-sm font-mono text-slate-900 dark:text-slate-100"
+                  />
+                </div>
+              </>
+            )}
           </div>
 
           <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 space-y-3">

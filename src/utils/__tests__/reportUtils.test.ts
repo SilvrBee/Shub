@@ -258,4 +258,32 @@ describe('getLastMonthShortcutInfo', () => {
     const emptyPrev = getLastMonthShortcutInfo(createBaseInput(new Date(2026, 11, 3, 9, 0, 0)));
     expect(emptyPrev).toBeNull();
   });
+
+  it('includes months with Money transactions/savings and computes monthly spending and savings', () => {
+    const input = createBaseInput(new Date(2026, 10, 28, 12, 0, 0));
+    input.moneyTransactions = [
+      { id: 'm1', type: 'income', amount: 5000, category: 'Allowance', dateKey: '2026-11-01' },
+      { id: 'm2', type: 'expense', amount: 1200, category: 'Food', dateKey: '2026-11-04' },
+      { id: 'm3', type: 'expense', amount: 800, category: 'Study', dateKey: '2026-11-09' },
+    ];
+    input.moneySavingsEntries = [
+      { id: 's1', goalId: 'g1', kind: 'add', amount: 1500, dateKey: '2026-11-10' },
+      { id: 's2', goalId: 'g1', kind: 'withdraw', amount: 250, dateKey: '2026-11-15' },
+    ];
+
+    const months = getAvailableReportMonths(input);
+    expect(months.map((m) => m.monthKey)).toEqual(['2026-11']);
+
+    const report = computeMonthlyReport('2026-11', input);
+    expect(report.money).toEqual({
+      hasData: true,
+      spending: 2000,
+      income: 5000,
+      net: 3000,
+      savedIntoGoals: 1250,
+      topCategory: { category: 'Food', amount: 1200 },
+      transactionCount: 3,
+    });
+  });
 });
+

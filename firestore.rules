@@ -544,6 +544,117 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidMoneySettings(data) {
+      return data.keys().hasAll([
+          'ownerId', 'currencySymbol', 'categories', 'monthlyOverallLimit',
+          'categoryBudgets', 'coolingOffDays', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'currencySymbol', 'categories', 'monthlyOverallLimit',
+          'categoryBudgets', 'coolingOffDays', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 8
+        && isStringList(data, 'categories', 30)
+        && data.categories.size() >= 1
+        && data.categories[0].size() <= 60
+        && data.monthlyOverallLimit is number && data.monthlyOverallLimit >= 0 && data.monthlyOverallLimit <= 1000000000
+        && data.categoryBudgets is map && data.categoryBudgets.size() <= 30
+        && data.coolingOffDays is int && data.coolingOffDays >= 0 && data.coolingOffDays <= 365
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMoneyTransaction(data) {
+      return data.keys().hasAll(['ownerId', 'type', 'amount', 'category', 'dateKey', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'type', 'amount', 'category', 'note', 'dateKey', 'wishlistItemId',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.type in ['expense', 'income']
+        && data.amount is number && data.amount > 0 && data.amount <= 1000000000
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && optStr(data, 'note', 300)
+        && isValidDateKey(data.dateKey)
+        && (!('wishlistItemId' in data) || isValidId(data.wishlistItemId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMoneySavingsGoal(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'targetAmount', 'savedAmount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'targetAmount', 'savedAmount', 'targetDate',
+          'monthlySavingAmount', 'wishlistItemId', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.targetAmount is number && data.targetAmount > 0 && data.targetAmount <= 1000000000
+        && data.savedAmount is number && data.savedAmount >= 0 && data.savedAmount <= 1000000000
+        && (!('targetDate' in data) || isValidDateKey(data.targetDate))
+        && (!('monthlySavingAmount' in data) || (data.monthlySavingAmount is number && data.monthlySavingAmount > 0 && data.monthlySavingAmount <= 1000000000))
+        && (!('wishlistItemId' in data) || isValidId(data.wishlistItemId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMoneySavingsEntry(data) {
+      return data.keys().hasAll(['ownerId', 'goalId', 'kind', 'amount', 'dateKey', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'goalId', 'kind', 'amount', 'dateKey', 'note', 'createdAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && isValidId(data.goalId)
+        && data.kind in ['add', 'withdraw']
+        && data.amount is number && data.amount > 0 && data.amount <= 1000000000
+        && isValidDateKey(data.dateKey)
+        && optStr(data, 'note', 200)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMoneyDue(data) {
+      return data.keys().hasAll(['ownerId', 'personName', 'direction', 'amount', 'dateKey', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'personName', 'direction', 'amount', 'dateKey', 'note',
+          'status', 'settledDate', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.personName is string && data.personName.size() >= 1 && data.personName.size() <= 120
+        && data.direction in ['lent', 'borrowed']
+        && data.amount is number && data.amount > 0 && data.amount <= 1000000000
+        && isValidDateKey(data.dateKey)
+        && optStr(data, 'note', 300)
+        && data.status in ['pending', 'settled']
+        && (!('settledDate' in data) || isValidDateKey(data.settledDate))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMoneyWishlistItem(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'estimatedPrice', 'category', 'priority', 'status',
+          'dateAdded', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'estimatedPrice', 'link', 'category', 'priority',
+          'notes', 'status', 'dateAdded', 'boughtDate', 'savingsGoalId', 'expenseTxId',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.estimatedPrice is number && data.estimatedPrice > 0 && data.estimatedPrice <= 1000000000
+        && (!('link' in data) || (data.link is string && data.link.size() <= 500 && data.link.matches('^https?://.+$')))
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.priority in ['low', 'medium', 'high']
+        && optStr(data, 'notes', 1000)
+        && data.status in ['wanted', 'saving', 'bought', 'dropped']
+        && isValidDateKey(data.dateAdded)
+        && (!('boughtDate' in data) || isValidDateKey(data.boughtDate))
+        && (!('savingsGoalId' in data) || isValidId(data.savingsGoalId))
+        && (!('expenseTxId' in data) || isValidId(data.expenseTxId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /users/{uid} {
       allow get: if isValidId(uid) && isOwner(uid);
       allow list: if false;
@@ -1011,6 +1122,132 @@ service cloud.firestore {
             ])
           );
         allow delete: if isValidId(uid) && isValidId(goalId) && isOwner(uid);
+      }
+
+      match /moneySettings/{settingsId} {
+        allow get: if isValidId(uid) && isValidId(settingsId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(uid) && isValidId(settingsId) && isOwner(uid)
+          && isValidMoneySettings(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(settingsId) && isOwner(uid)
+          && isValidMoneySettings(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'currencySymbol', 'categories', 'monthlyOverallLimit', 'categoryBudgets', 'coolingOffDays', 'updatedAt'
+          ]);
+        allow delete: if isValidId(uid) && isValidId(settingsId) && isOwner(uid);
+      }
+
+      match /moneyTransactions/{txId} {
+        allow get: if isValidId(uid) && isValidId(txId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(uid) && isValidId(txId) && isOwner(uid)
+          && isValidMoneyTransaction(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(txId) && isOwner(uid)
+          && isValidMoneyTransaction(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'type', 'amount', 'category', 'note', 'dateKey', 'wishlistItemId', 'updatedAt'
+          ]);
+        allow delete: if isValidId(uid) && isValidId(txId) && isOwner(uid);
+      }
+
+      match /moneySavingsGoals/{goalId} {
+        allow get: if isValidId(uid) && isValidId(goalId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(uid) && isValidId(goalId) && isOwner(uid)
+          && isValidMoneySavingsGoal(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(goalId) && isOwner(uid)
+          && isValidMoneySavingsGoal(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['savedAmount', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'targetAmount', 'targetDate', 'monthlySavingAmount', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(uid) && isValidId(goalId) && isOwner(uid);
+      }
+
+      match /moneySavingsEntries/{entryId} {
+        allow get: if isValidId(uid) && isValidId(entryId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(uid) && isValidId(entryId) && isOwner(uid)
+          && isValidMoneySavingsEntry(incoming())
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(uid)/moneySavingsGoals/$(incoming().goalId));
+        allow update: if false;
+        allow delete: if isValidId(uid) && isValidId(entryId) && isOwner(uid);
+      }
+
+      match /moneyDues/{dueId} {
+        allow get: if isValidId(uid) && isValidId(dueId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(uid) && isValidId(dueId) && isOwner(uid)
+          && isValidMoneyDue(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(dueId) && isOwner(uid)
+          && isValidMoneyDue(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'settledDate', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'personName', 'direction', 'amount', 'dateKey', 'note', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(uid) && isValidId(dueId) && isOwner(uid);
+      }
+
+      match /moneyWishlist/{itemId} {
+        allow get: if isValidId(uid) && isValidId(itemId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(uid) && isValidId(itemId) && isOwner(uid)
+          && isValidMoneyWishlistItem(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(itemId) && isOwner(uid)
+          && isValidMoneyWishlistItem(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (
+              incoming().status == 'saving'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'savingsGoalId', 'updatedAt'])
+              && ('savingsGoalId' in incoming())
+              && existsAfter(/databases/$(database)/documents/users/$(uid)/moneySavingsGoals/$(incoming().savingsGoalId))
+            ) ||
+            (
+              incoming().status == 'bought'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'boughtDate', 'expenseTxId', 'updatedAt'])
+              && ('boughtDate' in incoming())
+              && ('expenseTxId' in incoming())
+              && existsAfter(/databases/$(database)/documents/users/$(uid)/moneyTransactions/$(incoming().expenseTxId))
+            ) ||
+            (
+              incoming().status in ['wanted', 'dropped']
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'boughtDate', 'updatedAt'])
+            ) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'estimatedPrice', 'link', 'category', 'priority', 'notes', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(uid) && isValidId(itemId) && isOwner(uid);
       }
     }
   }

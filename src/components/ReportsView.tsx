@@ -11,6 +11,7 @@ import {
   Printer,
   Sparkles,
   Timer,
+  Wallet,
 } from 'lucide-react';
 import { useCadenceStyle } from '../hooks/useCadenceStyle';
 import {
@@ -18,9 +19,12 @@ import {
   BodyLogEntry,
   ChapterItem,
   DashboardView,
+  DEFAULT_MONEY_SETTINGS,
   FocusSession,
   HabitItem,
   JournalDayStat,
+  MoneySavingsEntry,
+  MoneyTransaction,
   MoodRatingRecord,
   TaskItem,
   YearlyTheme,
@@ -30,6 +34,7 @@ import {
   getChapterColorVar,
   getMoodScaleColor,
 } from '../utils/lifeUtils';
+import { formatMoney } from '../utils/moneyUtils';
 import {
   computeMonthlyReport,
   formatMonthTitle,
@@ -51,6 +56,9 @@ interface ReportsViewProps {
   chapters: ChapterItem[];
   areaSettings: AreaSettings;
   yearlyThemes?: YearlyTheme[];
+  moneyTransactions?: MoneyTransaction[];
+  moneySavingsEntries?: MoneySavingsEntry[];
+  moneyCurrency?: string;
   selectedMonthKey?: string | null;
   onSelectMonthKey?: (monthKey: string) => void;
 }
@@ -141,6 +149,9 @@ export function ReportsView({
   chapters,
   areaSettings,
   yearlyThemes = [],
+  moneyTransactions = [],
+  moneySavingsEntries = [],
+  moneyCurrency = DEFAULT_MONEY_SETTINGS.currencySymbol,
   selectedMonthKey: controlledMonthKey,
   onSelectMonthKey,
 }: ReportsViewProps) {
@@ -157,6 +168,8 @@ export function ReportsView({
       journalStats,
       chapters,
       areaSettings,
+      moneyTransactions,
+      moneySavingsEntries,
       now,
     }),
     [
@@ -168,6 +181,8 @@ export function ReportsView({
       journalStats,
       chapters,
       areaSettings,
+      moneyTransactions,
+      moneySavingsEntries,
       now,
     ]
   );
@@ -883,6 +898,89 @@ export function ReportsView({
                 )}
               </section>
             </div>
+
+            {/* 5b. Money Summary */}
+            <section
+              aria-label="Monthly money summary"
+              className="cadence-report-section cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Wallet
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: 'var(--cadence-area-people)' }}
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+                      Money
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Monthly spending, income, and savings activity
+                    </p>
+                  </div>
+                </div>
+                {report.money.hasData && report.money.topCategory && (
+                  <span className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                    Top spend: {report.money.topCategory.category} ·{' '}
+                    {formatMoney(report.money.topCategory.amount, moneyCurrency)}
+                  </span>
+                )}
+              </div>
+
+              {!report.money.hasData ? (
+                <div className="rounded-lg border border-dashed border-slate-200 dark:border-slate-800 px-4 py-6 text-center">
+                  <p className="text-xs text-slate-400 dark:text-slate-500">
+                    No expenses, income, or savings entries logged this month.
+                  </p>
+                </div>
+              ) : (
+                <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-1">
+                  <div>
+                    <dt className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Spending
+                    </dt>
+                    <dd className="font-mono tabular-nums text-lg font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+                      {formatMoney(report.money.spending, moneyCurrency)}
+                    </dd>
+                  </div>
+
+                  <div>
+                    <dt className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Goal savings
+                    </dt>
+                    <dd className="font-mono tabular-nums text-lg font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+                      {formatMoney(report.money.savedIntoGoals, moneyCurrency)}
+                    </dd>
+                  </div>
+
+                  <div>
+                    <dt className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Income
+                    </dt>
+                    <dd className="font-mono tabular-nums text-lg font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+                      {formatMoney(report.money.income, moneyCurrency)}
+                    </dd>
+                  </div>
+
+                  <div>
+                    <dt className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Net cashflow
+                    </dt>
+                    <dd
+                      className={`font-mono tabular-nums text-lg font-semibold mt-0.5 ${
+                        report.money.net >= 0
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-rose-600 dark:text-rose-400'
+                      }`}
+                    >
+                      {report.money.net > 0 ? '+' : ''}
+                      {formatMoney(report.money.net, moneyCurrency)}
+                    </dd>
+                  </div>
+                </dl>
+              )}
+            </section>
 
             {/* 6. Monthly Life Areas Pulse */}
             <section

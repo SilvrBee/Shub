@@ -34,6 +34,12 @@ import {
   JournalEntrySummary,
   LifeChapter,
   LifeProfileSettings,
+  MoneyDueItem,
+  MoneySavingsEntryKind,
+  MoneySavingsGoal,
+  MoneySettings,
+  MoneyTransaction,
+  MoneyWishlistItem,
   NoteItem,
   PersonProfile,
   PersonSuggestion,
@@ -51,6 +57,7 @@ import {
   VALID_CHAPTER_COLORS,
   validateBodySettings,
 } from '../utils/lifeUtils';
+import { roundMoney, sanitizeMoneyLink, validateMoneySettings } from '../utils/moneyUtils';
 
 export enum OperationType {
   CREATE = 'create',
@@ -1444,6 +1451,396 @@ export const fsVisionGoals = {
     }
   },
   remove: (uid: string, id: string) => deleteUserDoc(uid, 'visionGoals', id),
+};
+
+export const fsMoneySettings = {
+  saveDefault: async (uid: string, settings: MoneySettings): Promise<void> => {
+    const firestore = getDb();
+    const settingsId = 'default';
+    const path = `users/${uid}/moneySettings/${settingsId}`;
+    const validated = validateMoneySettings(settings);
+    try {
+      const ref = doc(firestore, 'users', uid, 'moneySettings', settingsId);
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        await updateDoc(ref, {
+          currencySymbol: validated.currencySymbol,
+          categories: validated.categories,
+          monthlyOverallLimit: validated.monthlyOverallLimit,
+          categoryBudgets: validated.categoryBudgets,
+          coolingOffDays: validated.coolingOffDays,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(ref, {
+          ownerId: uid,
+          currencySymbol: validated.currencySymbol,
+          categories: validated.categories,
+          monthlyOverallLimit: validated.monthlyOverallLimit,
+          categoryBudgets: validated.categoryBudgets,
+          coolingOffDays: validated.coolingOffDays,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  },
+};
+
+function serializeMoneyTransactionPatch(patch: Partial<MoneyTransaction>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const has = (k: keyof MoneyTransaction) => Object.prototype.hasOwnProperty.call(patch, k);
+
+  if (has('type') && patch.type !== undefined) {
+    out.type = patch.type === 'income' ? 'income' : 'expense';
+  }
+  if (has('amount') && patch.amount !== undefined) {
+    out.amount = Math.max(0.01, Math.min(1_000_000_000, roundMoney(patch.amount)));
+  }
+  if (has('category') && patch.category !== undefined) {
+    out.category = patch.category.trim().slice(0, 60) || 'Other';
+  }
+  if (has('note')) {
+    out.note = patch.note && patch.note.trim() ? patch.note.trim().slice(0, 300) : deleteField();
+  }
+  if (has('dateKey') && patch.dateKey !== undefined) {
+    out.dateKey = patch.dateKey.slice(0, 10);
+  }
+  if (has('wishlistItemId')) {
+    out.wishlistItemId =
+      patch.wishlistItemId && patch.wishlistItemId.trim()
+        ? sanitizeId(patch.wishlistItemId)
+        : deleteField();
+  }
+
+  return out;
+}
+
+export const fsMoneyTransactions = {
+  create: (uid: string, item: MoneyTransaction) =>
+    createUserDoc(uid, 'moneyTransactions', item.id, {
+      type: item.type === 'income' ? 'income' : 'expense',
+      amount: Math.max(0.01, Math.min(1_000_000_000, roundMoney(item.amount))),
+      category: (item.category || '').trim().slice(0, 60) || 'Other',
+      note: item.note && item.note.trim() ? item.note.trim().slice(0, 300) : undefined,
+      dateKey: item.dateKey.slice(0, 10),
+      wishlistItemId: item.wishlistItemId ? sanitizeId(item.wishlistItemId) : undefined,
+    }),
+  update: (uid: string, id: string, patch: Partial<MoneyTransaction>) =>
+    updateUserDoc(uid, 'moneyTransactions', id, serializeMoneyTransactionPatch(patch)),
+  remove: (uid: string, id: string) => deleteUserDoc(uid, 'moneyTransactions', id),
+};
+
+function serializeMoneySavingsGoalPatch(patch: Partial<MoneySavingsGoal>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const has = (k: keyof MoneySavingsGoal) => Object.prototype.hasOwnProperty.call(patch, k);
+
+  if (has('title') && patch.title !== undefined) {
+    out.title = patch.title.trim().slice(0, 160) || 'Savings Goal';
+  }
+  if (has('targetAmount') && patch.targetAmount !== undefined) {
+    out.targetAmount = Math.max(0.01, Math.min(1_000_000_000, roundMoney(patch.targetAmount)));
+  }
+  if (has('savedAmount') && patch.savedAmount !== undefined) {
+    out.savedAmount = Math.max(0, Math.min(1_000_000_000, roundMoney(patch.savedAmount)));
+  }
+  if (has('targetDate')) {
+    out.targetDate =
+      patch.targetDate && /^\d{4}-\d{2}-\d{2}$/.test(patch.targetDate)
+        ? patch.targetDate.slice(0, 10)
+        : deleteField();
+  }
+  if (has('monthlySavingAmount')) {
+    out.monthlySavingAmount =
+      patch.monthlySavingAmount !== undefined &&
+      Number.isFinite(patch.monthlySavingAmount) &&
+      patch.monthlySavingAmount > 0
+        ? Math.min(1_000_000_000, roundMoney(patch.monthlySavingAmount))
+        : deleteField();
+  }
+  if (has('wishlistItemId')) {
+    out.wishlistItemId =
+      patch.wishlistItemId && patch.wishlistItemId.trim()
+        ? sanitizeId(patch.wishlistItemId)
+        : deleteField();
+  }
+
+  return out;
+}
+
+export const fsMoneySavingsGoals = {
+  create: (uid: string, item: MoneySavingsGoal) =>
+    createUserDoc(uid, 'moneySavingsGoals', item.id, {
+      title: item.title.trim().slice(0, 160) || 'Savings Goal',
+      targetAmount: Math.max(0.01, Math.min(1_000_000_000, roundMoney(item.targetAmount))),
+      savedAmount: Math.max(0, Math.min(1_000_000_000, roundMoney(item.savedAmount))),
+      targetDate:
+        item.targetDate && /^\d{4}-\d{2}-\d{2}$/.test(item.targetDate)
+          ? item.targetDate.slice(0, 10)
+          : undefined,
+      monthlySavingAmount:
+        item.monthlySavingAmount !== undefined &&
+        Number.isFinite(item.monthlySavingAmount) &&
+        item.monthlySavingAmount > 0
+          ? Math.min(1_000_000_000, roundMoney(item.monthlySavingAmount))
+          : undefined,
+      wishlistItemId: item.wishlistItemId ? sanitizeId(item.wishlistItemId) : undefined,
+    }),
+  update: (uid: string, id: string, patch: Partial<MoneySavingsGoal>) =>
+    updateUserDoc(uid, 'moneySavingsGoals', id, serializeMoneySavingsGoalPatch(patch)),
+  remove: (uid: string, id: string) => deleteUserDoc(uid, 'moneySavingsGoals', id),
+  recordEntry: async (
+    uid: string,
+    goal: MoneySavingsGoal,
+    kind: MoneySavingsEntryKind,
+    amount: number,
+    dateKey: string,
+    entryId: string,
+    note?: string
+  ): Promise<void> => {
+    const rawAmount = Math.min(1_000_000_000, roundMoney(amount));
+    const effectiveAmount =
+      kind === 'withdraw'
+        ? Math.min(rawAmount, Math.max(0, roundMoney(goal.savedAmount)))
+        : rawAmount;
+    if (!Number.isFinite(effectiveAmount) || effectiveAmount <= 0) return;
+
+    const nextSavedAmount =
+      kind === 'add'
+        ? Math.min(1_000_000_000, roundMoney(goal.savedAmount + effectiveAmount))
+        : Math.max(0, roundMoney(goal.savedAmount - effectiveAmount));
+
+    const firestore = getDb();
+    const safeGoalId = sanitizeId(goal.id);
+    const safeEntryId = sanitizeId(entryId);
+    const path = `users/${uid}/moneySavingsEntries/${safeEntryId}`;
+
+    try {
+      const batch = writeBatch(firestore);
+      batch.set(
+        doc(firestore, 'users', uid, 'moneySavingsEntries', safeEntryId),
+        cleanPayload({
+          ownerId: uid,
+          goalId: safeGoalId,
+          kind,
+          amount: effectiveAmount,
+          dateKey: dateKey.slice(0, 10),
+          note: note && note.trim() ? note.trim().slice(0, 200) : undefined,
+          createdAt: serverTimestamp(),
+        })
+      );
+      batch.update(doc(firestore, 'users', uid, 'moneySavingsGoals', safeGoalId), {
+        savedAmount: nextSavedAmount,
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  },
+};
+
+function serializeMoneyDuePatch(patch: Partial<MoneyDueItem>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const has = (k: keyof MoneyDueItem) => Object.prototype.hasOwnProperty.call(patch, k);
+
+  if (has('personName') && patch.personName !== undefined) {
+    out.personName = patch.personName.trim().slice(0, 120) || 'Person';
+  }
+  if (has('direction') && patch.direction !== undefined) {
+    out.direction = patch.direction === 'borrowed' ? 'borrowed' : 'lent';
+  }
+  if (has('amount') && patch.amount !== undefined) {
+    out.amount = Math.max(0.01, Math.min(1_000_000_000, roundMoney(patch.amount)));
+  }
+  if (has('dateKey') && patch.dateKey !== undefined) {
+    out.dateKey = patch.dateKey.slice(0, 10);
+  }
+  if (has('note')) {
+    out.note = patch.note && patch.note.trim() ? patch.note.trim().slice(0, 300) : deleteField();
+  }
+  if (has('status') && patch.status !== undefined) {
+    out.status = patch.status === 'settled' ? 'settled' : 'pending';
+  }
+  if (has('settledDate')) {
+    out.settledDate =
+      patch.settledDate && /^\d{4}-\d{2}-\d{2}$/.test(patch.settledDate)
+        ? patch.settledDate.slice(0, 10)
+        : deleteField();
+  }
+
+  return out;
+}
+
+export const fsMoneyDues = {
+  create: (uid: string, item: MoneyDueItem) =>
+    createUserDoc(uid, 'moneyDues', item.id, {
+      personName: item.personName.trim().slice(0, 120) || 'Person',
+      direction: item.direction === 'borrowed' ? 'borrowed' : 'lent',
+      amount: Math.max(0.01, Math.min(1_000_000_000, roundMoney(item.amount))),
+      dateKey: item.dateKey.slice(0, 10),
+      note: item.note && item.note.trim() ? item.note.trim().slice(0, 300) : undefined,
+      status: item.status === 'settled' ? 'settled' : 'pending',
+      settledDate:
+        item.status === 'settled' && item.settledDate && /^\d{4}-\d{2}-\d{2}$/.test(item.settledDate)
+          ? item.settledDate.slice(0, 10)
+          : undefined,
+    }),
+  update: (uid: string, id: string, patch: Partial<MoneyDueItem>) =>
+    updateUserDoc(uid, 'moneyDues', id, serializeMoneyDuePatch(patch)),
+  remove: (uid: string, id: string) => deleteUserDoc(uid, 'moneyDues', id),
+};
+
+function serializeMoneyWishlistPatch(patch: Partial<MoneyWishlistItem>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const has = (k: keyof MoneyWishlistItem) => Object.prototype.hasOwnProperty.call(patch, k);
+
+  if (has('name') && patch.name !== undefined) {
+    out.name = patch.name.trim().slice(0, 160) || 'Wishlist item';
+  }
+  if (has('estimatedPrice') && patch.estimatedPrice !== undefined) {
+    out.estimatedPrice = Math.max(
+      0.01,
+      Math.min(1_000_000_000, roundMoney(patch.estimatedPrice))
+    );
+  }
+  if (has('link')) {
+    const cleanLink = sanitizeMoneyLink(patch.link);
+    out.link = cleanLink ? cleanLink : deleteField();
+  }
+  if (has('category') && patch.category !== undefined) {
+    out.category = patch.category.trim().slice(0, 60) || 'Shopping';
+  }
+  if (has('priority') && patch.priority !== undefined) {
+    out.priority = patch.priority;
+  }
+  if (has('notes')) {
+    out.notes = patch.notes && patch.notes.trim() ? patch.notes.trim().slice(0, 1000) : deleteField();
+  }
+  if (has('status') && patch.status !== undefined) {
+    out.status = patch.status;
+  }
+  if (has('dateAdded') && patch.dateAdded !== undefined) {
+    out.dateAdded = patch.dateAdded.slice(0, 10);
+  }
+  if (has('boughtDate')) {
+    out.boughtDate =
+      patch.boughtDate && /^\d{4}-\d{2}-\d{2}$/.test(patch.boughtDate)
+        ? patch.boughtDate.slice(0, 10)
+        : deleteField();
+  }
+  if (has('savingsGoalId')) {
+    out.savingsGoalId =
+      patch.savingsGoalId && patch.savingsGoalId.trim()
+        ? sanitizeId(patch.savingsGoalId)
+        : deleteField();
+  }
+  if (has('expenseTxId')) {
+    out.expenseTxId =
+      patch.expenseTxId && patch.expenseTxId.trim()
+        ? sanitizeId(patch.expenseTxId)
+        : deleteField();
+  }
+
+  return out;
+}
+
+export const fsMoneyWishlist = {
+  create: (uid: string, item: MoneyWishlistItem) => {
+    const cleanLink = sanitizeMoneyLink(item.link);
+    return createUserDoc(uid, 'moneyWishlist', item.id, {
+      name: item.name.trim().slice(0, 160) || 'Wishlist item',
+      estimatedPrice: Math.max(0.01, Math.min(1_000_000_000, roundMoney(item.estimatedPrice))),
+      link: cleanLink,
+      category: (item.category || '').trim().slice(0, 60) || 'Shopping',
+      priority: item.priority,
+      notes: item.notes && item.notes.trim() ? item.notes.trim().slice(0, 1000) : undefined,
+      status: item.status,
+      dateAdded: item.dateAdded.slice(0, 10),
+      boughtDate:
+        item.status === 'bought' && item.boughtDate && /^\d{4}-\d{2}-\d{2}$/.test(item.boughtDate)
+          ? item.boughtDate.slice(0, 10)
+          : undefined,
+      savingsGoalId: item.savingsGoalId ? sanitizeId(item.savingsGoalId) : undefined,
+      expenseTxId: item.expenseTxId ? sanitizeId(item.expenseTxId) : undefined,
+    });
+  },
+  update: (uid: string, id: string, patch: Partial<MoneyWishlistItem>) =>
+    updateUserDoc(uid, 'moneyWishlist', id, serializeMoneyWishlistPatch(patch)),
+  remove: (uid: string, id: string) => deleteUserDoc(uid, 'moneyWishlist', id),
+  moveToSavings: async (
+    uid: string,
+    item: MoneyWishlistItem,
+    goal: MoneySavingsGoal
+  ): Promise<void> => {
+    const firestore = getDb();
+    const safeItemId = sanitizeId(item.id);
+    const safeGoalId = sanitizeId(goal.id);
+    const path = `users/${uid}/moneyWishlist/${safeItemId}`;
+    try {
+      const batch = writeBatch(firestore);
+      batch.set(
+        doc(firestore, 'users', uid, 'moneySavingsGoals', safeGoalId),
+        cleanPayload({
+          ownerId: uid,
+          title: goal.title.trim().slice(0, 160) || 'Savings Goal',
+          targetAmount: Math.max(0.01, Math.min(1_000_000_000, roundMoney(goal.targetAmount))),
+          savedAmount: Math.max(0, Math.min(1_000_000_000, roundMoney(goal.savedAmount))),
+          wishlistItemId: safeItemId,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
+      batch.update(doc(firestore, 'users', uid, 'moneyWishlist', safeItemId), {
+        status: 'saving',
+        savingsGoalId: safeGoalId,
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  },
+  markBought: async (
+    uid: string,
+    item: MoneyWishlistItem,
+    tx: MoneyTransaction,
+    boughtDate: string
+  ): Promise<void> => {
+    const firestore = getDb();
+    const safeItemId = sanitizeId(item.id);
+    const safeTxId = sanitizeId(tx.id);
+    const safeBoughtDate = boughtDate.slice(0, 10);
+    const path = `users/${uid}/moneyWishlist/${safeItemId}`;
+    try {
+      const batch = writeBatch(firestore);
+      batch.set(
+        doc(firestore, 'users', uid, 'moneyTransactions', safeTxId),
+        cleanPayload({
+          ownerId: uid,
+          type: 'expense',
+          amount: Math.max(0.01, Math.min(1_000_000_000, roundMoney(tx.amount))),
+          category: (tx.category || '').trim().slice(0, 60) || 'Shopping',
+          note: tx.note && tx.note.trim() ? tx.note.trim().slice(0, 300) : undefined,
+          dateKey: tx.dateKey.slice(0, 10),
+          wishlistItemId: safeItemId,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
+      batch.update(doc(firestore, 'users', uid, 'moneyWishlist', safeItemId), {
+        status: 'bought',
+        boughtDate: safeBoughtDate,
+        expenseTxId: safeTxId,
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  },
 };
 
 export async function deleteAllJournalIntelligenceData(uid: string): Promise<void> {

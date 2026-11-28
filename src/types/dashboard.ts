@@ -5,6 +5,7 @@ export enum DashboardView {
   Habits = 'habits',
   Journal = 'journal',
   Body = 'body',
+  Money = 'money',
   Life = 'life',
   Stats = 'stats',
   Reports = 'reports',
@@ -569,4 +570,122 @@ export interface YearlyTheme {
   createdAt?: string;
   updatedAt?: string;
 }
+
+export type MoneySubTab =
+  | 'overview'
+  | 'expenses'
+  | 'budget'
+  | 'savings'
+  | 'dues'
+  | 'wishlist';
+
+export type MoneyTransactionType = 'expense' | 'income';
+
+export interface MoneyTransaction {
+  id: string;
+  type: MoneyTransactionType;
+  amount: number;
+  category: string;
+  note?: string;
+  dateKey: string; // YYYY-MM-DD
+  wishlistItemId?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type MoneySavingsEntryKind = 'add' | 'withdraw';
+
+export interface MoneySavingsEntry {
+  id: string;
+  goalId: string;
+  kind: MoneySavingsEntryKind;
+  amount: number;
+  dateKey: string; // YYYY-MM-DD
+  note?: string;
+  createdAt?: string;
+}
+
+export interface MoneySavingsGoal {
+  id: string;
+  title: string;
+  targetAmount: number;
+  savedAmount: number;
+  targetDate?: string; // YYYY-MM-DD
+  monthlySavingAmount?: number;
+  wishlistItemId?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type MoneyDueDirection = 'lent' | 'borrowed';
+export type MoneyDueStatus = 'pending' | 'settled';
+
+export interface MoneyDueItem {
+  id: string;
+  personName: string;
+  direction: MoneyDueDirection;
+  amount: number;
+  dateKey: string; // YYYY-MM-DD
+  note?: string;
+  status: MoneyDueStatus;
+  settledDate?: string; // YYYY-MM-DD
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type MoneyWishlistPriority = 'low' | 'medium' | 'high';
+export type MoneyWishlistStatus = 'wanted' | 'saving' | 'bought' | 'dropped';
+
+export interface MoneyWishlistItem {
+  id: string;
+  name: string;
+  estimatedPrice: number;
+  link?: string;
+  category: string;
+  priority: MoneyWishlistPriority;
+  notes?: string;
+  status: MoneyWishlistStatus;
+  dateAdded: string; // YYYY-MM-DD
+  boughtDate?: string; // YYYY-MM-DD
+  savingsGoalId?: string;
+  expenseTxId?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface MoneySettings {
+  currencySymbol: string;
+  categories: string[];
+  monthlyOverallLimit: number;
+  categoryBudgets: Record<string, number>;
+  coolingOffDays: number;
+}
+
+export const DEFAULT_MONEY_CATEGORIES: readonly string[] = [
+  'Food',
+  'Transport',
+  'Study',
+  'Entertainment',
+  'Subscriptions',
+  'Shopping',
+  'Other',
+] as const;
+
+export const DEFAULT_INCOME_CATEGORIES: readonly string[] = [
+  'Allowance',
+  'Salary',
+  'Freelance',
+  'Gift',
+  'Refund',
+  'Other',
+] as const;
+
+export const DEFAULT_MONEY_SETTINGS: MoneySettings = {
+  currencySymbol: '₹',
+  categories: [...DEFAULT_MONEY_CATEGORIES],
+  monthlyOverallLimit: 0,
+  categoryBudgets: {},
+  coolingOffDays: 14,
+};
+
 

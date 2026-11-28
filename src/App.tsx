@@ -31,6 +31,11 @@ import {
   fsJournalDocs,
   fsJournalStats,
   fsLifeProfile,
+  fsMoneyDues,
+  fsMoneySavingsGoals,
+  fsMoneySettings,
+  fsMoneyTransactions,
+  fsMoneyWishlist,
   fsMoodRatings,
   fsNotes,
   fsSchedule,
@@ -66,6 +71,17 @@ import {
   validateLifeProfile,
   validateMoodRatings,
 } from './utils/lifeUtils';
+import {
+  getCoolingOffStatus,
+  roundMoney,
+  sanitizeMoneyLink,
+  validateMoneyDues,
+  validateMoneySavingsEntries,
+  validateMoneySavingsGoals,
+  validateMoneySettings,
+  validateMoneyTransactions,
+  validateMoneyWishlist,
+} from './utils/moneyUtils';
 import {
   deriveVisionStatusFromMilestones,
   getNextVisionOrder,
@@ -119,6 +135,7 @@ import {
   DEFAULT_CHAPTER_COLOR,
   DEFAULT_LIFE_CHAPTER,
   DEFAULT_LIFE_PROFILE,
+  DEFAULT_MONEY_SETTINGS,
   FocusSession,
   HabitItem,
   JournalDayStat,
@@ -127,6 +144,13 @@ import {
   LifeAreaId,
   LifeChapter,
   LifeProfileSettings,
+  MoneyDueItem,
+  MoneySavingsEntry,
+  MoneySavingsEntryKind,
+  MoneySavingsGoal,
+  MoneySettings,
+  MoneyTransaction,
+  MoneyWishlistItem,
   MoodRatingRecord,
   NoteItem,
   ReminderRecord,
@@ -142,6 +166,13 @@ import { Header } from './components/Header';
 import { HomeView } from './components/HomeView';
 import { AreaDetailView } from './components/AreaDetailView';
 import { BodyView } from './components/BodyView';
+import {
+  MoneyDueInput,
+  MoneySavingsGoalInput,
+  MoneyTransactionInput,
+  MoneyView,
+  MoneyWishlistInput,
+} from './components/MoneyView';
 import { JournalView } from './components/JournalView';
 import { ChapterInput, LifeSubTab, LifeView } from './components/LifeView';
 import { VisionGoalInput } from './components/VisionView';
@@ -625,6 +656,34 @@ export default function App() {
     [],
     validateVisionGoals
   );
+  const [localMoneySettings, setLocalMoneySettings] = useLocalStorage<MoneySettings>(
+    'cadence_money_settings',
+    DEFAULT_MONEY_SETTINGS,
+    validateMoneySettings
+  );
+  const [localMoneyTransactions, setLocalMoneyTransactions] = useLocalStorage<MoneyTransaction[]>(
+    'cadence_money_transactions',
+    [],
+    validateMoneyTransactions
+  );
+  const [localMoneySavingsGoals, setLocalMoneySavingsGoals] = useLocalStorage<MoneySavingsGoal[]>(
+    'cadence_money_savings_goals',
+    [],
+    validateMoneySavingsGoals
+  );
+  const [localMoneySavingsEntries, setLocalMoneySavingsEntries] = useLocalStorage<
+    MoneySavingsEntry[]
+  >('cadence_money_savings_entries', [], validateMoneySavingsEntries);
+  const [localMoneyDues, setLocalMoneyDues] = useLocalStorage<MoneyDueItem[]>(
+    'cadence_money_dues',
+    [],
+    validateMoneyDues
+  );
+  const [localMoneyWishlist, setLocalMoneyWishlist] = useLocalStorage<MoneyWishlistItem[]>(
+    'cadence_money_wishlist',
+    [],
+    validateMoneyWishlist
+  );
 
   // Cloud Firestore state when signed in
   const [cloudTasks, setCloudTasks] = useState<TaskItem[]>([]);
@@ -650,6 +709,12 @@ export default function App() {
   const [cloudJournalStats, setCloudJournalStats] = useState<JournalDayStat[]>([]);
   const [cloudYearlyThemes, setCloudYearlyThemes] = useState<YearlyTheme[]>([]);
   const [cloudVisionGoals, setCloudVisionGoals] = useState<VisionGoal[]>([]);
+  const [cloudMoneySettings, setCloudMoneySettings] = useState<Array<MoneySettings & { id: string }>>([]);
+  const [cloudMoneyTransactions, setCloudMoneyTransactions] = useState<MoneyTransaction[]>([]);
+  const [cloudMoneySavingsGoals, setCloudMoneySavingsGoals] = useState<MoneySavingsGoal[]>([]);
+  const [cloudMoneySavingsEntries, setCloudMoneySavingsEntries] = useState<MoneySavingsEntry[]>([]);
+  const [cloudMoneyDues, setCloudMoneyDues] = useState<MoneyDueItem[]>([]);
+  const [cloudMoneyWishlist, setCloudMoneyWishlist] = useState<MoneyWishlistItem[]>([]);
 
   // Live Google Docs journal state (memory-only; entry text is never persisted)
   const [journalLiveEntries, setJournalLiveEntries] = useState<Record<string, JournalLiveEntry>>({});
@@ -693,6 +758,12 @@ export default function App() {
       setCloudJournalStats([]);
       setCloudYearlyThemes([]);
       setCloudVisionGoals([]);
+      setCloudMoneySettings([]);
+      setCloudMoneyTransactions([]);
+      setCloudMoneySavingsGoals([]);
+      setCloudMoneySavingsEntries([]);
+      setCloudMoneyDues([]);
+      setCloudMoneyWishlist([]);
       setJournalLiveEntries({});
       setJournalMonthTabIdsByYear({});
       setJournalDiagnosticsByYear({});
@@ -760,6 +831,28 @@ export default function App() {
       subscribeUserCollection<JournalDayStat>(uid, 'journalStats', setCloudJournalStats),
       subscribeUserCollection<YearlyTheme>(uid, 'yearlyThemes', setCloudYearlyThemes),
       subscribeUserCollection<VisionGoal>(uid, 'visionGoals', setCloudVisionGoals),
+      subscribeUserCollection<MoneySettings & { id: string }>(
+        uid,
+        'moneySettings',
+        setCloudMoneySettings
+      ),
+      subscribeUserCollection<MoneyTransaction>(
+        uid,
+        'moneyTransactions',
+        setCloudMoneyTransactions
+      ),
+      subscribeUserCollection<MoneySavingsGoal>(
+        uid,
+        'moneySavingsGoals',
+        setCloudMoneySavingsGoals
+      ),
+      subscribeUserCollection<MoneySavingsEntry>(
+        uid,
+        'moneySavingsEntries',
+        setCloudMoneySavingsEntries
+      ),
+      subscribeUserCollection<MoneyDueItem>(uid, 'moneyDues', setCloudMoneyDues),
+      subscribeUserCollection<MoneyWishlistItem>(uid, 'moneyWishlist', setCloudMoneyWishlist),
     ];
 
     void ensureUserRootProfile(user).catch((err) => {
@@ -932,6 +1025,40 @@ export default function App() {
   const visionGoals = useMemo(
     () => validateVisionGoals(uid ? cloudVisionGoals : localVisionGoals),
     [uid, cloudVisionGoals, localVisionGoals]
+  );
+
+  const moneySettings = useMemo(() => {
+    if (uid) {
+      const cloudDoc =
+        cloudMoneySettings.find((m) => m.id === 'default') ?? cloudMoneySettings[0];
+      return cloudDoc ? validateMoneySettings(cloudDoc) : DEFAULT_MONEY_SETTINGS;
+    }
+    return validateMoneySettings(localMoneySettings);
+  }, [uid, cloudMoneySettings, localMoneySettings]);
+
+  const moneyTransactions = useMemo(
+    () => validateMoneyTransactions(uid ? cloudMoneyTransactions : localMoneyTransactions),
+    [uid, cloudMoneyTransactions, localMoneyTransactions]
+  );
+
+  const moneySavingsGoals = useMemo(
+    () => validateMoneySavingsGoals(uid ? cloudMoneySavingsGoals : localMoneySavingsGoals),
+    [uid, cloudMoneySavingsGoals, localMoneySavingsGoals]
+  );
+
+  const moneySavingsEntries = useMemo(
+    () => validateMoneySavingsEntries(uid ? cloudMoneySavingsEntries : localMoneySavingsEntries),
+    [uid, cloudMoneySavingsEntries, localMoneySavingsEntries]
+  );
+
+  const moneyDues = useMemo(
+    () => validateMoneyDues(uid ? cloudMoneyDues : localMoneyDues),
+    [uid, cloudMoneyDues, localMoneyDues]
+  );
+
+  const moneyWishlist = useMemo(
+    () => validateMoneyWishlist(uid ? cloudMoneyWishlist : localMoneyWishlist),
+    [uid, cloudMoneyWishlist, localMoneyWishlist]
   );
 
   const areaPulses = useMemo(
@@ -2309,6 +2436,328 @@ export default function App() {
     });
   };
 
+  // Money handlers (manual entry only; never stores bank or card numbers or logins)
+  const handleUpdateMoneySettings = useCallback(
+    (patch: Partial<MoneySettings>) => {
+      const nextValidated = validateMoneySettings({ ...moneySettings, ...patch });
+      if (uid) {
+        void fsMoneySettings.saveDefault(uid, nextValidated);
+      } else {
+        setLocalMoneySettings(nextValidated);
+      }
+    },
+    [moneySettings, uid, setLocalMoneySettings]
+  );
+
+  const handleCreateMoneyTransaction = (input: MoneyTransactionInput) => {
+    const amount = roundMoney(input.amount);
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    const tx: MoneyTransaction = {
+      id: makeId('mtx'),
+      type: input.type === 'income' ? 'income' : 'expense',
+      amount,
+      category: (input.category || '').trim().slice(0, 60) || 'Other',
+      ...(input.note && input.note.trim() ? { note: input.note.trim().slice(0, 300) } : {}),
+      dateKey: input.dateKey || getTodayKey(),
+      createdAt: new Date().toISOString(),
+    };
+    if (uid) {
+      void fsMoneyTransactions.create(uid, tx);
+    } else {
+      setLocalMoneyTransactions((prev) => validateMoneyTransactions([tx, ...prev]));
+    }
+  };
+
+  const handleUpdateMoneyTransaction = (id: string, patch: Partial<MoneyTransaction>) => {
+    if (uid) {
+      void fsMoneyTransactions.update(uid, id, patch);
+    } else {
+      setLocalMoneyTransactions((prev) =>
+        validateMoneyTransactions(
+          prev.map((tx) =>
+            tx.id === id ? { ...tx, ...patch, updatedAt: new Date().toISOString() } : tx
+          )
+        )
+      );
+    }
+  };
+
+  const handleDeleteMoneyTransaction = (id: string) => {
+    if (uid) {
+      void fsMoneyTransactions.remove(uid, id);
+    } else {
+      setLocalMoneyTransactions((prev) => prev.filter((tx) => tx.id !== id));
+    }
+  };
+
+  const handleCreateSavingsGoal = (input: MoneySavingsGoalInput) => {
+    const cleanTitle = input.title.trim().slice(0, 160);
+    const targetAmount = roundMoney(input.targetAmount);
+    if (!cleanTitle || !Number.isFinite(targetAmount) || targetAmount <= 0) return;
+    const goal: MoneySavingsGoal = {
+      id: makeId('mgoal'),
+      title: cleanTitle,
+      targetAmount,
+      savedAmount: 0,
+      ...(input.targetDate ? { targetDate: input.targetDate } : {}),
+      ...(input.monthlySavingAmount && input.monthlySavingAmount > 0
+        ? { monthlySavingAmount: roundMoney(input.monthlySavingAmount) }
+        : {}),
+      createdAt: new Date().toISOString(),
+    };
+    if (uid) {
+      void fsMoneySavingsGoals.create(uid, goal);
+    } else {
+      setLocalMoneySavingsGoals((prev) => validateMoneySavingsGoals([...prev, goal]));
+    }
+  };
+
+  const handleUpdateSavingsGoal = (id: string, patch: Partial<MoneySavingsGoal>) => {
+    if (uid) {
+      void fsMoneySavingsGoals.update(uid, id, patch);
+    } else {
+      setLocalMoneySavingsGoals((prev) =>
+        validateMoneySavingsGoals(
+          prev.map((g) =>
+            g.id === id ? { ...g, ...patch, updatedAt: new Date().toISOString() } : g
+          )
+        )
+      );
+    }
+  };
+
+  const handleDeleteSavingsGoal = (id: string) => {
+    if (uid) {
+      void fsMoneySavingsGoals.remove(uid, id);
+    } else {
+      setLocalMoneySavingsGoals((prev) => prev.filter((g) => g.id !== id));
+    }
+  };
+
+  const handleRecordSavingsEntry = (
+    goalId: string,
+    kind: MoneySavingsEntryKind,
+    amount: number,
+    dateKey: string,
+    note?: string
+  ) => {
+    const goal = moneySavingsGoals.find((g) => g.id === goalId);
+    if (!goal) return;
+    const rawAmount = roundMoney(amount);
+    const effectiveAmount =
+      kind === 'withdraw' ? Math.min(rawAmount, Math.max(0, goal.savedAmount)) : rawAmount;
+    if (!Number.isFinite(effectiveAmount) || effectiveAmount <= 0) return;
+
+    const entryId = makeId('msave');
+    const safeDate = dateKey || getTodayKey();
+    const cleanNote = note && note.trim() ? note.trim().slice(0, 200) : undefined;
+
+    if (uid) {
+      void fsMoneySavingsGoals.recordEntry(
+        uid,
+        goal,
+        kind,
+        effectiveAmount,
+        safeDate,
+        entryId,
+        cleanNote
+      );
+    } else {
+      const nextSavedAmount =
+        kind === 'add'
+          ? roundMoney(goal.savedAmount + effectiveAmount)
+          : Math.max(0, roundMoney(goal.savedAmount - effectiveAmount));
+      const newEntry: MoneySavingsEntry = {
+        id: entryId,
+        goalId,
+        kind,
+        amount: effectiveAmount,
+        dateKey: safeDate,
+        ...(cleanNote ? { note: cleanNote } : {}),
+        createdAt: new Date().toISOString(),
+      };
+      setLocalMoneySavingsEntries((prev) => validateMoneySavingsEntries([newEntry, ...prev]));
+      setLocalMoneySavingsGoals((prev) =>
+        validateMoneySavingsGoals(
+          prev.map((g) =>
+            g.id === goalId
+              ? { ...g, savedAmount: nextSavedAmount, updatedAt: new Date().toISOString() }
+              : g
+          )
+        )
+      );
+    }
+  };
+
+  const handleCreateDue = (input: MoneyDueInput) => {
+    const personName = input.personName.trim().slice(0, 120);
+    const amount = roundMoney(input.amount);
+    if (!personName || !Number.isFinite(amount) || amount <= 0) return;
+    const due: MoneyDueItem = {
+      id: makeId('mdue'),
+      personName,
+      direction: input.direction === 'borrowed' ? 'borrowed' : 'lent',
+      amount,
+      dateKey: input.dateKey || getTodayKey(),
+      ...(input.note && input.note.trim() ? { note: input.note.trim().slice(0, 300) } : {}),
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+    if (uid) {
+      void fsMoneyDues.create(uid, due);
+    } else {
+      setLocalMoneyDues((prev) => validateMoneyDues([due, ...prev]));
+    }
+  };
+
+  const handleUpdateDue = (id: string, patch: Partial<MoneyDueItem>) => {
+    if (uid) {
+      void fsMoneyDues.update(uid, id, patch);
+    } else {
+      setLocalMoneyDues((prev) =>
+        validateMoneyDues(
+          prev.map((d) =>
+            d.id === id ? { ...d, ...patch, updatedAt: new Date().toISOString() } : d
+          )
+        )
+      );
+    }
+  };
+
+  const handleToggleSettleDue = (id: string) => {
+    const due = moneyDues.find((d) => d.id === id);
+    if (!due) return;
+    const nextStatus = due.status === 'settled' ? 'pending' : 'settled';
+    const nextSettledDate = nextStatus === 'settled' ? getTodayKey() : undefined;
+    handleUpdateDue(id, { status: nextStatus, settledDate: nextSettledDate });
+  };
+
+  const handleDeleteDue = (id: string) => {
+    if (uid) {
+      void fsMoneyDues.remove(uid, id);
+    } else {
+      setLocalMoneyDues((prev) => prev.filter((d) => d.id !== id));
+    }
+  };
+
+  const handleCreateWishlistItem = (input: MoneyWishlistInput) => {
+    const cleanName = input.name.trim().slice(0, 160);
+    const estimatedPrice = roundMoney(input.estimatedPrice);
+    if (!cleanName || !Number.isFinite(estimatedPrice) || estimatedPrice <= 0) return;
+    const cleanLink = sanitizeMoneyLink(input.link);
+    const item: MoneyWishlistItem = {
+      id: makeId('mwish'),
+      name: cleanName,
+      estimatedPrice,
+      ...(cleanLink ? { link: cleanLink } : {}),
+      category: (input.category || '').trim().slice(0, 60) || 'Shopping',
+      priority: input.priority,
+      ...(input.notes && input.notes.trim() ? { notes: input.notes.trim().slice(0, 1000) } : {}),
+      status: 'wanted',
+      dateAdded: getTodayKey(),
+      createdAt: new Date().toISOString(),
+    };
+    if (uid) {
+      void fsMoneyWishlist.create(uid, item);
+    } else {
+      setLocalMoneyWishlist((prev) => validateMoneyWishlist([item, ...prev]));
+    }
+  };
+
+  const handleUpdateWishlistItem = (id: string, patch: Partial<MoneyWishlistItem>) => {
+    if (uid) {
+      void fsMoneyWishlist.update(uid, id, patch);
+    } else {
+      setLocalMoneyWishlist((prev) =>
+        validateMoneyWishlist(
+          prev.map((w) =>
+            w.id === id ? { ...w, ...patch, updatedAt: new Date().toISOString() } : w
+          )
+        )
+      );
+    }
+  };
+
+  const handleDeleteWishlistItem = (id: string) => {
+    if (uid) {
+      void fsMoneyWishlist.remove(uid, id);
+    } else {
+      setLocalMoneyWishlist((prev) => prev.filter((w) => w.id !== id));
+    }
+  };
+
+  const handleMoveWishlistToSavings = (itemId: string) => {
+    const item = moneyWishlist.find((w) => w.id === itemId);
+    if (!item || item.status === 'saving' || item.status === 'bought') return;
+    const goal: MoneySavingsGoal = {
+      id: makeId('mgoal'),
+      title: item.name.slice(0, 160),
+      targetAmount: item.estimatedPrice,
+      savedAmount: 0,
+      wishlistItemId: item.id,
+      createdAt: new Date().toISOString(),
+    };
+    if (uid) {
+      void fsMoneyWishlist.moveToSavings(uid, item, goal);
+    } else {
+      setLocalMoneySavingsGoals((prev) => validateMoneySavingsGoals([...prev, goal]));
+      setLocalMoneyWishlist((prev) =>
+        validateMoneyWishlist(
+          prev.map((w) =>
+            w.id === itemId
+              ? {
+                  ...w,
+                  status: 'saving',
+                  savingsGoalId: goal.id,
+                  updatedAt: new Date().toISOString(),
+                }
+              : w
+          )
+        )
+      );
+    }
+  };
+
+  const handleMarkWishlistBought = (itemId: string) => {
+    const item = moneyWishlist.find((w) => w.id === itemId);
+    if (!item || item.status === 'bought') return;
+    const today = getTodayKey();
+    const cool = getCoolingOffStatus(item.dateAdded, moneySettings.coolingOffDays, today);
+    if (!cool.canBuy) return;
+
+    const tx: MoneyTransaction = {
+      id: makeId('mtx'),
+      type: 'expense',
+      amount: item.estimatedPrice,
+      category: item.category || 'Shopping',
+      note: `Wishlist: ${item.name}`.slice(0, 300),
+      dateKey: today,
+      wishlistItemId: item.id,
+      createdAt: new Date().toISOString(),
+    };
+
+    if (uid) {
+      void fsMoneyWishlist.markBought(uid, item, tx, today);
+    } else {
+      setLocalMoneyTransactions((prev) => validateMoneyTransactions([tx, ...prev]));
+      setLocalMoneyWishlist((prev) =>
+        validateMoneyWishlist(
+          prev.map((w) =>
+            w.id === itemId
+              ? {
+                  ...w,
+                  status: 'bought',
+                  boughtDate: today,
+                  expenseTxId: tx.id,
+                  updatedAt: new Date().toISOString(),
+                }
+              : w
+          )
+        )
+      );
+    }
+  };
+
   const handleResetWorkspace = () => {
     setLocalTasks(INITIAL_TASKS);
     setLocalSchedule(INITIAL_SCHEDULE);
@@ -2329,6 +2778,12 @@ export default function App() {
       areaSettings,
       bodySettings,
       bodyLogs,
+      moneySettings,
+      moneyTransactions,
+      moneySavingsGoals,
+      moneySavingsEntries,
+      moneyDues,
+      moneyWishlist,
       moodRatings,
       countdowns,
       journalDocs,
@@ -2525,6 +2980,34 @@ export default function App() {
                 />
               )}
 
+              {activeView === DashboardView.Money && (
+                <MoneyView
+                  transactions={moneyTransactions}
+                  savingsGoals={moneySavingsGoals}
+                  savingsEntries={moneySavingsEntries}
+                  dues={moneyDues}
+                  wishlist={moneyWishlist}
+                  moneySettings={moneySettings}
+                  onUpdateMoneySettings={handleUpdateMoneySettings}
+                  onCreateTransaction={handleCreateMoneyTransaction}
+                  onUpdateTransaction={handleUpdateMoneyTransaction}
+                  onDeleteTransaction={handleDeleteMoneyTransaction}
+                  onCreateSavingsGoal={handleCreateSavingsGoal}
+                  onUpdateSavingsGoal={handleUpdateSavingsGoal}
+                  onDeleteSavingsGoal={handleDeleteSavingsGoal}
+                  onRecordSavingsEntry={handleRecordSavingsEntry}
+                  onCreateDue={handleCreateDue}
+                  onUpdateDue={handleUpdateDue}
+                  onToggleSettleDue={handleToggleSettleDue}
+                  onDeleteDue={handleDeleteDue}
+                  onCreateWishlistItem={handleCreateWishlistItem}
+                  onUpdateWishlistItem={handleUpdateWishlistItem}
+                  onDeleteWishlistItem={handleDeleteWishlistItem}
+                  onMoveWishlistToSavings={handleMoveWishlistToSavings}
+                  onMarkWishlistBought={handleMarkWishlistBought}
+                />
+              )}
+
               {activeView === DashboardView.Journal && (
                 <JournalView
                   connectedDocs={journalDocs}
@@ -2569,6 +3052,9 @@ export default function App() {
                   chapters={chapters}
                   areaSettings={areaSettings}
                   yearlyThemes={yearlyThemes}
+                  moneyTransactions={moneyTransactions}
+                  moneySavingsEntries={moneySavingsEntries}
+                  moneyCurrency={moneySettings.currencySymbol}
                   selectedMonthKey={selectedReportMonthKey}
                   onSelectMonthKey={setSelectedReportMonthKey}
                 />
@@ -2696,8 +3182,10 @@ export default function App() {
                   onExportWorkspace={handleExportWorkspace}
                   lifeProfile={lifeProfile}
                   areaSettings={areaSettings}
+                  moneySettings={moneySettings}
                   onUpdateLifeProfile={handleUpdateLifeProfile}
                   onUpdateAreaSettings={handleUpdateAreaSettings}
+                  onUpdateMoneySettings={handleUpdateMoneySettings}
                   user={user}
                   hasWorkspaceToken={Boolean(accessToken)}
                   isSigningIn={isSigningIn}

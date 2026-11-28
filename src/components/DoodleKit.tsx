@@ -716,6 +716,69 @@ export function DoodleHeaderScene({ tab, mascotOverride }: DoodleHeaderSceneProp
         </div>
       );
 
+    case DashboardView.Money:
+      return (
+        <div
+          aria-hidden="true"
+          className="doodle-scene-frame hidden sm:flex items-center px-3 py-1.5 shrink-0"
+        >
+          <svg width="108" height="54" viewBox="0 0 112 56" fill="none" className="overflow-visible">
+            {/* Wallet / coin purse */}
+            <rect
+              x="12"
+              y="14"
+              width="52"
+              height="32"
+              rx="9"
+              fill="var(--doodle-accent-soft, #bfdbfe)"
+              stroke={DOODLE_INK}
+              strokeWidth="2.4"
+            />
+            <rect
+              x="44"
+              y="24"
+              width="24"
+              height="12"
+              rx="5"
+              fill="#ffffff"
+              stroke={DOODLE_INK}
+              strokeWidth="2.2"
+            />
+            <circle cx="52" cy="30" r="2.2" fill={DOODLE_INK} />
+            {/* Stacked coins */}
+            <circle
+              cx="84"
+              cy="34"
+              r="11"
+              fill="var(--doodle-sun, #fbbc04)"
+              stroke={DOODLE_INK}
+              strokeWidth="2.3"
+            />
+            <circle
+              cx="94"
+              cy="24"
+              r="10"
+              fill="var(--doodle-mint, #34d399)"
+              stroke={DOODLE_INK}
+              strokeWidth="2.3"
+            />
+            <path
+              d="M94 19 V29 M90 22 H98 M90 26 H97"
+              stroke={DOODLE_INK}
+              strokeWidth="1.9"
+              strokeLinecap="round"
+            />
+            <path
+              d="M72 11 L73.5 7 L75 11 L79 12.5 L75 14 L73.5 18 L72 14 L68 12.5 Z"
+              fill="var(--doodle-sun, #fbbc04)"
+              stroke={DOODLE_INK}
+              strokeWidth="1.4"
+              className="doodle-sparkle-twinkle"
+            />
+          </svg>
+        </div>
+      );
+
     case DashboardView.Body:
     case DashboardView.Life:
     case DashboardView.Stats:
@@ -954,6 +1017,24 @@ export function DoodleEmptyScene({ kind }: { kind: EmptyIllustrationKind }) {
             strokeDasharray="4 4"
             strokeLinecap="round"
           />
+        </svg>
+      );
+
+    case 'money':
+      return (
+        <svg viewBox="0 0 176 112" fill="none" aria-hidden="true" className="w-44 h-28 mx-auto overflow-visible">
+          <g transform="translate(18, 16)">
+            <DoodleStar size={22} className="doodle-sparkle-twinkle" />
+          </g>
+          <g transform="translate(132, 18)">
+            <DoodleSparkle size={20} className="doodle-sparkle-twinkle" />
+          </g>
+          <rect x="44" y="28" width="66" height="62" rx="14" fill="#ffffff" stroke={DOODLE_INK} strokeWidth="2.6" />
+          <rect x="56" y="18" width="42" height="12" rx="5" fill="var(--doodle-accent-soft, #bfdbfe)" stroke={DOODLE_INK} strokeWidth="2.3" />
+          <circle cx="77" cy="58" r="15" fill="var(--doodle-sun, #fbbc04)" stroke={DOODLE_INK} strokeWidth="2.3" />
+          <path d="M77 50 V66 M71 54 H83 M71 60 H81" stroke={DOODLE_INK} strokeWidth="2.1" strokeLinecap="round" />
+          <circle cx="122" cy="74" r="14" fill="var(--doodle-mint, #34d399)" stroke={DOODLE_INK} strokeWidth="2.5" />
+          <circle cx="136" cy="56" r="11" fill="var(--doodle-coral, #fb7185)" stroke={DOODLE_INK} strokeWidth="2.4" />
         </svg>
       );
 

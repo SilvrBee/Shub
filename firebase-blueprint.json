@@ -476,6 +476,111 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "title", "areaId", "emoji", "status", "horizon", "order", "createdAt", "updatedAt"]
+    },
+    "MoneySettings": {
+      "title": "MoneySettings",
+      "description": "User-owned currency symbol, editable expense categories, monthly limits, and wishlist cooling-off preferences (never financial logins or bank/card numbers).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "currencySymbol": { "type": "string", "minLength": 1, "maxLength": 8 },
+        "categories": { "type": "array" },
+        "monthlyOverallLimit": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+        "categoryBudgets": { "type": "object" },
+        "coolingOffDays": { "type": "integer", "minimum": 0, "maximum": 365 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "currencySymbol", "categories", "monthlyOverallLimit", "categoryBudgets", "coolingOffDays", "createdAt", "updatedAt"]
+    },
+    "MoneyTransaction": {
+      "title": "MoneyTransaction",
+      "description": "Manual expense or income entry with positive amount, category, optional note, and YYYY-MM-DD dateKey.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "type": { "type": "string", "enum": ["expense", "income"] },
+        "amount": { "type": "number" },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "note": { "type": "string", "maxLength": 300 },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "wishlistItemId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "type", "amount", "category", "dateKey", "createdAt", "updatedAt"]
+    },
+    "MoneySavingsGoal": {
+      "title": "MoneySavingsGoal",
+      "description": "Manual savings goal with target amount, saved amount, optional target date, and optional monthly saving amount.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "targetAmount": { "type": "number" },
+        "savedAmount": { "type": "number" },
+        "targetDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "monthlySavingAmount": { "type": "number" },
+        "wishlistItemId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "targetAmount", "savedAmount", "createdAt", "updatedAt"]
+    },
+    "MoneySavingsEntry": {
+      "title": "MoneySavingsEntry",
+      "description": "Audit log of an add or withdraw contribution to a savings goal used for monthly reports.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "goalId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["add", "withdraw"] },
+        "amount": { "type": "number" },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "note": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "goalId", "kind", "amount", "dateKey", "createdAt"]
+    },
+    "MoneyDue": {
+      "title": "MoneyDue",
+      "description": "Manual lent or borrowed money record with person name, amount, date, optional note, and pending/settled status.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "personName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "direction": { "type": "string", "enum": ["lent", "borrowed"] },
+        "amount": { "type": "number" },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "note": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "settled"] },
+        "settledDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "personName", "direction", "amount", "dateKey", "status", "createdAt", "updatedAt"]
+    },
+    "MoneyWishlistItem": {
+      "title": "MoneyWishlistItem",
+      "description": "Manual wishlist item with estimated price, optional http(s) link, category, priority, cooling-off dateAdded, and lifecycle status.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "estimatedPrice": { "type": "number" },
+        "link": { "type": "string", "maxLength": 500, "pattern": "^https?://.+$" },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["wanted", "saving", "bought", "dropped"] },
+        "dateAdded": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "boughtDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "savingsGoalId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "expenseTxId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "estimatedPrice", "category", "priority", "status", "dateAdded", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -582,6 +687,30 @@
     "/users/{uid}/visionGoals/{goalId}": {
       "schema": { "$ref": "#/entities/VisionGoal" },
       "description": "User-owned Vision goals and Someday bucket list items."
+    },
+    "/users/{uid}/moneySettings/{settingsId}": {
+      "schema": { "$ref": "#/entities/MoneySettings" },
+      "description": "User-owned Money currency, editable categories, monthly limits, and wishlist cooling-off settings."
+    },
+    "/users/{uid}/moneyTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/MoneyTransaction" },
+      "description": "User-owned manual Money income and expense entries."
+    },
+    "/users/{uid}/moneySavingsGoals/{goalId}": {
+      "schema": { "$ref": "#/entities/MoneySavingsGoal" },
+      "description": "User-owned Money savings goals."
+    },
+    "/users/{uid}/moneySavingsEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/MoneySavingsEntry" },
+      "description": "User-owned Money savings goal deposit/withdrawal logs."
+    },
+    "/users/{uid}/moneyDues/{dueId}": {
+      "schema": { "$ref": "#/entities/MoneyDue" },
+      "description": "User-owned Money lent/borrowed dues records."
+    },
+    "/users/{uid}/moneyWishlist/{itemId}": {
+      "schema": { "$ref": "#/entities/MoneyWishlistItem" },
+      "description": "User-owned Money wishlist items."
     }
   }
 }

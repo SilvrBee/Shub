@@ -11,6 +11,7 @@ export type EmptyIllustrationKind =
   | 'workspace'
   | 'journal'
   | 'body'
+  | 'money'
   | 'life'
   | 'vision'
   | 'stats'
@@ -444,6 +445,45 @@ export function IllustrationSvg({ kind }: { kind: EmptyIllustrationKind }) {
           <rect x="45" y="38" width="11" height="28" rx="3" className="fill-blue-600/50 dark:fill-blue-400/50" />
           <rect x="62" y="28" width="11" height="38" rx="3" className="fill-blue-600/85 dark:fill-blue-400/85" />
           <rect x="79" y="42" width="11" height="24" rx="3" className="fill-slate-200 dark:fill-slate-700" />
+        </svg>
+      );
+
+    case 'money':
+      return (
+        <svg viewBox="0 0 120 92" fill="none" aria-hidden="true" className="w-28 h-22 mx-auto">
+          <rect
+            x="18"
+            y="18"
+            width="84"
+            height="56"
+            rx="10"
+            className="fill-slate-50 dark:fill-slate-900/80 stroke-slate-200 dark:stroke-slate-700"
+            strokeWidth="1.5"
+          />
+          <rect
+            x="68"
+            y="38"
+            width="38"
+            height="18"
+            rx="6"
+            className="fill-white dark:fill-[#121927] stroke-slate-300 dark:stroke-slate-600"
+            strokeWidth="1.5"
+          />
+          <circle cx="78" cy="47" r="3" className="fill-blue-600 dark:fill-blue-400" />
+          <circle
+            cx="42"
+            cy="46"
+            r="12"
+            className="fill-blue-600/15 dark:fill-blue-500/20 stroke-blue-600 dark:stroke-blue-400"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M38 42h8M38 46h6M40 46l5 6"
+            className="stroke-blue-600 dark:stroke-blue-400"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </svg>
       );
 
