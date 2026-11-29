@@ -31,6 +31,7 @@ import {
   computeLifetimeStats,
 } from '../utils/lifeUtils';
 import { DoodleHeaderScene } from './DoodleKit';
+import { StatsForest3D } from './StatsForest3D';
 
 interface StatsViewProps {
   focusSessions: FocusSession[];
@@ -617,6 +618,12 @@ export function StatsView({
           );
         })()}
       </section>
+
+      {/* 3D Focus Forest */}
+      <StatsForest3D
+        focusSessions={focusSessions}
+        reducedMotion={reducedMotion}
+      />
 
       {/* Lifetime Counters */}
       <section aria-label="Lifetime counters" className="editorial-rise editorial-rise-3 space-y-3">

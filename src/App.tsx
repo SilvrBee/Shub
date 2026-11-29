@@ -1982,11 +1982,15 @@ export default function App() {
     minutes: number,
     label: string,
     meta?: Partial<
-      Pick<FocusSession, 'type' | 'status' | 'mode' | 'startedAt' | 'plannedMinutes' | 'note'>
+      Pick<FocusSession, 'id' | 'type' | 'status' | 'mode' | 'startedAt' | 'plannedMinutes' | 'note'>
     >
   ) => {
+    const cleanId =
+      meta?.id && /^[a-zA-Z0-9_-]{1,128}$/.test(meta.id)
+        ? meta.id
+        : makeId('focus');
     const newSession: FocusSession = {
-      id: makeId('focus'),
+      id: cleanId,
       label,
       minutes: Math.max(1, Math.min(600, Math.round(minutes))),
       completedAt: new Date().toISOString(),

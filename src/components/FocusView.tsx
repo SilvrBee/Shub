@@ -43,6 +43,7 @@ import {
 import { playFocusChime } from '../utils/notificationSound';
 import { DoodleHeaderScene, DoodleMascot } from './DoodleKit';
 import { EmptyStateIllustration } from './EmptyStateIllustration';
+import { ForestPlant3D } from './ForestPlant3D';
 
 export type FocusNotificationPermission = NotificationPermission | 'unsupported';
 
@@ -158,6 +159,11 @@ export function FocusView({
   const [showPomodoroConfig, setShowPomodoroConfig] = useState(false);
   const [confirmingGiveUp, setConfirmingGiveUp] = useState(false);
   const [giveUpMessage, setGiveUpMessage] = useState<string | null>(null);
+  const [recentWiltedPlant, setRecentWiltedPlant] = useState<{
+    sessionId: string;
+    elapsedSeconds: number;
+    targetDurationSeconds: number | null;
+  } | null>(null);
   const [logFilter, setLogFilter] = useState<SessionLogFilter>('all');
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState('');
@@ -177,6 +183,7 @@ export function FocusView({
       setSelectedPhase(activeSession.phase);
       setIntentionDraft(activeSession.intention);
       setGiveUpMessage(null);
+      setRecentWiltedPlant(null);
     } else {
       setConfirmingGiveUp(false);
     }
@@ -325,6 +332,13 @@ export function FocusView({
     if (!activeSession || !activeSnapshot) return;
     const elapsed = activeSnapshot.elapsedSeconds;
     setConfirmingGiveUp(false);
+    if (activeSession.phase === 'work') {
+      setRecentWiltedPlant({
+        sessionId: activeSession.id,
+        elapsedSeconds: elapsed,
+        targetDurationSeconds: activeSession.targetDurationSeconds,
+      });
+    }
     if (elapsed < FOCUS_GIVE_UP_MIN_LOG_SECONDS) {
       setGiveUpMessage('Stopped within the first 60 seconds — nothing logged.');
     } else {
@@ -803,6 +817,43 @@ export function FocusView({
                           </span>
                         </div>
                       </div>
+                      <div className="flex justify-center mt-2 mb-4">
+                        {(effectivePhase === 'work' || recentWiltedPlant !== null) && (
+                          <ForestPlant3D
+                            sessionId={
+                              activeSession?.id ??
+                              recentWiltedPlant?.sessionId ??
+                              (lastOutcome && !lastOutcome.dismissed && lastOutcome.session.type !== 'break'
+                                ? lastOutcome.session.id
+                                : 'focus-preview-seed')
+                            }
+                            elapsedSeconds={
+                              activeSession
+                                ? activeSnapshot?.elapsedSeconds ?? 0
+                                : recentWiltedPlant
+                                  ? recentWiltedPlant.elapsedSeconds
+                                  : lastOutcome && !lastOutcome.dismissed && lastOutcome.session.type !== 'break'
+                                    ? lastOutcome.session.minutes * 60
+                                    : 0
+                            }
+                            targetDurationSeconds={
+                              activeSession
+                                ? activeSession.targetDurationSeconds
+                                : recentWiltedPlant
+                                  ? recentWiltedPlant.targetDurationSeconds
+                                  : lastOutcome && !lastOutcome.dismissed && lastOutcome.session.type !== 'break'
+                                    ? lastOutcome.session.minutes * 60
+                                    : idleDurationMinutes * 60
+                            }
+                            isRunning={
+                              Boolean(activeSession) ||
+                              Boolean(lastOutcome && !lastOutcome.dismissed && lastOutcome.session.type !== 'break')
+                            }
+                            isWilted={Boolean(recentWiltedPlant) && !activeSession}
+                            reducedMotion={reducedMotion}
+                          />
+                        )}
+                      </div>
                     </div>
                   );
                 })()
@@ -849,20 +900,58 @@ export function FocusView({
                       </div>
                     </div>
 
-                    {isDoodle && (
-                      <div className="shrink-0">
-                        <DoodleMascot
-                          state={
-                            isRunning
-                              ? 'focused'
-                              : showEndBanner
-                                ? 'celebrating'
-                                : 'idle'
+                    <div className="flex items-center gap-3 shrink-0">
+                      {(effectivePhase === 'work' || recentWiltedPlant !== null) && (
+                        <ForestPlant3D
+                          sessionId={
+                            activeSession?.id ??
+                            recentWiltedPlant?.sessionId ??
+                            (lastOutcome && !lastOutcome.dismissed && lastOutcome.session.type !== 'break'
+                              ? lastOutcome.session.id
+                              : 'focus-preview-seed')
                           }
-                          size={74}
+                          elapsedSeconds={
+                            activeSession
+                              ? activeSnapshot?.elapsedSeconds ?? 0
+                              : recentWiltedPlant
+                                ? recentWiltedPlant.elapsedSeconds
+                                : lastOutcome && !lastOutcome.dismissed && lastOutcome.session.type !== 'break'
+                                  ? lastOutcome.session.minutes * 60
+                                  : 0
+                          }
+                          targetDurationSeconds={
+                            activeSession
+                              ? activeSession.targetDurationSeconds
+                              : recentWiltedPlant
+                                ? recentWiltedPlant.targetDurationSeconds
+                                : lastOutcome && !lastOutcome.dismissed && lastOutcome.session.type !== 'break'
+                                  ? lastOutcome.session.minutes * 60
+                                  : idleDurationMinutes * 60
+                          }
+                          isRunning={
+                            Boolean(activeSession) ||
+                            Boolean(lastOutcome && !lastOutcome.dismissed && lastOutcome.session.type !== 'break')
+                          }
+                          isWilted={Boolean(recentWiltedPlant) && !activeSession}
+                          reducedMotion={reducedMotion}
                         />
-                      </div>
-                    )}
+                      )}
+
+                      {isDoodle && (
+                        <div className="shrink-0">
+                          <DoodleMascot
+                            state={
+                              isRunning
+                                ? 'focused'
+                                : showEndBanner
+                                  ? 'celebrating'
+                                  : 'idle'
+                            }
+                            size={74}
+                          />
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {/* Progress Track */}

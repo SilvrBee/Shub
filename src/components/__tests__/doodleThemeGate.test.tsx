@@ -733,5 +733,68 @@ describe('doodle theme gating', () => {
       expect(homeHtml).not.toContain('Give up');
     });
   });
+
+  it('renders Stats Forest section cleanly in both non-doodle and doodle modes', () => {
+    const now = new Date();
+    const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const sampleSessions = [
+      {
+        id: 'forest-ssr-oak-1',
+        label: 'Linear algebra review',
+        minutes: 45,
+        dateKey: `${currentMonthKey}-10`,
+        completedAt: `${currentMonthKey}-10T10:00:00.000Z`,
+        type: 'work' as const,
+        status: 'completed' as const,
+      },
+      {
+        id: 'forest-ssr-wilt-2',
+        label: 'Interrupted draft',
+        minutes: 18,
+        dateKey: `${currentMonthKey}-11`,
+        startedAt: `${currentMonthKey}-11T10:00:00.000Z`,
+        completedAt: `${currentMonthKey}-11T10:18:00.000Z`,
+        type: 'work' as const,
+        status: 'cancelled' as const,
+      },
+    ];
+
+    for (const style of PRIMARY_NON_DOODLE_STYLES) {
+      withDomStyle(style, () => {
+        const html = renderToStaticMarkup(
+          <StatsView
+            focusSessions={sampleSessions}
+            tasks={[]}
+            habits={[]}
+            bodyLogs={[]}
+            moodRatings={[]}
+            areaSettings={DEFAULT_AREA_SETTINGS}
+          />
+        );
+        assertNoDoodleMarkup(html, `StatsView with forest sessions in ${style}`);
+        expect(html).toContain('3D Focus Forest');
+        expect(html).toContain('Trees grown');
+        expect(html).toContain('Total focus minutes');
+        expect(html).toContain('Wilted');
+        expect(html).toContain('Most common species');
+      });
+    }
+
+    withDomStyle('doodle', () => {
+      const html = renderToStaticMarkup(
+        <StatsView
+          focusSessions={sampleSessions}
+          tasks={[]}
+          habits={[]}
+          bodyLogs={[]}
+          moodRatings={[]}
+          areaSettings={DEFAULT_AREA_SETTINGS}
+        />
+      );
+      expect(html).toContain('3D Focus Forest');
+      expect(html).toContain('doodle-scene-frame');
+    });
+  });
 });
+
 

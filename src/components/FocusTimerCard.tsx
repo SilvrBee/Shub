@@ -4,12 +4,15 @@ import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import { AppStyleId, FocusSession } from '../types/dashboard';
 import { FOCUS_GIVE_UP_MIN_LOG_SECONDS, formatTimerClock } from '../utils/focusUtils';
 import { DoodleMascot } from './DoodleKit';
+import { ForestPlant3D } from './ForestPlant3D';
 
 interface FocusTimerCardProps {
   onCompleteSession: (
     minutes: number,
     label: string,
-    meta?: Partial<Pick<FocusSession, 'type' | 'status' | 'mode' | 'startedAt' | 'plannedMinutes'>>
+    meta?: Partial<
+      Pick<FocusSession, 'id' | 'type' | 'status' | 'mode' | 'startedAt' | 'plannedMinutes'>
+    >
   ) => void;
   compact?: boolean;
   defaultMinutes?: 15 | 25 | 50;
@@ -39,6 +42,8 @@ export function FocusTimerCard({
   const [sessionLabel, setSessionLabel] = useState(defaultLabel);
   const [confirmingGiveUp, setConfirmingGiveUp] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [liveSessionId, setLiveSessionId] = useState<string>(() => 'focus-card-seed');
+  const [recentWilted, setRecentWilted] = useState(false);
   const completedRef = useRef(false);
   const prevDefaultMinutesRef = useRef(defaultMinutes);
   const prevDefaultLabelRef = useRef(defaultLabel);
@@ -73,6 +78,7 @@ export function FocusTimerCard({
       if (elapsedSec >= targetSeconds && !completedRef.current) {
         completedRef.current = true;
         onCompleteSession(selectedMinutes, sessionLabel.trim() || 'Focus session', {
+          id: liveSessionId,
           type: 'work',
           status: 'completed',
           mode: 'custom',
@@ -81,6 +87,7 @@ export function FocusTimerCard({
         });
         setStartTimestampMs(null);
         setConfirmingGiveUp(false);
+        setRecentWilted(false);
         setFeedback('Session logged to your daily focus history.');
         if (typeof window !== 'undefined') {
           window.dispatchEvent(
@@ -92,7 +99,7 @@ export function FocusTimerCard({
     tick();
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
-  }, [startTimestampMs, targetSeconds, selectedMinutes, sessionLabel, onCompleteSession]);
+  }, [startTimestampMs, targetSeconds, selectedMinutes, sessionLabel, liveSessionId, onCompleteSession]);
 
   const elapsedSeconds =
     startTimestampMs !== null ? Math.max(0, Math.floor((nowMs - startTimestampMs) / 1000)) : 0;
@@ -103,13 +110,16 @@ export function FocusTimerCard({
   const handleSelectPreset = (minutes: number) => {
     if (isRunning) return;
     setSelectedMinutes(minutes);
+    setRecentWilted(false);
     setFeedback(null);
   };
 
   const handleStart = () => {
     completedRef.current = false;
     setConfirmingGiveUp(false);
+    setRecentWilted(false);
     setFeedback(null);
+    setLiveSessionId(`focus-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
     const now = Date.now();
     setNowMs(now);
     setStartTimestampMs(now);
@@ -121,6 +131,7 @@ export function FocusTimerCard({
     if (elapsed >= FOCUS_GIVE_UP_MIN_LOG_SECONDS) {
       const loggedMinutes = Math.max(1, Math.min(600, Math.round(elapsed / 60)));
       onCompleteSession(loggedMinutes, sessionLabel.trim() || 'Focus session', {
+        id: liveSessionId,
         type: 'work',
         status: 'cancelled',
         mode: 'custom',
@@ -131,6 +142,7 @@ export function FocusTimerCard({
     } else {
       setFeedback('Stopped under 60s — nothing logged.');
     }
+    setRecentWilted(true);
     setStartTimestampMs(null);
     setConfirmingGiveUp(false);
   };
@@ -140,7 +152,12 @@ export function FocusTimerCard({
       startTimestampMs !== null
         ? Math.max(1, Math.round(elapsedSeconds / 60) || selectedMinutes)
         : selectedMinutes;
+    const idToLog =
+      startTimestampMs !== null
+        ? liveSessionId
+        : `focus-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     onCompleteSession(minutesToLog, sessionLabel.trim() || 'Focus session', {
+      id: idToLog,
       type: 'work',
       status: 'completed',
       mode: 'custom',
@@ -148,6 +165,7 @@ export function FocusTimerCard({
         startTimestampMs !== null ? new Date(startTimestampMs).toISOString() : undefined,
       plannedMinutes: selectedMinutes,
     });
+    setRecentWilted(false);
     setStartTimestampMs(null);
     setConfirmingGiveUp(false);
     setFeedback('Session logged to your daily focus history.');
@@ -305,6 +323,17 @@ export function FocusTimerCard({
                     </span>
                   </div>
                 </div>
+                <div className="flex justify-center mt-2">
+                  <ForestPlant3D
+                    compact
+                    sessionId={liveSessionId}
+                    elapsedSeconds={elapsedSeconds}
+                    targetDurationSeconds={targetSeconds}
+                    isRunning={isRunning}
+                    isWilted={recentWilted}
+                    reducedMotion={reducedMotion}
+                  />
+                </div>
               </div>
             );
           })()
@@ -323,14 +352,25 @@ export function FocusTimerCard({
                   {Math.round(progress * 100)}% elapsed
                 </span>
               </div>
-              {isDoodle && (
-                <div className="shrink-0">
-                  <DoodleMascot
-                    state={isRunning ? 'focused' : feedback ? 'celebrating' : 'idle'}
-                    size={compact ? 58 : 70}
-                  />
-                </div>
-              )}
+              <div className="flex items-center gap-3 shrink-0">
+                <ForestPlant3D
+                  compact
+                  sessionId={liveSessionId}
+                  elapsedSeconds={elapsedSeconds}
+                  targetDurationSeconds={targetSeconds}
+                  isRunning={isRunning}
+                  isWilted={recentWilted}
+                  reducedMotion={reducedMotion}
+                />
+                {isDoodle && (
+                  <div className="shrink-0">
+                    <DoodleMascot
+                      state={isRunning ? 'focused' : feedback ? 'celebrating' : 'idle'}
+                      size={compact ? 58 : 70}
+                    />
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mb-4">
