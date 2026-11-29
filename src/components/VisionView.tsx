@@ -18,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { getTodayKey } from '../data/initialData';
-import { useCadenceStyle } from '../hooks/useCadenceStyle';
+import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import {
   ChapterColorId,
   DEFAULT_CHAPTER_COLOR,
@@ -85,7 +85,7 @@ function BucketCheckButton({
 }) {
   const [animating, setAnimating] = useState(false);
   const prevCheckedRef = useRef(checked);
-  const activeStyle = useCadenceStyle();
+  const isDoodle = useIsDoodleTheme();
 
   useEffect(() => {
     if (!prevCheckedRef.current && checked) {
@@ -135,7 +135,7 @@ function BucketCheckButton({
           className="absolute inset-0 border-2 pointer-events-none task-check-ripple"
         />
       )}
-      {animating && activeStyle === 'doodle' && <DoodleConfettiBurst />}
+      {animating && isDoodle && <DoodleConfettiBurst />}
       {checked && (
         <svg
           viewBox="0 0 14 14"

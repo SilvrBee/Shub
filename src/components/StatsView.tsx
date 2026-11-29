@@ -14,7 +14,7 @@ import {
   Timer,
   Type,
 } from 'lucide-react';
-import { useCadenceStyle } from '../hooks/useCadenceStyle';
+import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import {
   AreaSettings,
   BodyLogEntry,
@@ -319,6 +319,7 @@ interface CounterCardProps {
   icon: ComponentType<{ className?: string; style?: React.CSSProperties }>;
   accentVar: string;
   motif: DoodleMotif;
+  showDoodleMotif: boolean;
   reducedMotion: boolean;
 }
 
@@ -333,6 +334,7 @@ function LifetimeCounterCard({
   icon: Icon,
   accentVar,
   motif,
+  showDoodleMotif,
   reducedMotion,
 }: CounterCardProps) {
   const animated = useCountUp(isNoData ? 0 : targetValue, {
@@ -357,7 +359,7 @@ function LifetimeCounterCard({
         >
           <Icon className="w-4 h-4" style={{ color: accentVar }} />
         </span>
-        <CounterDoodleMotif motif={motif} />
+        {showDoodleMotif && <CounterDoodleMotif motif={motif} />}
       </div>
 
       <div>
@@ -393,7 +395,7 @@ export function StatsView({
   areaSettings,
   reducedMotion = false,
 }: StatsViewProps) {
-  const activeStyle = useCadenceStyle();
+  const isDoodle = useIsDoodleTheme();
   const [studyMode, setStudyMode] = useState<StudyChartMode>('week');
   const [hoveredBarKey, setHoveredBarKey] = useState<string | null>(null);
 
@@ -442,7 +444,7 @@ export function StatsView({
           </p>
         </div>
 
-        {activeStyle === 'doodle' && <DoodleHeaderScene tab={DashboardView.Stats} />}
+        {isDoodle && <DoodleHeaderScene tab={DashboardView.Stats} />}
       </div>
 
       {/* Study Hours Card (Focus-session time only, no per-subject tracking) */}
@@ -637,6 +639,7 @@ export function StatsView({
             icon={Clock}
             accentVar="var(--cadence-area-study)"
             motif="clock"
+            showDoodleMotif={isDoodle}
             reducedMotion={reducedMotion}
           />
 
@@ -647,6 +650,7 @@ export function StatsView({
             icon={CheckCircle2}
             accentVar="var(--cadence-area-projects)"
             motif="star"
+            showDoodleMotif={isDoodle}
             reducedMotion={reducedMotion}
           />
 
@@ -658,6 +662,7 @@ export function StatsView({
             icon={Flame}
             accentVar="var(--cadence-area-people)"
             motif="flame"
+            showDoodleMotif={isDoodle}
             reducedMotion={reducedMotion}
           />
 
@@ -668,6 +673,7 @@ export function StatsView({
             icon={Footprints}
             accentVar="var(--cadence-area-body)"
             motif="steps"
+            showDoodleMotif={isDoodle}
             reducedMotion={reducedMotion}
           />
 
@@ -679,6 +685,7 @@ export function StatsView({
             icon={Timer}
             accentVar="var(--cadence-area-skills)"
             motif="squiggle"
+            showDoodleMotif={isDoodle}
             reducedMotion={reducedMotion}
           />
 
@@ -689,6 +696,7 @@ export function StatsView({
             icon={Smile}
             accentVar="var(--cadence-area-mind)"
             motif="smile"
+            showDoodleMotif={isDoodle}
             reducedMotion={reducedMotion}
           />
 
@@ -707,6 +715,7 @@ export function StatsView({
             icon={Heart}
             accentVar="var(--cadence-area-mind)"
             motif="heart"
+            showDoodleMotif={isDoodle}
             reducedMotion={reducedMotion}
           />
 
@@ -717,6 +726,7 @@ export function StatsView({
             icon={BookOpen}
             accentVar="var(--cadence-area-mind)"
             motif="book"
+            showDoodleMotif={isDoodle}
             reducedMotion={reducedMotion}
           />
 
@@ -727,6 +737,7 @@ export function StatsView({
             icon={FileText}
             accentVar="var(--cadence-area-study)"
             motif="quill"
+            showDoodleMotif={isDoodle}
             reducedMotion={reducedMotion}
           />
 
@@ -737,6 +748,7 @@ export function StatsView({
             icon={Type}
             accentVar="var(--cadence-area-skills)"
             motif="letters"
+            showDoodleMotif={isDoodle}
             reducedMotion={reducedMotion}
           />
         </div>

@@ -3,6 +3,7 @@ import { Check, Plus, Trash2 } from 'lucide-react';
 import { AppStyleId, DashboardView, HabitItem } from '../types/dashboard';
 import { HabitHeatmapCard } from './HabitHeatmapCard';
 import { EmptyStateIllustration } from './EmptyStateIllustration';
+import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import { DoodleConfettiBurst, DoodleHeaderScene } from './DoodleKit';
 import { CustomSelect } from './ui/CustomSelect';
 
@@ -39,6 +40,7 @@ export function HabitsView({
   onAddHabit,
   onDeleteHabit,
 }: HabitsViewProps) {
+  const isDoodle = useIsDoodleTheme();
   const [newHabitName, setNewHabitName] = useState('');
   const [newHabitCategory, setNewHabitCategory] = useState('Focus');
   const [newHabitTarget, setNewHabitTarget] = useState(5);
@@ -102,7 +104,7 @@ export function HabitsView({
           </p>
         </div>
 
-        {style === 'doodle' && (
+        {isDoodle && (
           <DoodleHeaderScene
             tab={DashboardView.Habits}
             mascotOverride={celebratingHabitId ? 'celebrating' : 'idle'}
@@ -210,7 +212,7 @@ export function HabitsView({
                       <td className="py-3.5 px-3 text-right font-mono tabular-nums text-xs whitespace-nowrap">
                         <div className="relative inline-flex items-center justify-end">
                           {isCelebrating && (
-                            style === 'doodle' ? (
+                            isDoodle ? (
                               <DoodleConfettiBurst />
                             ) : (
                               <span

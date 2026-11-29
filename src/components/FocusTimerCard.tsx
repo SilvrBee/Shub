@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Pause, Play, RotateCcw } from 'lucide-react';
+import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import { AppStyleId } from '../types/dashboard';
 import { DoodleMascot } from './DoodleKit';
 
@@ -26,6 +27,7 @@ export function FocusTimerCard({
   style = 'classic',
   reducedMotion = false,
 }: FocusTimerCardProps) {
+  const isDoodle = useIsDoodleTheme();
   const [selectedMinutes, setSelectedMinutes] = useState<number>(defaultMinutes);
   const [secondsLeft, setSecondsLeft] = useState<number>(defaultMinutes * 60);
   const [isRunning, setIsRunning] = useState(false);
@@ -289,7 +291,7 @@ export function FocusTimerCard({
                   {Math.round(progress * 100)}% elapsed
                 </span>
               </div>
-              {style === 'doodle' && (
+              {isDoodle && (
                 <div className="shrink-0">
                   <DoodleMascot
                     state={isRunning ? 'focused' : justFinished ? 'celebrating' : 'idle'}

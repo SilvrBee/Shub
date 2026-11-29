@@ -49,8 +49,10 @@ import {
   shiftDateKey,
   snapMinutesToGrid,
 } from '../utils/plannerUtils';
+import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import { parseDateKeyLocal } from '../utils/taskUtils';
 import { DoodleEmptyScene, DoodleHeaderScene } from './DoodleKit';
+import { EmptyStateLineIcon } from './EmptyStateIllustration';
 import { CountdownIcon } from './LifeAreaIcon';
 import { DatePickerField } from './ui/CustomDateTimePicker';
 import { CustomSelect } from './ui/CustomSelect';
@@ -142,6 +144,7 @@ export function PlannerView({
   onDeleteTemplate,
   onStartFocusFromBlock,
 }: PlannerViewProps) {
+  const isDoodle = useIsDoodleTheme();
   const [now, setNow] = useState(() => new Date());
   const todayKey = useMemo(() => {
     const y = now.getFullYear();
@@ -770,7 +773,7 @@ export function PlannerView({
               {formatReadableDateHeading(selectedDateKey, todayKey)} · Click or drag on the 15-minute timeline
             </p>
           </div>
-          <DoodleHeaderScene tab={DashboardView.Planner} />
+          {isDoodle && <DoodleHeaderScene tab={DashboardView.Planner} />}
         </div>
 
         {/* Date Controls & Quick Actions */}
@@ -1081,7 +1084,11 @@ export function PlannerView({
           {dayBlocks.length === 0 && !dragState && (
             <div className="px-6 py-8 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-[#0B0F17]/40 flex flex-col sm:flex-row items-center justify-center gap-6">
               <div className="shrink-0">
-                <DoodleEmptyScene kind="planner" />
+                {isDoodle ? (
+                  <DoodleEmptyScene kind="planner" />
+                ) : (
+                  <EmptyStateLineIcon kind="planner" />
+                )}
               </div>
               <div className="text-center sm:text-left max-w-sm space-y-2">
                 <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">

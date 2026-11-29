@@ -69,6 +69,7 @@ import {
   resolvePlannerDayWindow,
 } from '../utils/plannerUtils';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import { DoodleHeaderScene } from './DoodleKit';
 import { CustomCheckbox } from './ui/CustomCheckbox';
 import { CustomSelect } from './ui/CustomSelect';
@@ -245,6 +246,7 @@ export function SettingsView({
   onSignIn,
   onSignOut,
 }: SettingsViewProps) {
+  const isDoodle = useIsDoodleTheme();
   const [confirmResetWorkspace, setConfirmResetWorkspace] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [expectancyDraft, setExpectancyDraft] = useState(String(lifeProfile.lifeExpectancy));
@@ -442,7 +444,7 @@ export function SettingsView({
         </div>
 
         <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
-          {settings.style === 'doodle' && <DoodleHeaderScene tab={DashboardView.Settings} />}
+          {isDoodle && <DoodleHeaderScene tab={DashboardView.Settings} />}
           {statusNotice && (
             <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200">
               <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />

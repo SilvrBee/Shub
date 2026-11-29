@@ -27,7 +27,7 @@ import { getTodayKey } from '../data/initialData';
 import { TaskCheckButton } from './TaskCheckButton';
 import { EmptyStateIllustration } from './EmptyStateIllustration';
 import { ErrorBoundary } from './ErrorBoundary';
-import { useCadenceStyle, useDoodleCelebratePulse } from '../hooks/useCadenceStyle';
+import { useDoodleCelebratePulse, useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import { DoodleHeaderScene } from './DoodleKit';
 import { PriorityFlagPicker } from './PriorityFlag';
 import { CustomSelect } from './ui/CustomSelect';
@@ -252,7 +252,7 @@ export function TasksView({
   onOpenMultiAdd,
   onOpenCategoryManager,
 }: TasksViewProps) {
-  const activeStyle = useCadenceStyle();
+  const isDoodle = useIsDoodleTheme();
   const isDoodleCelebrating = useDoodleCelebratePulse(1800);
   const todayKey = getTodayKey();
 
@@ -461,7 +461,7 @@ export function TasksView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
-          {activeStyle === 'doodle' && (
+          {isDoodle && (
             <DoodleHeaderScene
               tab={DashboardView.Tasks}
               mascotOverride={

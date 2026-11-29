@@ -1,4 +1,4 @@
-import { useCadenceStyle } from '../hooks/useCadenceStyle';
+import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import { DashboardView } from '../types/dashboard';
 import { DoodleHeaderScene } from './DoodleKit';
 import { EmptyIllustrationKind, EmptyStateIllustration } from './EmptyStateIllustration';
@@ -30,7 +30,7 @@ const PLACEHOLDER_META: Record<
 };
 
 export function PlaceholderPageView({ view }: PlaceholderPageViewProps) {
-  const activeStyle = useCadenceStyle();
+  const isDoodle = useIsDoodleTheme();
   const meta = PLACEHOLDER_META[view];
 
   return (
@@ -49,7 +49,7 @@ export function PlaceholderPageView({ view }: PlaceholderPageViewProps) {
           </p>
         </div>
 
-        {activeStyle === 'doodle' && <DoodleHeaderScene tab={view} />}
+        {isDoodle && <DoodleHeaderScene tab={view} />}
       </div>
 
       <section className="editorial-rise editorial-rise-2 cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">

@@ -12,7 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { getTodayKey } from '../data/initialData';
-import { useCadenceStyle } from '../hooks/useCadenceStyle';
+import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import {
   BodyLogEntry,
   BodySettings,
@@ -77,7 +77,7 @@ export function BodyView({
   onDeleteBodyLog,
   onUpdateBodySettings,
 }: BodyViewProps) {
-  const activeStyle = useCadenceStyle();
+  const isDoodle = useIsDoodleTheme();
   const todayKey = getTodayKey();
 
   const [selectedDateKey, setSelectedDateKey] = useState<string>(todayKey);
@@ -225,7 +225,7 @@ export function BodyView({
           </p>
         </div>
 
-        {activeStyle === 'doodle' && <DoodleHeaderScene tab={DashboardView.Body} />}
+        {isDoodle && <DoodleHeaderScene tab={DashboardView.Body} />}
       </div>
 
       {/* Fast Log Today Card */}

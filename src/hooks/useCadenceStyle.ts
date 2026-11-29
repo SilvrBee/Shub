@@ -31,11 +31,23 @@ export function useCadenceStyle(): AppStyleId {
   return style;
 }
 
+export function isDoodleStyle(style: AppStyleId | string | null | undefined): boolean {
+  return style === 'doodle';
+}
+
+export function useIsDoodleTheme(): boolean {
+  return isDoodleStyle(useCadenceStyle());
+}
+
 export function useDoodleCelebratePulse(durationMs = 1800): boolean {
+  const isDoodle = useIsDoodleTheme();
   const [celebrating, setCelebrating] = useState(false);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (!isDoodle || typeof window === 'undefined') {
+      setCelebrating(false);
+      return;
+    }
     let timer: number | null = null;
     const handleCelebrate = () => {
       setCelebrating(true);
@@ -47,7 +59,7 @@ export function useDoodleCelebratePulse(durationMs = 1800): boolean {
       window.removeEventListener('cadence:doodle-celebrate', handleCelebrate);
       if (timer) window.clearTimeout(timer);
     };
-  }, [durationMs]);
+  }, [durationMs, isDoodle]);
 
-  return celebrating;
+  return isDoodle && celebrating;
 }

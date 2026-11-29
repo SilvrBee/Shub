@@ -21,8 +21,8 @@ import {
 } from '../services/googleWorkspace';
 import { DashboardView, ScheduleBlock, TaskCategory } from '../types/dashboard';
 import { GoogleSignInButton } from './GoogleSignInButton';
-import { EmptyStateIllustration, IllustrationSvg } from './EmptyStateIllustration';
-import { useCadenceStyle } from '../hooks/useCadenceStyle';
+import { EmptyStateIllustration, EmptyStateLineIcon } from './EmptyStateIllustration';
+import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import { DoodleEmptyScene, DoodleHeaderScene } from './DoodleKit';
 
 interface WorkspaceViewProps {
@@ -94,7 +94,7 @@ export function WorkspaceView({
   onTokenExpired,
   onImportCalendarEvent,
 }: WorkspaceViewProps) {
-  const activeStyle = useCadenceStyle();
+  const isDoodle = useIsDoodleTheme();
   const [events, setEvents] = useState<GoogleCalendarEvent[]>([]);
   const [files, setFiles] = useState<GoogleDriveFile[]>([]);
   const [messages, setMessages] = useState<GoogleGmailMessage[]>([]);
@@ -185,7 +185,7 @@ export function WorkspaceView({
         </div>
 
         <div className="flex items-center gap-3 self-start sm:self-auto">
-          {activeStyle === 'doodle' && <DoodleHeaderScene tab={DashboardView.GoogleWorkspace} />}
+          {isDoodle && <DoodleHeaderScene tab={DashboardView.GoogleWorkspace} />}
           {user && (
             <div className="flex items-center gap-2">
               {accessToken && (
@@ -217,10 +217,10 @@ export function WorkspaceView({
         <section className="editorial-rise editorial-rise-2 cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex flex-col sm:flex-row sm:items-center gap-5 max-w-2xl">
             <div className="shrink-0">
-              {activeStyle === 'doodle' ? (
+              {isDoodle ? (
                 <DoodleEmptyScene kind="workspace" />
               ) : (
-                <IllustrationSvg kind="workspace" />
+                <EmptyStateLineIcon kind="workspace" />
               )}
             </div>
             <div className="space-y-2">

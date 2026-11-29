@@ -16,7 +16,7 @@ import { TaskCheckButton } from './TaskCheckButton';
 import { EmptyStateIllustration } from './EmptyStateIllustration';
 import { ErrorBoundary } from './ErrorBoundary';
 import { AnimatedMetricValue, AuroraProgressRing } from './AuroraMetrics';
-import { useDoodleCelebratePulse } from '../hooks/useCadenceStyle';
+import { useDoodleCelebratePulse, useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import { DoodleHeaderScene, DoodleSquiggle } from './DoodleKit';
 import { EditorialPrintSpread } from './EditorialPrintSpread';
 import { Motion3DHeroOrb, getMotion3DTiltHandlers } from './Motion3DKit';
@@ -214,7 +214,7 @@ export function OverviewView({
   };
 
   const isAurora = settings.style === 'aurora';
-  const isDoodle = settings.style === 'doodle';
+  const isDoodle = useIsDoodleTheme();
   const isEditorialStyle = settings.style === 'editorial-style';
   const isMotion3D = settings.style === 'motion-3d';
   const isDoodleCelebrating = useDoodleCelebratePulse(1900);

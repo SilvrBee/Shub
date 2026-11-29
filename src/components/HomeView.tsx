@@ -52,6 +52,7 @@ import {
 } from '../utils/plannerUtils';
 import { getLastMonthShortcutInfo } from '../utils/reportUtils';
 import { formatShortDateLabel, formatTimeShort } from '../utils/taskUtils';
+import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import { DoodleHeaderScene } from './DoodleKit';
 import { CountdownIcon, LifeAreaIcon, PulseTrendBadge } from './LifeAreaIcon';
 import { LifeWheel } from './LifeWheel';
@@ -129,6 +130,7 @@ export function HomeView({
   onOpenLifeChapters,
   onOpenMonthlyReport,
 }: HomeViewProps) {
+  const isDoodle = useIsDoodleTheme();
   const [now, setNow] = useState(() => new Date());
 
   // Live update each minute, aligned closely to minute boundaries
@@ -292,7 +294,7 @@ export function HomeView({
           </p>
         </div>
 
-        {settings.style === 'doodle' && <DoodleHeaderScene tab={DashboardView.Home} />}
+        {isDoodle && <DoodleHeaderScene tab={DashboardView.Home} />}
       </div>
 
       {/* Main 2-Column Layout (~60% Left, ~40% Right on Desktop; Today -> Chapter -> Wheel -> Next up on Mobile) */}

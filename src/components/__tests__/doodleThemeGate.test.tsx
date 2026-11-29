@@ -1,0 +1,637 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  AppStyleId,
+  DEFAULT_APP_SETTINGS,
+  DEFAULT_AREA_SETTINGS,
+  DEFAULT_BODY_SETTINGS,
+  DEFAULT_LIFE_PROFILE,
+  DEFAULT_MONEY_SETTINGS,
+  DashboardView,
+} from '../../types/dashboard';
+import { STYLE_DEFINITIONS } from '../../styles/stylesConfig';
+import { isDoodleStyle } from '../../hooks/useCadenceStyle';
+import { BodyView } from '../BodyView';
+import {
+  DoodleArrow,
+  DoodleCloud,
+  DoodleConfettiBurst,
+  DoodleEmptyScene,
+  DoodleHeaderScene,
+  DoodleMascot,
+  DoodleSparkle,
+  DoodleSquiggle,
+  DoodleStar,
+} from '../DoodleKit';
+import { EmptyIllustrationKind, EmptyStateIllustration } from '../EmptyStateIllustration';
+import { FocusTimerCard } from '../FocusTimerCard';
+import { FocusView } from '../FocusView';
+import { HabitsView } from '../HabitsView';
+import { HomeView } from '../HomeView';
+import { JournalView } from '../JournalView';
+import { LifeView } from '../LifeView';
+import { MoneyView } from '../MoneyView';
+import { NotesView } from '../NotesView';
+import { OverviewView } from '../OverviewView';
+import { PlaceholderPageView } from '../PlaceholderPageView';
+import { PlannerView } from '../PlannerView';
+import { ReportsView } from '../ReportsView';
+import { ScheduleView } from '../ScheduleView';
+import { SettingsView } from '../SettingsView';
+import { StatsView } from '../StatsView';
+import { TasksView } from '../TasksView';
+import { VisionView } from '../VisionView';
+import { WorkspaceView } from '../WorkspaceView';
+
+const ORIGINAL_DOCUMENT = globalThis.document;
+
+function withDomStyle<T>(style: AppStyleId | null, fn: () => T): T {
+  globalThis.document = {
+    documentElement: {
+      getAttribute: (attr: string) => (attr === 'data-style' ? style : null),
+    },
+  } as unknown as Document;
+  try {
+    return fn();
+  } finally {
+    globalThis.document = ORIGINAL_DOCUMENT;
+  }
+}
+
+afterEach(() => {
+  globalThis.document = ORIGINAL_DOCUMENT;
+});
+
+const DOODLE_MARKUP_SIGNATURES = [
+  'doodle-scene-frame',
+  'doodle-wobble',
+  'doodle-wave-arm',
+  'doodle-celebrate-jump',
+  'doodle-sleep-breathe',
+  'doodle-focus-bob',
+  'doodle-sparkle-twinkle',
+  'doodle-eye-blink',
+  'doodle-zzz-',
+  '--cadence-doodle-',
+  '--doodle-',
+  'cadence-report-cover-grad',
+] as const;
+
+function assertNoDoodleMarkup(html: string, context: string) {
+  for (const sig of DOODLE_MARKUP_SIGNATURES) {
+    expect(html, `${context} unexpectedly contained "${sig}"`).not.toContain(sig);
+  }
+}
+
+const NON_DOODLE_STYLES: AppStyleId[] = STYLE_DEFINITIONS.map((s) => s.id).filter(
+  (id) => id !== 'doodle'
+);
+const PRIMARY_NON_DOODLE_STYLES: AppStyleId[] = [
+  'classic',
+  'editorial',
+  'aurora',
+  'celestial',
+];
+
+const EMPTY_KINDS: EmptyIllustrationKind[] = [
+  'tasks',
+  'planner',
+  'schedule',
+  'focus',
+  'habits',
+  'notes',
+  'workspace',
+  'journal',
+  'body',
+  'money',
+  'life',
+  'vision',
+  'stats',
+  'reports',
+];
+
+const HEADER_TABS: DashboardView[] = [
+  DashboardView.Home,
+  DashboardView.Overview,
+  DashboardView.Tasks,
+  DashboardView.Planner,
+  DashboardView.Schedule,
+  DashboardView.Focus,
+  DashboardView.Habits,
+  DashboardView.Notes,
+  DashboardView.GoogleWorkspace,
+  DashboardView.Journal,
+  DashboardView.Body,
+  DashboardView.Money,
+  DashboardView.Life,
+  DashboardView.Stats,
+  DashboardView.Reports,
+  DashboardView.Settings,
+];
+
+describe('doodle theme gating', () => {
+  it('identifies only the doodle style via isDoodleStyle helper', () => {
+    expect(isDoodleStyle('doodle')).toBe(true);
+    for (const style of NON_DOODLE_STYLES) {
+      expect(isDoodleStyle(style)).toBe(false);
+    }
+    expect(isDoodleStyle(null)).toBe(false);
+    expect(isDoodleStyle(undefined)).toBe(false);
+  });
+
+  it('renders nothing for every DoodleKit component outside the doodle theme', () => {
+    for (const style of [null, ...NON_DOODLE_STYLES]) {
+      withDomStyle(style, () => {
+        expect(renderToStaticMarkup(<DoodleMascot />)).toBe('');
+        expect(renderToStaticMarkup(<DoodleStar />)).toBe('');
+        expect(renderToStaticMarkup(<DoodleSparkle />)).toBe('');
+        expect(renderToStaticMarkup(<DoodleSquiggle />)).toBe('');
+        expect(renderToStaticMarkup(<DoodleCloud />)).toBe('');
+        expect(renderToStaticMarkup(<DoodleArrow />)).toBe('');
+        expect(renderToStaticMarkup(<DoodleConfettiBurst />)).toBe('');
+
+        for (const tab of HEADER_TABS) {
+          expect(renderToStaticMarkup(<DoodleHeaderScene tab={tab} />)).toBe('');
+        }
+        for (const kind of EMPTY_KINDS) {
+          expect(renderToStaticMarkup(<DoodleEmptyScene kind={kind} />)).toBe('');
+        }
+      });
+    }
+  });
+
+  it('renders DoodleKit components when the doodle theme is active', () => {
+    withDomStyle('doodle', () => {
+      expect(renderToStaticMarkup(<DoodleMascot />)).toContain('doodle-wobble');
+      expect(renderToStaticMarkup(<DoodleStar />)).toContain('<svg');
+      expect(renderToStaticMarkup(<DoodleSparkle />)).toContain('<svg');
+      expect(renderToStaticMarkup(<DoodleSquiggle />)).toContain('<svg');
+      expect(renderToStaticMarkup(<DoodleCloud />)).toContain('<svg');
+      expect(renderToStaticMarkup(<DoodleArrow />)).toContain('<svg');
+      expect(renderToStaticMarkup(<DoodleConfettiBurst />)).toContain('confetti-particle');
+      expect(renderToStaticMarkup(<DoodleHeaderScene tab={DashboardView.Home} />)).toContain(
+        'doodle-scene-frame'
+      );
+      expect(renderToStaticMarkup(<DoodleEmptyScene kind="planner" />)).toContain(
+        '--cadence-doodle-'
+      );
+    });
+  });
+
+  it('renders clean line-icon empty states in non-doodle themes and doodle scenes in doodle theme', () => {
+    for (const style of PRIMARY_NON_DOODLE_STYLES) {
+      withDomStyle(style, () => {
+        for (const kind of EMPTY_KINDS) {
+          const html = renderToStaticMarkup(
+            <EmptyStateIllustration
+              kind={kind}
+              title="Empty title"
+              description="One line helper text."
+              action={<button type="button">Add item</button>}
+            />
+          );
+          assertNoDoodleMarkup(html, `EmptyStateIllustration(${kind}) in ${style}`);
+          expect(html).toContain('lucide');
+          expect(html).toContain('Empty title');
+          expect(html).toContain('One line helper text.');
+          expect(html).toContain('Add item');
+        }
+      });
+    }
+
+    withDomStyle('doodle', () => {
+      const html = renderToStaticMarkup(
+        <EmptyStateIllustration
+          kind="tasks"
+          title="Empty title"
+          description="Helper text."
+        />
+      );
+      expect(html).toContain('doodle-sleep-breathe');
+    });
+  });
+
+  it('never renders doodle accents, motifs, header scenes, or decorative covers across app views outside doodle theme', () => {
+    const noop = vi.fn();
+    const baseSettings = { ...DEFAULT_APP_SETTINGS };
+
+    for (const style of PRIMARY_NON_DOODLE_STYLES) {
+      const settings = { ...baseSettings, style };
+
+      withDomStyle(style, () => {
+        const renderedViews: Array<[string, string]> = [
+          [
+            'HomeView',
+            renderToStaticMarkup(
+              <HomeView
+                tasks={[]}
+                habits={[]}
+                focusSessions={[]}
+                settings={settings}
+                activeChapter={null}
+                lifeProfile={DEFAULT_LIFE_PROFILE}
+                areaSettings={DEFAULT_AREA_SETTINGS}
+                moodRatings={[]}
+                countdowns={[]}
+                onToggleTask={noop}
+                onToggleHabitDay={noop}
+                onSetMoodRating={noop}
+                onSelectArea={noop}
+                onNavigate={noop}
+                onOpenLifeChapters={noop}
+              />
+            ),
+          ],
+          [
+            'OverviewView',
+            renderToStaticMarkup(
+              <OverviewView
+                tasks={[]}
+                schedule={[]}
+                habits={[]}
+                focusSessions={[]}
+                scratchpad=""
+                settings={settings}
+                isSignedIn={false}
+                hasWorkspaceToken={false}
+                isSigningIn={false}
+                onSignIn={noop}
+                onUpdateScratchpad={noop}
+                onToggleTask={noop}
+                onQuickAddTask={noop}
+                onOpenMultiAddWithText={noop}
+                onCompleteFocusSession={noop}
+                onNavigate={noop}
+                onOpenNewTaskModal={noop}
+              />
+            ),
+          ],
+          [
+            'PlannerView',
+            renderToStaticMarkup(
+              <PlannerView
+                plannerBlocks={[]}
+                plannerTemplates={[]}
+                tasks={[]}
+                focusSessions={[]}
+                areaSettings={DEFAULT_AREA_SETTINGS}
+                countdowns={[]}
+                settings={settings}
+                onCreateBlock={noop}
+                onUpdateBlock={noop}
+                onDeleteBlock={noop}
+                onApplyBlockBatch={noop}
+                onCreateTemplate={noop}
+                onUpdateTemplate={noop}
+                onDeleteTemplate={noop}
+                onStartFocusFromBlock={noop}
+              />
+            ),
+          ],
+          [
+            'TasksView',
+            renderToStaticMarkup(
+              <TasksView
+                tasks={[]}
+                settings={settings}
+                onUpdateSettings={noop}
+                onToggleTask={noop}
+                onUpdateTask={noop}
+                onEditTask={noop}
+                onDeleteTask={noop}
+                onOpenNewTask={noop}
+                onOpenMultiAdd={noop}
+                onOpenCategoryManager={noop}
+              />
+            ),
+          ],
+          [
+            'FocusView',
+            renderToStaticMarkup(
+              <FocusView
+                focusSessions={[]}
+                style={style}
+                onCompleteFocusSession={noop}
+              />
+            ),
+          ],
+          [
+            'FocusTimerCard',
+            renderToStaticMarkup(
+              <FocusTimerCard style={style} onCompleteSession={noop} />
+            ),
+          ],
+          [
+            'HabitsView',
+            renderToStaticMarkup(
+              <HabitsView
+                habits={[]}
+                style={style}
+                onToggleHabitDay={noop}
+                onToggleHabitDate={noop}
+                onAddHabit={noop}
+                onDeleteHabit={noop}
+              />
+            ),
+          ],
+          [
+            'NotesView',
+            renderToStaticMarkup(
+              <NotesView
+                notes={[]}
+                onCreateNote={() => 'note-1'}
+                onUpdateNote={noop}
+                onDeleteNote={noop}
+              />
+            ),
+          ],
+          [
+            'ScheduleView',
+            renderToStaticMarkup(
+              <ScheduleView
+                schedule={[]}
+                categories={settings.categories}
+                onOpenCategoryManager={noop}
+                onAddBlock={noop}
+                onDeleteBlock={noop}
+              />
+            ),
+          ],
+          [
+            'WorkspaceView',
+            renderToStaticMarkup(
+              <WorkspaceView
+                user={null}
+                accessToken={null}
+                isSigningIn={false}
+                authError={null}
+                onSignIn={noop}
+                onSignOut={noop}
+                onTokenExpired={noop}
+                onImportCalendarEvent={noop}
+              />
+            ),
+          ],
+          [
+            'StatsView',
+            renderToStaticMarkup(
+              <StatsView
+                focusSessions={[]}
+                tasks={[]}
+                habits={[]}
+                bodyLogs={[]}
+                moodRatings={[]}
+                areaSettings={DEFAULT_AREA_SETTINGS}
+              />
+            ),
+          ],
+          [
+            'ReportsView',
+            renderToStaticMarkup(
+              <ReportsView
+                tasks={[]}
+                habits={[]}
+                focusSessions={[
+                  {
+                    id: 'fs-1',
+                    label: 'Study',
+                    minutes: 60,
+                    dateKey: '2026-11-10',
+                    completedAt: '2026-11-10T10:00:00Z',
+                  },
+                ]}
+                moodRatings={[]}
+                bodyLogs={[]}
+                journalStats={[]}
+                chapters={[]}
+                areaSettings={DEFAULT_AREA_SETTINGS}
+              />
+            ),
+          ],
+          [
+            'LifeView',
+            renderToStaticMarkup(
+              <LifeView
+                lifeProfile={DEFAULT_LIFE_PROFILE}
+                chapters={[]}
+                countdowns={[]}
+                moodRatings={[]}
+                yearlyThemes={[]}
+                visionGoals={[]}
+                onSetMoodRating={noop}
+                onAddChapter={() => ({})}
+                onUpdateChapter={() => ({})}
+                onDeleteChapter={noop}
+                onAddCountdown={noop}
+                onUpdateCountdown={noop}
+                onDeleteCountdown={noop}
+                onTogglePinCountdown={noop}
+                onSaveYearlyTheme={noop}
+                onDeleteYearlyTheme={noop}
+                onCreateVisionGoal={noop}
+                onUpdateVisionGoal={noop}
+                onDeleteVisionGoal={noop}
+                onMoveReorderVisionGoal={noop}
+                onToggleBucketGoal={noop}
+                onToggleVisionMilestone={noop}
+                onNavigate={noop}
+              />
+            ),
+          ],
+          [
+            'VisionView',
+            renderToStaticMarkup(
+              <VisionView
+                yearlyThemes={[]}
+                visionGoals={[]}
+                onSaveYearlyTheme={noop}
+                onDeleteYearlyTheme={noop}
+                onCreateVisionGoal={noop}
+                onUpdateVisionGoal={noop}
+                onDeleteVisionGoal={noop}
+                onMoveReorderVisionGoal={noop}
+                onToggleBucketGoal={noop}
+                onToggleVisionMilestone={noop}
+              />
+            ),
+          ],
+          [
+            'MoneyView',
+            renderToStaticMarkup(
+              <MoneyView
+                moneySettings={DEFAULT_MONEY_SETTINGS}
+                transactions={[]}
+                savingsGoals={[]}
+                savingsEntries={[]}
+                dues={[]}
+                wishlist={[]}
+                onUpdateMoneySettings={noop}
+                onCreateTransaction={noop}
+                onUpdateTransaction={noop}
+                onDeleteTransaction={noop}
+                onCreateSavingsGoal={noop}
+                onUpdateSavingsGoal={noop}
+                onDeleteSavingsGoal={noop}
+                onRecordSavingsEntry={noop}
+                onCreateDue={noop}
+                onUpdateDue={noop}
+                onToggleSettleDue={noop}
+                onDeleteDue={noop}
+                onCreateWishlistItem={noop}
+                onUpdateWishlistItem={noop}
+                onDeleteWishlistItem={noop}
+                onMoveWishlistToSavings={noop}
+                onMarkWishlistBought={noop}
+              />
+            ),
+          ],
+          [
+            'BodyView',
+            renderToStaticMarkup(
+              <BodyView
+                bodyLogs={[]}
+                bodySettings={DEFAULT_BODY_SETTINGS}
+                onUpsertBodyLog={noop}
+                onDeleteBodyLog={noop}
+                onUpdateBodySettings={noop}
+              />
+            ),
+          ],
+          [
+            'JournalView',
+            renderToStaticMarkup(
+              <JournalView
+                connectedDocs={[]}
+                journalStats={[]}
+                liveEntries={{}}
+                monthTabIdsByYear={{}}
+                diagnosticsByYear={{}}
+                isRefreshing={false}
+                syncError={null}
+                lastRefreshedAt={null}
+                hasGoogleToken={false}
+                isSigningIn={false}
+                onReconnectGoogle={noop}
+                onRefresh={noop}
+                onConnectDoc={async () => ({})}
+                onDisconnectDoc={noop}
+              />
+            ),
+          ],
+          [
+            'PlaceholderPageView',
+            renderToStaticMarkup(<PlaceholderPageView view={DashboardView.Reports} />),
+          ],
+          [
+            'SettingsView',
+            renderToStaticMarkup(
+              <SettingsView
+                settings={settings}
+                tasks={[]}
+                schedule={[]}
+                notificationPermission="default"
+                onRequestNotificationPermission={noop}
+                onUpdateSettings={noop}
+                onAddCategory={noop}
+                onUpdateCategory={noop}
+                onReorderCategories={noop}
+                onDeleteCategory={noop}
+                onResetSettings={noop}
+                onResetWorkspace={noop}
+                onExportWorkspace={noop}
+                lastBackupAt={null}
+                onPreviewBackupFile={async () => ({ ok: false, error: 'none' })}
+                onImportBackup={async () => ({
+                  overwriteDuplicates: false,
+                  createdCount: 0,
+                  overwrittenCount: 0,
+                  keptExistingCount: 0,
+                  skippedInvalidCount: 0,
+                  collections: [],
+                })}
+                lifeProfile={DEFAULT_LIFE_PROFILE}
+                areaSettings={DEFAULT_AREA_SETTINGS}
+                onUpdateLifeProfile={noop}
+                onUpdateAreaSettings={noop}
+                user={null}
+                hasWorkspaceToken={false}
+                isSigningIn={false}
+                onSignIn={noop}
+                onSignOut={noop}
+              />
+            ),
+          ],
+        ];
+
+        for (const [viewName, html] of renderedViews) {
+          assertNoDoodleMarkup(html, `${viewName} in ${style}`);
+        }
+      });
+    }
+  });
+
+  it('renders doodle headers, Stats motifs, Reports cover, and Planner empty doodle in doodle theme', () => {
+    const noop = vi.fn();
+    const doodleSettings = { ...DEFAULT_APP_SETTINGS, style: 'doodle' as const };
+
+    withDomStyle('doodle', () => {
+      const statsHtml = renderToStaticMarkup(
+        <StatsView
+          focusSessions={[]}
+          tasks={[]}
+          habits={[]}
+          bodyLogs={[]}
+          moodRatings={[]}
+          areaSettings={DEFAULT_AREA_SETTINGS}
+        />
+      );
+      expect(statsHtml).toContain('doodle-scene-frame');
+      expect(statsHtml).toContain('--cadence-doodle-');
+
+      const reportsHtml = renderToStaticMarkup(
+        <ReportsView
+          tasks={[]}
+          habits={[]}
+          focusSessions={[
+            {
+              id: 'fs-1',
+              label: 'Study',
+              minutes: 60,
+              dateKey: '2026-11-10',
+              completedAt: '2026-11-10T10:00:00Z',
+            },
+          ]}
+          moodRatings={[]}
+          bodyLogs={[]}
+          journalStats={[]}
+          chapters={[]}
+          areaSettings={DEFAULT_AREA_SETTINGS}
+        />
+      );
+      expect(reportsHtml).toContain('doodle-scene-frame');
+      expect(reportsHtml).toContain('cadence-report-cover-grad');
+
+      const plannerHtml = renderToStaticMarkup(
+        <PlannerView
+          plannerBlocks={[]}
+          plannerTemplates={[]}
+          tasks={[]}
+          focusSessions={[]}
+          areaSettings={DEFAULT_AREA_SETTINGS}
+          countdowns={[]}
+          settings={doodleSettings}
+          onCreateBlock={noop}
+          onUpdateBlock={noop}
+          onDeleteBlock={noop}
+          onApplyBlockBatch={noop}
+          onCreateTemplate={noop}
+          onUpdateTemplate={noop}
+          onDeleteTemplate={noop}
+          onStartFocusFromBlock={noop}
+        />
+      );
+      expect(plannerHtml).toContain('doodle-scene-frame');
+      expect(plannerHtml).toContain('--cadence-doodle-');
+    });
+  });
+});

@@ -1,3 +1,4 @@
+import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import { DashboardView } from '../types/dashboard';
 import { EmptyIllustrationKind } from './EmptyStateIllustration';
 
@@ -20,6 +21,9 @@ export function DoodleMascot({
   size = 68,
   className = '',
 }: MascotProps) {
+  const isDoodle = useIsDoodleTheme();
+  if (!isDoodle) return null;
+
   const bodyMotionClass =
     state === 'celebrating'
       ? 'doodle-celebrate-jump'
@@ -318,6 +322,9 @@ export function DoodleMascot({
 /* ---------------- Reusable Decorative Doodles ---------------- */
 
 export function DoodleStar({ size = 18, className = '' }: { size?: number; className?: string }) {
+  const isDoodle = useIsDoodleTheme();
+  if (!isDoodle) return null;
+
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
       <path
@@ -332,6 +339,9 @@ export function DoodleStar({ size = 18, className = '' }: { size?: number; class
 }
 
 export function DoodleSparkle({ size = 16, className = '' }: { size?: number; className?: string }) {
+  const isDoodle = useIsDoodleTheme();
+  if (!isDoodle) return null;
+
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
       <path
@@ -346,6 +356,9 @@ export function DoodleSparkle({ size = 16, className = '' }: { size?: number; cl
 }
 
 export function DoodleSquiggle({ width = 44, className = '' }: { width?: number; className?: string }) {
+  const isDoodle = useIsDoodleTheme();
+  if (!isDoodle) return null;
+
   return (
     <svg
       width={width}
@@ -366,6 +379,9 @@ export function DoodleSquiggle({ width = 44, className = '' }: { width?: number;
 }
 
 export function DoodleCloud({ width = 44, className = '' }: { width?: number; className?: string }) {
+  const isDoodle = useIsDoodleTheme();
+  if (!isDoodle) return null;
+
   return (
     <svg
       width={width}
@@ -387,6 +403,9 @@ export function DoodleCloud({ width = 44, className = '' }: { width?: number; cl
 }
 
 export function DoodleArrow({ width = 32, className = '' }: { width?: number; className?: string }) {
+  const isDoodle = useIsDoodleTheme();
+  if (!isDoodle) return null;
+
   return (
     <svg
       width={width}
@@ -427,6 +446,9 @@ const DOODLE_CONFETTI_ITEMS = [
 ] as const;
 
 export function DoodleConfettiBurst() {
+  const isDoodle = useIsDoodleTheme();
+  if (!isDoodle) return null;
+
   return (
     <span
       aria-hidden="true"
@@ -491,6 +513,9 @@ interface DoodleHeaderSceneProps {
 }
 
 export function DoodleHeaderScene({ tab, mascotOverride }: DoodleHeaderSceneProps) {
+  const isDoodle = useIsDoodleTheme();
+  if (!isDoodle) return null;
+
   switch (tab) {
     case DashboardView.Home:
     case DashboardView.Overview: {
@@ -823,6 +848,9 @@ export function DoodleHeaderScene({ tab, mascotOverride }: DoodleHeaderSceneProp
 /* ---------------- Empty State Vector Scenes ---------------- */
 
 export function DoodleEmptyScene({ kind }: { kind: EmptyIllustrationKind }) {
+  const isDoodle = useIsDoodleTheme();
+  if (!isDoodle) return null;
+
   switch (kind) {
     case 'tasks':
       /* Sleeping creature curled on a cloud pillow beside a blank checklist */

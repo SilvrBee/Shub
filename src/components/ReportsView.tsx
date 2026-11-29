@@ -13,7 +13,7 @@ import {
   Timer,
   Wallet,
 } from 'lucide-react';
-import { useCadenceStyle } from '../hooks/useCadenceStyle';
+import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import {
   AreaSettings,
   BodyLogEntry,
@@ -155,7 +155,7 @@ export function ReportsView({
   selectedMonthKey: controlledMonthKey,
   onSelectMonthKey,
 }: ReportsViewProps) {
-  const activeStyle = useCadenceStyle();
+  const isDoodle = useIsDoodleTheme();
   const now = useMemo(() => new Date(), []);
 
   const reportInput = useMemo(
@@ -285,7 +285,7 @@ export function ReportsView({
               <span>Print / Save as PDF</span>
             </button>
           )}
-          {activeStyle === 'doodle' && <DoodleHeaderScene tab={DashboardView.Reports} />}
+          {isDoodle && <DoodleHeaderScene tab={DashboardView.Reports} />}
         </div>
       </div>
 
@@ -363,10 +363,15 @@ export function ReportsView({
             className="lg:col-span-9 print:col-span-12 space-y-5 cadence-report-print-root"
           >
             {/* 1. Cover Card */}
-            <section className="cadence-report-section cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-              <div className="border-b border-slate-200 dark:border-slate-800">
-                <ReportCoverIllustration accentVar={coverAccentVar} />
-              </div>
+            <section
+              className="cadence-report-section cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden"
+              style={!isDoodle ? { borderTop: `3px solid ${coverAccentVar}` } : undefined}
+            >
+              {isDoodle && (
+                <div className="border-b border-slate-200 dark:border-slate-800">
+                  <ReportCoverIllustration accentVar={coverAccentVar} />
+                </div>
+              )}
 
               <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1.5 min-w-0">

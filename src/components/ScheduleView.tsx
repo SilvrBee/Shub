@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus, Settings2, Trash2 } from 'lucide-react';
 import { CategoryItem, DashboardView, ScheduleBlock } from '../types/dashboard';
 import { EmptyStateIllustration } from './EmptyStateIllustration';
-import { useCadenceStyle } from '../hooks/useCadenceStyle';
+import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import { DoodleHeaderScene } from './DoodleKit';
 import { CustomSelect } from './ui/CustomSelect';
 import { TimePickerField } from './ui/CustomDateTimePicker';
@@ -34,7 +34,7 @@ export function ScheduleView({
   onAddBlock,
   onDeleteBlock,
 }: ScheduleViewProps) {
-  const activeStyle = useCadenceStyle();
+  const isDoodle = useIsDoodleTheme();
   const [title, setTitle] = useState('');
   const [startTime, setStartTime] = useState('16:00');
   const [endTime, setEndTime] = useState('17:00');
@@ -106,7 +106,7 @@ export function ScheduleView({
           </p>
         </div>
 
-        {activeStyle === 'doodle' && <DoodleHeaderScene tab={DashboardView.Schedule} />}
+        {isDoodle && <DoodleHeaderScene tab={DashboardView.Schedule} />}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

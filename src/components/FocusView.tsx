@@ -3,7 +3,7 @@ import { AppStyleId, DashboardView, FocusSession } from '../types/dashboard';
 import { formatDateKey, getTodayKey } from '../data/initialData';
 import { FocusTimerCard } from './FocusTimerCard';
 import { EmptyStateIllustration } from './EmptyStateIllustration';
-import { useDoodleCelebratePulse } from '../hooks/useCadenceStyle';
+import { useDoodleCelebratePulse, useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import { DoodleHeaderScene } from './DoodleKit';
 
 interface FocusViewProps {
@@ -24,6 +24,7 @@ export function FocusView({
   onCompleteFocusSession,
 }: FocusViewProps) {
   const todayKey = getTodayKey();
+  const isDoodle = useIsDoodleTheme();
   const isDoodleCelebrating = useDoodleCelebratePulse(1800);
 
   const todayMinutes = useMemo(
@@ -80,7 +81,7 @@ export function FocusView({
           </p>
         </div>
 
-        {style === 'doodle' && (
+        {isDoodle && (
           <DoodleHeaderScene
             tab={DashboardView.Focus}
             mascotOverride={isDoodleCelebrating ? 'celebrating' : 'focused'}

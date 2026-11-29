@@ -20,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { getTodayKey } from '../data/initialData';
-import { useCadenceStyle } from '../hooks/useCadenceStyle';
+import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import {
   DashboardView,
   DEFAULT_INCOME_CATEGORIES,
@@ -161,7 +161,7 @@ export function MoneyView({
   onMoveWishlistToSavings,
   onMarkWishlistBought,
 }: MoneyViewProps) {
-  const activeStyle = useCadenceStyle();
+  const isDoodle = useIsDoodleTheme();
   const todayKey = getTodayKey();
   const currentMonthKey = todayKey.slice(0, 7);
   const currency = moneySettings.currencySymbol;
@@ -567,7 +567,7 @@ export function MoneyView({
             </select>
           )}
 
-          {activeStyle === 'doodle' && <DoodleHeaderScene tab={DashboardView.Money} />}
+          {isDoodle && <DoodleHeaderScene tab={DashboardView.Money} />}
         </div>
       </div>
 

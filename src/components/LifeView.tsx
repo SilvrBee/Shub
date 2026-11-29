@@ -17,7 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatDateKey } from '../data/initialData';
-import { useCadenceStyle } from '../hooks/useCadenceStyle';
+import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import {
   ChapterColorId,
   ChapterItem,
@@ -131,7 +131,7 @@ export function LifeView({
   onToggleVisionMilestone,
   onNavigate,
 }: LifeViewProps) {
-  const activeStyle = useCadenceStyle();
+  const isDoodle = useIsDoodleTheme();
   const [internalSubTab, setInternalSubTab] = useState<LifeSubTab>('poster');
   const currentSubTab = activeSubTab ?? internalSubTab;
   const setSubTab = (tab: LifeSubTab) => {
@@ -367,7 +367,7 @@ export function LifeView({
           </p>
         </div>
 
-        {activeStyle === 'doodle' && <DoodleHeaderScene tab={DashboardView.Life} />}
+        {isDoodle && <DoodleHeaderScene tab={DashboardView.Life} />}
       </div>
 
       {/* 6) Life Progress Bar at the top of the Life tab */}

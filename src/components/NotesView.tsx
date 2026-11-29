@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Plus, Search, Trash2 } from 'lucide-react';
 import { DashboardView, NoteItem } from '../types/dashboard';
 import { EmptyStateIllustration } from './EmptyStateIllustration';
-import { useCadenceStyle } from '../hooks/useCadenceStyle';
+import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import { DoodleHeaderScene } from './DoodleKit';
 
 interface NotesViewProps {
@@ -18,7 +18,7 @@ export function NotesView({
   onUpdateNote,
   onDeleteNote,
 }: NotesViewProps) {
-  const activeStyle = useCadenceStyle();
+  const isDoodle = useIsDoodleTheme();
   const [selectedId, setSelectedId] = useState<string>(notes[0]?.id ?? '');
   const [search, setSearch] = useState('');
 
@@ -85,7 +85,7 @@ export function NotesView({
         </div>
 
         <div className="flex items-center gap-3 self-start sm:self-auto">
-          {activeStyle === 'doodle' && <DoodleHeaderScene tab={DashboardView.Notes} />}
+          {isDoodle && <DoodleHeaderScene tab={DashboardView.Notes} />}
           <button
             type="button"
             onClick={handleCreate}

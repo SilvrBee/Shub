@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useCadenceStyle } from '../hooks/useCadenceStyle';
+import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import { DoodleConfettiBurst } from './DoodleKit';
 
 interface TaskCheckButtonProps {
@@ -17,7 +17,7 @@ export function TaskCheckButton({
 }: TaskCheckButtonProps) {
   const [animating, setAnimating] = useState(false);
   const prevCheckedRef = useRef(checked);
-  const activeStyle = useCadenceStyle();
+  const isDoodle = useIsDoodleTheme();
 
   useEffect(() => {
     if (!prevCheckedRef.current && checked) {
@@ -62,7 +62,7 @@ export function TaskCheckButton({
           className="absolute inset-0 border-2 border-blue-500 dark:border-blue-400 pointer-events-none task-check-ripple"
         />
       )}
-      {animating && activeStyle === 'doodle' && <DoodleConfettiBurst />}
+      {animating && isDoodle && <DoodleConfettiBurst />}
       {(checked || isMixed) && (
         <svg
           viewBox="0 0 14 14"

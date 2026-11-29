@@ -16,7 +16,7 @@ import {
   Type,
 } from 'lucide-react';
 import { getTodayKey } from '../data/initialData';
-import { useCadenceStyle } from '../hooks/useCadenceStyle';
+import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import { JournalFetchError } from '../services/googleDocsJournal';
 import {
   DashboardView,
@@ -87,7 +87,7 @@ export function JournalView({
   onConnectDoc,
   onDisconnectDoc,
 }: JournalViewProps) {
-  const activeStyle = useCadenceStyle();
+  const isDoodle = useIsDoodleTheme();
   const todayKey = getTodayKey();
   const now = useMemo(() => new Date(), [todayKey]);
   const currentYear = now.getFullYear();
@@ -345,7 +345,7 @@ export function JournalView({
             <span>{isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
           </button>
 
-          {activeStyle === 'doodle' && <DoodleHeaderScene tab={DashboardView.Journal} />}
+          {isDoodle && <DoodleHeaderScene tab={DashboardView.Journal} />}
         </div>
       </div>
 
