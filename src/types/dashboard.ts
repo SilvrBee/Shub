@@ -675,6 +675,7 @@ export const DEFAULT_INCOME_CATEGORIES: readonly string[] = [
   'Allowance',
   'Salary',
   'Freelance',
+  'Savings',
   'Gift',
   'Refund',
   'Other',

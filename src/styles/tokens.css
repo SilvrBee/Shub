@@ -271,3 +271,47 @@ html.dark .cadence-flag-none {
   color: #94a3b8;
 }
 
+/* Sidebar navigation scrollbar: hidden by default, shown only on hover */
+.cadence-sidebar-nav {
+  scrollbar-width: none;
+  scrollbar-color: transparent transparent;
+}
+
+.cadence-sidebar-nav::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.cadence-sidebar-nav::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.cadence-sidebar-nav::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  border-radius: 9999px;
+}
+
+.cadence-sidebar:hover .cadence-sidebar-nav,
+.cadence-sidebar-nav:hover,
+.cadence-sidebar-nav:focus-within {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.4) transparent;
+}
+
+html.dark .cadence-sidebar:hover .cadence-sidebar-nav,
+html.dark .cadence-sidebar-nav:hover,
+html.dark .cadence-sidebar-nav:focus-within {
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+
+.cadence-sidebar:hover .cadence-sidebar-nav::-webkit-scrollbar-thumb,
+.cadence-sidebar-nav:hover::-webkit-scrollbar-thumb,
+.cadence-sidebar-nav:focus-within::-webkit-scrollbar-thumb {
+  background-color: rgba(100, 116, 139, 0.4);
+}
+
+html.dark .cadence-sidebar:hover .cadence-sidebar-nav::-webkit-scrollbar-thumb,
+html.dark .cadence-sidebar-nav:hover::-webkit-scrollbar-thumb,
+html.dark .cadence-sidebar-nav:focus-within::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.35);
+}

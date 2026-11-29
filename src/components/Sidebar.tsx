@@ -205,7 +205,7 @@ export function Sidebar({
           <nav
             aria-label="Primary Navigation"
             onScroll={hideTooltip}
-            className={`py-4 overflow-y-auto overflow-x-hidden flex-1 ${
+            className={`cadence-sidebar-nav py-4 overflow-y-auto overflow-x-hidden flex-1 ${
               isCollapsed ? 'px-2 space-y-2' : 'px-3 space-y-4'
             }`}
           >
