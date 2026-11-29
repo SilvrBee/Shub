@@ -95,17 +95,57 @@
     },
     "FocusSession": {
       "title": "FocusSession",
-      "description": "Completed deep-work focus session.",
+      "description": "Logged focus work or break session with completion or cancellation status.",
       "type": "object",
       "properties": {
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "label": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "minutes": { "type": "integer" },
-        "dateKey": { "type": "string", "maxLength": 20 },
+        "minutes": { "type": "integer", "minimum": 1, "maximum": 600 },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10 },
         "completedAt": { "type": "string", "maxLength": 64 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "type": { "type": "string", "enum": ["work", "break"] },
+        "status": { "type": "string", "enum": ["completed", "cancelled"] },
+        "mode": { "type": "string", "enum": ["pomodoro", "custom", "stopwatch", "just-5"] },
+        "startedAt": { "type": "string", "maxLength": 64 },
+        "plannedMinutes": { "type": "integer", "minimum": 1, "maximum": 600 },
+        "note": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "label", "minutes", "dateKey", "completedAt", "createdAt"]
+    },
+    "FocusSettings": {
+      "title": "FocusSettings",
+      "description": "User-owned focus timer preferences, Pomodoro lengths and cycle state, chime volume, and active timestamp-persisted session.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "pomodoroWorkMinutes": { "type": "integer", "minimum": 1, "maximum": 180 },
+        "pomodoroShortBreakMinutes": { "type": "integer", "minimum": 1, "maximum": 60 },
+        "pomodoroLongBreakMinutes": { "type": "integer", "minimum": 1, "maximum": 90 },
+        "pomodoroLongBreakInterval": { "type": "integer", "minimum": 2, "maximum": 12 },
+        "pomodoroAutoStartNext": { "type": "boolean" },
+        "customMinutes": { "type": "integer", "minimum": 1, "maximum": 240 },
+        "chimeVolume": { "type": "number", "minimum": 0, "maximum": 1 },
+        "pomodoroCompletedInCycle": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "activeSession": { "type": ["object", "null"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "pomodoroWorkMinutes",
+        "pomodoroShortBreakMinutes",
+        "pomodoroLongBreakMinutes",
+        "pomodoroLongBreakInterval",
+        "pomodoroAutoStartNext",
+        "customMinutes",
+        "chimeVolume",
+        "pomodoroCompletedInCycle",
+        "activeSession",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "Note": {
       "title": "Note",
@@ -635,6 +675,10 @@
     "/users/{uid}/focusSessions/{sessionId}": {
       "schema": { "$ref": "#/entities/FocusSession" },
       "description": "User-owned focus session logs."
+    },
+    "/users/{uid}/focusSettings/{settingsId}": {
+      "schema": { "$ref": "#/entities/FocusSettings" },
+      "description": "User-owned focus timer preferences and timestamp-persisted running session (keyed as default)."
     },
     "/users/{uid}/notes/{noteId}": {
       "schema": { "$ref": "#/entities/Note" },

@@ -376,7 +376,19 @@ const HABIT_KEYS = new Set<string>([
   'completedDays',
   'completedDates',
 ]);
-const FOCUS_KEYS = new Set<string>(['id', 'label', 'minutes', 'completedAt', 'dateKey']);
+const FOCUS_KEYS = new Set<string>([
+  'id',
+  'label',
+  'minutes',
+  'completedAt',
+  'dateKey',
+  'type',
+  'status',
+  'mode',
+  'startedAt',
+  'plannedMinutes',
+  'note',
+]);
 const NOTE_KEYS = new Set<string>(['id', 'title', 'category', 'content', 'updatedAt']);
 const MOOD_KEYS = new Set<string>(['id', 'dateKey', 'rating', 'updatedAt']);
 const CHAPTER_KEYS = new Set<string>([
@@ -692,6 +704,12 @@ export function buildWorkspaceBackupPayload(
       minutes: f.minutes,
       completedAt: sanitizeOptionalTimestamp(f.completedAt) ?? now.toISOString(),
       dateKey: f.dateKey,
+      ...(f.type ? { type: f.type } : {}),
+      ...(f.status ? { status: f.status } : {}),
+      ...(f.mode ? { mode: f.mode } : {}),
+      ...(sanitizeOptionalTimestamp(f.startedAt) ? { startedAt: sanitizeOptionalTimestamp(f.startedAt) } : {}),
+      ...(typeof f.plannedMinutes === 'number' ? { plannedMinutes: f.plannedMinutes } : {}),
+      ...(f.note ? { note: f.note } : {}),
     })),
     schedule: (snapshot.schedule ?? []).map((s) => ({
       id: s.id,
@@ -1194,6 +1212,31 @@ function validateFocusSessionRecord(raw: unknown): ValidationResult<FocusSession
     return { valid: false, reason: 'completedAt must be a valid timestamp' };
   }
 
+  if (raw.type !== undefined && raw.type !== 'work' && raw.type !== 'break') {
+    return { valid: false, reason: 'Invalid focus session type' };
+  }
+  if (raw.status !== undefined && raw.status !== 'completed' && raw.status !== 'cancelled') {
+    return { valid: false, reason: 'Invalid focus session status' };
+  }
+  if (
+    raw.mode !== undefined &&
+    raw.mode !== 'pomodoro' &&
+    raw.mode !== 'custom' &&
+    raw.mode !== 'stopwatch' &&
+    raw.mode !== 'just-5'
+  ) {
+    return { valid: false, reason: 'Invalid focus timer mode' };
+  }
+  if (raw.startedAt !== undefined && !isValidIsoTimestamp(raw.startedAt, 64)) {
+    return { valid: false, reason: 'startedAt must be a valid timestamp' };
+  }
+  if (raw.plannedMinutes !== undefined && !isIntInRange(raw.plannedMinutes, 1, 600)) {
+    return { valid: false, reason: 'plannedMinutes must be an integer 1–600' };
+  }
+  if (raw.note !== undefined && (typeof raw.note !== 'string' || raw.note.length > 1000)) {
+    return { valid: false, reason: 'note must be <= 1000 chars' };
+  }
+
   return {
     valid: true,
     value: {
@@ -1202,6 +1245,12 @@ function validateFocusSessionRecord(raw: unknown): ValidationResult<FocusSession
       minutes: raw.minutes,
       dateKey: raw.dateKey,
       completedAt: raw.completedAt,
+      ...(raw.type ? { type: raw.type as FocusSession['type'] } : {}),
+      ...(raw.status ? { status: raw.status as FocusSession['status'] } : {}),
+      ...(raw.mode ? { mode: raw.mode as FocusSession['mode'] } : {}),
+      ...(raw.startedAt ? { startedAt: raw.startedAt as string } : {}),
+      ...(typeof raw.plannedMinutes === 'number' ? { plannedMinutes: raw.plannedMinutes } : {}),
+      ...(typeof raw.note === 'string' && raw.note.trim() ? { note: raw.note.trim() } : {}),
     },
   };
 }

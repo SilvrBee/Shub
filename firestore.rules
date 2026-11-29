@@ -189,13 +189,65 @@ service cloud.firestore {
 
     function isValidFocusSession(data) {
       return data.keys().hasAll(['ownerId', 'label', 'minutes', 'dateKey', 'completedAt', 'createdAt'])
-        && data.keys().hasOnly(['ownerId', 'label', 'minutes', 'dateKey', 'completedAt', 'createdAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'label', 'minutes', 'dateKey', 'completedAt',
+          'type', 'status', 'mode', 'startedAt', 'plannedMinutes', 'note',
+          'createdAt', 'updatedAt'
+        ])
         && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
         && data.label is string && data.label.size() >= 1 && data.label.size() <= 200
         && data.minutes is int && data.minutes >= 1 && data.minutes <= 600
-        && data.dateKey is string && data.dateKey.size() <= 20
-        && data.completedAt is string && data.completedAt.size() <= 64
-        && data.createdAt is timestamp;
+        && isValidDateKey(data.dateKey)
+        && data.completedAt is string && data.completedAt.size() >= 1 && data.completedAt.size() <= 64
+        && (!('type' in data) || data.type in ['work', 'break'])
+        && (!('status' in data) || data.status in ['completed', 'cancelled'])
+        && (!('mode' in data) || data.mode in ['pomodoro', 'custom', 'stopwatch', 'just-5'])
+        && optStr(data, 'startedAt', 64)
+        && (!('plannedMinutes' in data) || (data.plannedMinutes is int && data.plannedMinutes >= 1 && data.plannedMinutes <= 600))
+        && optStr(data, 'note', 1000)
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidActiveFocusSession(s) {
+      return s is map
+        && s.keys().hasAll(['id', 'mode', 'phase', 'startTimestampMs', 'targetDurationSeconds', 'intention'])
+        && s.keys().hasOnly(['id', 'mode', 'phase', 'startTimestampMs', 'targetDurationSeconds', 'intention', 'extendSessionId', 'extendBaseMinutes'])
+        && isValidId(s.id)
+        && s.mode in ['pomodoro', 'custom', 'stopwatch', 'just-5']
+        && s.phase in ['work', 'short-break', 'long-break']
+        && s.startTimestampMs is int && s.startTimestampMs >= 1000000000000 && s.startTimestampMs <= 4102444800000
+        && (s.targetDurationSeconds == null || (s.targetDurationSeconds is int && s.targetDurationSeconds >= 60 && s.targetDurationSeconds <= 21600))
+        && s.intention is string && s.intention.size() <= 200
+        && (!('extendSessionId' in s) || isValidId(s.extendSessionId))
+        && (!('extendBaseMinutes' in s) || (s.extendBaseMinutes is int && s.extendBaseMinutes >= 1 && s.extendBaseMinutes <= 600));
+    }
+
+    function isValidFocusSettings(data) {
+      return data.keys().hasAll([
+          'ownerId', 'pomodoroWorkMinutes', 'pomodoroShortBreakMinutes',
+          'pomodoroLongBreakMinutes', 'pomodoroLongBreakInterval',
+          'pomodoroAutoStartNext', 'customMinutes', 'chimeVolume',
+          'pomodoroCompletedInCycle', 'activeSession', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'pomodoroWorkMinutes', 'pomodoroShortBreakMinutes',
+          'pomodoroLongBreakMinutes', 'pomodoroLongBreakInterval',
+          'pomodoroAutoStartNext', 'customMinutes', 'chimeVolume',
+          'pomodoroCompletedInCycle', 'activeSession', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.pomodoroWorkMinutes is int && data.pomodoroWorkMinutes >= 1 && data.pomodoroWorkMinutes <= 180
+        && data.pomodoroShortBreakMinutes is int && data.pomodoroShortBreakMinutes >= 1 && data.pomodoroShortBreakMinutes <= 60
+        && data.pomodoroLongBreakMinutes is int && data.pomodoroLongBreakMinutes >= 1 && data.pomodoroLongBreakMinutes <= 90
+        && data.pomodoroLongBreakInterval is int && data.pomodoroLongBreakInterval >= 2 && data.pomodoroLongBreakInterval <= 12
+        && data.pomodoroAutoStartNext is bool
+        && data.customMinutes is int && data.customMinutes >= 1 && data.customMinutes <= 240
+        && data.chimeVolume is number && data.chimeVolume >= 0 && data.chimeVolume <= 1
+        && data.pomodoroCompletedInCycle is int && data.pomodoroCompletedInCycle >= 0 && data.pomodoroCompletedInCycle <= 10000
+        && (data.activeSession == null || isValidActiveFocusSession(data.activeSession))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     function isValidNote(data) {
@@ -811,9 +863,41 @@ service cloud.firestore {
         allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
         allow create: if isValidId(uid) && isValidId(sessionId) && isOwner(uid)
           && isValidFocusSession(incoming())
-          && incoming().createdAt == request.time;
-        allow update: if false;
+          && incoming().createdAt == request.time
+          && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time);
+        allow update: if isValidId(uid) && isValidId(sessionId) && isOwner(uid)
+          && isValidFocusSession(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().dateKey == existing().dateKey
+          && (!('type' in existing()) || incoming().type == existing().type)
+          && (!('status' in existing()) || incoming().status == existing().status)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'minutes', 'plannedMinutes', 'completedAt', 'note', 'updatedAt'
+          ]);
         allow delete: if isValidId(uid) && isValidId(sessionId) && isOwner(uid);
+      }
+
+      match /focusSettings/{settingsId} {
+        allow get: if isValidId(uid) && settingsId == 'default' && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(uid) && settingsId == 'default' && isOwner(uid)
+          && isValidFocusSettings(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && settingsId == 'default' && isOwner(uid)
+          && isValidFocusSettings(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'pomodoroWorkMinutes', 'pomodoroShortBreakMinutes',
+            'pomodoroLongBreakMinutes', 'pomodoroLongBreakInterval',
+            'pomodoroAutoStartNext', 'customMinutes', 'chimeVolume',
+            'pomodoroCompletedInCycle', 'activeSession', 'updatedAt'
+          ]);
+        allow delete: if isValidId(uid) && settingsId == 'default' && isOwner(uid);
       }
 
       match /notes/{noteId} {

@@ -632,6 +632,106 @@ describe('doodle theme gating', () => {
       );
       expect(plannerHtml).toContain('doodle-scene-frame');
       expect(plannerHtml).toContain('--cadence-doodle-');
+
+      const focusHtml = renderToStaticMarkup(
+        <FocusView
+          focusSessions={[]}
+          style="doodle"
+          onCompleteFocusSession={noop}
+        />
+      );
+      expect(focusHtml).toContain('doodle-scene-frame');
+      expect(focusHtml).not.toContain('>Pause<');
+    });
+  });
+
+  it('enforces Focus rules: no Pause button in any mode, Focus-only UI, and no timer on Home', () => {
+    const noop = vi.fn();
+    withDomStyle('classic', () => {
+      const runningPomodoroHtml = renderToStaticMarkup(
+        <FocusView
+          focusSessions={[]}
+          style="classic"
+          nowMs={1_795_000_050_000}
+          focusSettings={{
+            pomodoroWorkMinutes: 25,
+            pomodoroShortBreakMinutes: 5,
+            pomodoroLongBreakMinutes: 15,
+            pomodoroLongBreakInterval: 4,
+            pomodoroAutoStartNext: false,
+            customMinutes: 45,
+            chimeVolume: 0.7,
+            pomodoroCompletedInCycle: 0,
+            activeSession: {
+              id: 'run-pomo',
+              mode: 'pomodoro',
+              phase: 'work',
+              startTimestampMs: 1_795_000_000_000,
+              targetDurationSeconds: 1500,
+              intention: 'Organic chemistry',
+            },
+          }}
+          onCompleteFocusSession={noop}
+        />
+      );
+      expect(runningPomodoroHtml).not.toContain('Pause');
+      expect(runningPomodoroHtml).toContain('Give up');
+      expect(runningPomodoroHtml).not.toContain('Planner');
+      expect(runningPomodoroHtml).not.toContain('Exam');
+
+      const runningStopwatchHtml = renderToStaticMarkup(
+        <FocusView
+          focusSessions={[]}
+          style="classic"
+          nowMs={1_795_000_120_000}
+          focusSettings={{
+            pomodoroWorkMinutes: 25,
+            pomodoroShortBreakMinutes: 5,
+            pomodoroLongBreakMinutes: 15,
+            pomodoroLongBreakInterval: 4,
+            pomodoroAutoStartNext: false,
+            customMinutes: 45,
+            chimeVolume: 0.7,
+            pomodoroCompletedInCycle: 0,
+            activeSession: {
+              id: 'run-sw',
+              mode: 'stopwatch',
+              phase: 'work',
+              startTimestampMs: 1_795_000_000_000,
+              targetDurationSeconds: null,
+              intention: 'Reading',
+            },
+          }}
+          onCompleteFocusSession={noop}
+        />
+      );
+      expect(runningStopwatchHtml).not.toContain('Pause');
+      expect(runningStopwatchHtml).toContain('Stop &amp; Complete');
+      expect(runningStopwatchHtml).toContain('Give up');
+
+      const homeHtml = renderToStaticMarkup(
+        <HomeView
+          tasks={[]}
+          habits={[]}
+          focusSessions={[]}
+          settings={{ ...DEFAULT_APP_SETTINGS, style: 'classic' }}
+          activeChapter={null}
+          lifeProfile={DEFAULT_LIFE_PROFILE}
+          areaSettings={DEFAULT_AREA_SETTINGS}
+          moodRatings={[]}
+          countdowns={[]}
+          onToggleTask={noop}
+          onToggleHabitDay={noop}
+          onSetMoodRating={noop}
+          onSelectArea={noop}
+          onNavigate={noop}
+          onOpenLifeChapters={noop}
+        />
+      );
+      expect(homeHtml).not.toContain('Start Focus');
+      expect(homeHtml).not.toContain('Pomodoro');
+      expect(homeHtml).not.toContain('Give up');
     });
   });
 });
+

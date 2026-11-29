@@ -306,4 +306,42 @@ describe('plannerUtils — day summary, week strip & Home snippet', () => {
     expect(validTemplates).toHaveLength(1);
     expect(validTemplates[0].blocks).toHaveLength(1);
   });
+
+  it('excludes break focus sessions from Planner day summary and week strip totals', () => {
+    const focusSessions: FocusSession[] = [
+      {
+        id: 'w1',
+        label: 'Deep Work',
+        minutes: 60,
+        dateKey: '2026-11-29',
+        completedAt: '2026-11-29T10:00:00Z',
+        type: 'work',
+        status: 'completed',
+      },
+      {
+        id: 'b1',
+        label: 'Short break',
+        minutes: 30,
+        dateKey: '2026-11-29',
+        completedAt: '2026-11-29T11:00:00Z',
+        type: 'break',
+        status: 'completed',
+      },
+    ];
+
+    const summary = computeDayPlannerSummary({
+      dateKey: '2026-11-29',
+      blocks: [],
+      focusSessions,
+      areaSettings: { studyWeeklyGoalHours: 10 },
+      countdowns: [],
+      now: new Date(2026, 10, 29, 12, 0),
+    });
+    expect(summary.focusStudyMinutes).toBe(60);
+    expect(summary.weeklyFocusMinutes).toBe(60);
+
+    const strip = getPlannerWeekStrip('2026-11-29', [], focusSessions, '2026-11-29');
+    expect(strip.days[6].focusMinutes).toBe(60);
+  });
 });
+

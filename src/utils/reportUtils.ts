@@ -18,6 +18,7 @@ import {
   normalizeMoodRating,
   resolveCategoryToArea,
 } from './lifeUtils';
+import { isFocusWorkSession } from './focusUtils';
 import { computeMonthlyMoneyReportStats } from './moneyUtils';
 import { normalizeDateKey, parseDateKeyLocal } from './taskUtils';
 
@@ -273,9 +274,9 @@ function computeRawMonthSnapshot(
         ? daysInMonth
         : 0;
 
-  // Focus
+  // Focus (breaks excluded)
   const monthSessions = input.focusSessions.filter(
-    (s) => s.dateKey.slice(0, 7) === monthKey && s.minutes > 0
+    (s) => isFocusWorkSession(s) && s.dateKey.slice(0, 7) === monthKey && s.minutes > 0
   );
   const focusMins = monthSessions.reduce((sum, s) => sum + Math.round(s.minutes), 0);
 
@@ -406,7 +407,7 @@ export function getAvailableReportMonths(input: ReportDataInput): MonthlyReportL
   const monthSet = new Set<string>();
 
   for (const s of input.focusSessions) {
-    if (s.minutes > 0 && s.dateKey && s.dateKey <= todayKey) {
+    if (isFocusWorkSession(s) && s.minutes > 0 && s.dateKey && s.dateKey <= todayKey) {
       monthSet.add(s.dateKey.slice(0, 7));
     }
   }
@@ -590,10 +591,10 @@ export function computeMonthlyReport(
     moodCells.push({ dayOfMonth: d, dateKey, rating, status });
   }
 
-  // Study daily bars
+  // Study daily bars (breaks excluded)
   const minutesByDay = new Map<string, number>();
   for (const s of input.focusSessions) {
-    if (s.dateKey.slice(0, 7) === monthKey && s.minutes > 0 && s.dateKey <= todayKey) {
+    if (isFocusWorkSession(s) && s.dateKey.slice(0, 7) === monthKey && s.minutes > 0 && s.dateKey <= todayKey) {
       minutesByDay.set(s.dateKey, (minutesByDay.get(s.dateKey) ?? 0) + Math.round(s.minutes));
     }
   }

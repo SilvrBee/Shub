@@ -22,6 +22,7 @@ import { EditorialPrintSpread } from './EditorialPrintSpread';
 import { Motion3DHeroOrb, getMotion3DTiltHandlers } from './Motion3DKit';
 import { PriorityFlagDisplay } from './PriorityFlag';
 import { CategoryBadge } from './ui/CategoryBadge';
+import { isFocusWorkSession } from '../utils/focusUtils';
 import {
   estimateTaskDuration,
   findSimilarOpenTasks,
@@ -119,7 +120,7 @@ export function OverviewView({
   const todayFocusMinutes = useMemo(
     () =>
       focusSessions
-        .filter((s) => s.dateKey === todayKey)
+        .filter((s) => isFocusWorkSession(s) && s.dateKey === todayKey)
         .reduce((sum, s) => sum + s.minutes, 0),
     [focusSessions, todayKey]
   );
@@ -129,7 +130,7 @@ export function OverviewView({
     cutoff.setDate(cutoff.getDate() - 6);
     const cutoffKey = formatDateKey(cutoff);
     return focusSessions
-      .filter((s) => s.dateKey >= cutoffKey)
+      .filter((s) => isFocusWorkSession(s) && s.dateKey >= cutoffKey)
       .reduce((sum, s) => sum + s.minutes, 0);
   }, [focusSessions]);
 
@@ -152,7 +153,7 @@ export function OverviewView({
       const key = formatDateKey(d);
       const label = d.toLocaleDateString('en-US', { weekday: 'short' });
       const minutes = focusSessions
-        .filter((s) => s.dateKey === key)
+        .filter((s) => isFocusWorkSession(s) && s.dateKey === key)
         .reduce((sum, s) => sum + s.minutes, 0);
       days.push({ dateKey: key, label, minutes });
     }

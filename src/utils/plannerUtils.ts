@@ -14,6 +14,7 @@ import {
   getCountdownDisplay,
   getPinnedCountdown,
 } from './lifeUtils';
+import { isFocusWorkSession } from './focusUtils';
 import {
   addDaysToDateKey,
   formatTimeShort,
@@ -354,13 +355,13 @@ export function computeDayPlannerSummary(params: {
   const overlapBlockCount = overlapLayout.filter((item) => item.hasOverlap).length;
 
   const focusStudyMinutes = focusSessions
-    .filter((s) => s.dateKey === dateKey)
+    .filter((s) => isFocusWorkSession(s) && s.dateKey === dateKey)
     .reduce((sum, s) => sum + Math.max(0, s.minutes), 0);
 
   const anchorDate = parseDateKeyLocal(dateKey) ?? now;
   const weekKeys = new Set(getCurrentWeekDateKeys(anchorDate));
   const weeklyFocusMinutes = focusSessions
-    .filter((s) => weekKeys.has(s.dateKey))
+    .filter((s) => isFocusWorkSession(s) && weekKeys.has(s.dateKey))
     .reduce((sum, s) => sum + Math.max(0, s.minutes), 0);
 
   const weeklyStudyGoalHours = Math.max(
@@ -428,6 +429,7 @@ export function getPlannerWeekStrip(
 
   const focusByDate = new Map<string, number>();
   for (const session of focusSessions) {
+    if (!isFocusWorkSession(session)) continue;
     focusByDate.set(
       session.dateKey,
       (focusByDate.get(session.dateKey) ?? 0) + Math.max(0, session.minutes)

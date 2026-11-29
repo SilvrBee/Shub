@@ -22,6 +22,7 @@ import {
   TaskRepeatFrequency,
 } from '../types/dashboard';
 import { normalizeCategories } from './categoryUtils';
+import { sanitizeFocusSessionOptionalFields } from './focusUtils';
 
 export type MatrixQuadrant = 'do-first' | 'schedule' | 'quick' | 'drop';
 
@@ -510,6 +511,7 @@ export function validateAndMigrateFocusSessions(raw: unknown): FocusSession[] {
       minutes,
       dateKey,
       completedAt,
+      ...sanitizeFocusSessionOptionalFields(rec),
     });
   });
   return out;

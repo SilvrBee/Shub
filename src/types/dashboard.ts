@@ -129,13 +129,59 @@ export interface HabitItem {
   completedDates?: string[];
 }
 
+export type FocusTimerMode = 'pomodoro' | 'custom' | 'stopwatch' | 'just-5';
+export type FocusPhase = 'work' | 'short-break' | 'long-break';
+export type FocusSessionType = 'work' | 'break';
+export type FocusSessionStatus = 'completed' | 'cancelled';
+
 export interface FocusSession {
   id: string;
   label: string;
   minutes: number;
   completedAt: string; // ISO string
   dateKey: string; // YYYY-MM-DD
+  type?: FocusSessionType; // defaults to 'work' for legacy records
+  status?: FocusSessionStatus; // defaults to 'completed' for legacy records
+  mode?: FocusTimerMode;
+  startedAt?: string; // ISO string
+  plannedMinutes?: number;
+  note?: string;
 }
+
+export interface ActiveFocusSession {
+  id: string;
+  mode: FocusTimerMode;
+  phase: FocusPhase;
+  startTimestampMs: number;
+  targetDurationSeconds: number | null; // null in stopwatch mode
+  intention: string;
+  extendSessionId?: string;
+  extendBaseMinutes?: number;
+}
+
+export interface FocusSettings {
+  pomodoroWorkMinutes: number;
+  pomodoroShortBreakMinutes: number;
+  pomodoroLongBreakMinutes: number;
+  pomodoroLongBreakInterval: number;
+  pomodoroAutoStartNext: boolean;
+  customMinutes: number;
+  chimeVolume: number; // 0..1
+  pomodoroCompletedInCycle: number;
+  activeSession: ActiveFocusSession | null;
+}
+
+export const DEFAULT_FOCUS_SETTINGS: FocusSettings = {
+  pomodoroWorkMinutes: 25,
+  pomodoroShortBreakMinutes: 5,
+  pomodoroLongBreakMinutes: 15,
+  pomodoroLongBreakInterval: 4,
+  pomodoroAutoStartNext: false,
+  customMinutes: 45,
+  chimeVolume: 0.6,
+  pomodoroCompletedInCycle: 0,
+  activeSession: null,
+};
 
 export interface NoteItem {
   id: string;

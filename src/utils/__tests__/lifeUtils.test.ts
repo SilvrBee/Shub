@@ -842,6 +842,74 @@ describe('Stats tab helpers', () => {
     expect(mind.score).toBe(54);
     expect(mind.summaryLabel).toBe('2/7d · avg 8.0');
   });
+
+  it('excludes break sessions from Study pulse, Study hours chart, and Lifetime focus hours', () => {
+    const sessions = [
+      {
+        id: 'w1',
+        label: 'Focus work',
+        minutes: 90,
+        dateKey: '2026-11-27',
+        completedAt: '',
+        type: 'work' as const,
+        status: 'completed' as const,
+      },
+      {
+        id: 'w2-cancelled',
+        label: 'Partial work',
+        minutes: 30,
+        dateKey: '2026-11-27',
+        completedAt: '',
+        type: 'work' as const,
+        status: 'cancelled' as const,
+      },
+      {
+        id: 'b1',
+        label: 'Short break',
+        minutes: 60,
+        dateKey: '2026-11-27',
+        completedAt: '',
+        type: 'break' as const,
+        status: 'completed' as const,
+      },
+    ];
+
+    const series = buildStudyHoursSeries(sessions, 'day', 10, now);
+    expect(series.totalHours).toBe(2); // (90 + 30) / 60 = 2h, break ignored
+
+    const lifetime = computeLifetimeStats({
+      focusSessions: sessions,
+      tasks: [],
+      habits: [],
+      bodyLogs: [],
+      moodRatings: [],
+      now,
+    });
+    expect(lifetime.totalFocusHours).toBe(2);
+
+    const pulses = computeAreaPulses({
+      tasks: [],
+      habits: [],
+      focusSessions: [
+        {
+          id: 'only-break',
+          label: 'Long break',
+          minutes: 30,
+          dateKey: '2026-11-27',
+          completedAt: '',
+          type: 'break',
+          status: 'completed',
+        },
+      ],
+      moodRatings: [],
+      areaSettings: DEFAULT_AREA_SETTINGS,
+      now,
+    });
+    const studyPulse = pulses.find((p) => p.id === 'study')!;
+    expect(studyPulse.hasData).toBe(false);
+    expect(studyPulse.score).toBeNull();
+  });
 });
+
 
 

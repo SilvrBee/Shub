@@ -27,6 +27,7 @@ import {
   fsChapters,
   fsCountdowns,
   fsFocus,
+  fsFocusSettings,
   fsHabits,
   fsJournalDocs,
   fsJournalStats,
@@ -132,7 +133,17 @@ import {
   validateFiredReminderStore,
   validateReminderRecords,
 } from './utils/reminderUtils';
-import { playReminderChime } from './utils/notificationSound';
+import { playFocusChime, playReminderChime } from './utils/notificationSound';
+import {
+  FOCUS_EXTEND_MINUTES,
+  buildCompletedFocusSession,
+  defaultLabelForPhase,
+  evaluateGiveUp,
+  formatFocusTabTitle,
+  getPhaseDurationMinutes,
+  resolveNextPomodoroPhase,
+  validateFocusSettings,
+} from './utils/focusUtils';
 import {
   getStyleDefinition,
   resolveEffectiveColorMode,
@@ -157,7 +168,12 @@ import {
   DEFAULT_LIFE_CHAPTER,
   DEFAULT_LIFE_PROFILE,
   DEFAULT_MONEY_SETTINGS,
+  DEFAULT_FOCUS_SETTINGS,
+  ActiveFocusSession,
+  FocusPhase,
   FocusSession,
+  FocusSettings,
+  FocusTimerMode,
   HabitItem,
   JournalDayStat,
   JournalDocConnection,
@@ -206,7 +222,7 @@ import { OverviewView } from './components/OverviewView';
 import { TasksView } from './components/TasksView';
 import { PlannerView } from './components/PlannerView';
 import { ScheduleView } from './components/ScheduleView';
-import { FocusView } from './components/FocusView';
+import { FocusView, LastFocusOutcome } from './components/FocusView';
 import { HabitsView } from './components/HabitsView';
 import { NotesView } from './components/NotesView';
 import { WorkspaceView } from './components/WorkspaceView';
@@ -615,6 +631,11 @@ export default function App() {
     INITIAL_FOCUS_SESSIONS,
     validateAndMigrateFocusSessions
   );
+  const [localFocusSettings, setLocalFocusSettings] = useLocalStorage<FocusSettings>(
+    'cadence_focus_settings',
+    DEFAULT_FOCUS_SETTINGS,
+    validateFocusSettings
+  );
   const [localNotes, setLocalNotes] = useLocalStorage<NoteItem[]>(
     'cadence_notes',
     INITIAL_NOTES,
@@ -729,6 +750,8 @@ export default function App() {
   const [cloudSchedule, setCloudSchedule] = useState<ScheduleBlock[]>([]);
   const [cloudHabits, setCloudHabits] = useState<HabitItem[]>([]);
   const [cloudFocusSessions, setCloudFocusSessions] = useState<FocusSession[]>([]);
+  const [cloudFocusSettings, setCloudFocusSettings] = useState<Array<FocusSettings & { id: string }>>([]);
+  const [cloudFocusSettingsLoaded, setCloudFocusSettingsLoaded] = useState(false);
   const [cloudNotes, setCloudNotes] = useState<NoteItem[]>([]);
   const [cloudScratchpad, setCloudScratchpad] = useState<string>('');
   const [cloudSidebarCollapsed, setCloudSidebarCollapsed] = useState<boolean | undefined>(undefined);
@@ -785,6 +808,8 @@ export default function App() {
       setCloudSchedule([]);
       setCloudHabits([]);
       setCloudFocusSessions([]);
+      setCloudFocusSettings([]);
+      setCloudFocusSettingsLoaded(false);
       setCloudNotes([]);
       setCloudScratchpad('');
       setCloudSidebarCollapsed(undefined);
@@ -827,6 +852,7 @@ export default function App() {
     setCloudChaptersMigrated(false);
     setCloudChaptersLoaded(false);
     setCloudAreaSettingsLoaded(false);
+    setCloudFocusSettingsLoaded(false);
     setJournalLiveEntries({});
     setJournalMonthTabIdsByYear({});
     setJournalDiagnosticsByYear({});
@@ -853,6 +879,14 @@ export default function App() {
       subscribeUserCollection<ScheduleBlock>(uid, 'schedule', setCloudSchedule),
       subscribeUserCollection<HabitItem>(uid, 'habits', setCloudHabits),
       subscribeUserCollection<FocusSession>(uid, 'focusSessions', setCloudFocusSessions),
+      subscribeUserCollection<FocusSettings & { id: string }>(
+        uid,
+        'focusSettings',
+        (items) => {
+          setCloudFocusSettings(items);
+          setCloudFocusSettingsLoaded(true);
+        }
+      ),
       subscribeUserCollection<NoteItem>(uid, 'notes', setCloudNotes),
       subscribeUserCollection<ChapterItem>(uid, 'chapters', (items) => {
         setCloudChapters(items);
@@ -999,6 +1033,14 @@ export default function App() {
     () => validateAndMigrateFocusSessions(uid ? cloudFocusSessions : localFocusSessions),
     [uid, cloudFocusSessions, localFocusSessions]
   );
+  const focusSettings = useMemo(() => {
+    if (uid && cloudFocusSettingsLoaded) {
+      const cloudDoc =
+        cloudFocusSettings.find((f) => f.id === 'default') ?? cloudFocusSettings[0];
+      return cloudDoc ? validateFocusSettings(cloudDoc) : validateFocusSettings(localFocusSettings);
+    }
+    return validateFocusSettings(localFocusSettings);
+  }, [uid, cloudFocusSettingsLoaded, cloudFocusSettings, localFocusSettings]);
   const notes = useMemo(
     () => validateAndMigrateNotes(uid ? cloudNotes : localNotes),
     [uid, cloudNotes, localNotes]
@@ -1431,12 +1473,17 @@ export default function App() {
     [reminderRecords]
   );
 
+  const [focusNowMs, setFocusNowMs] = useState<number>(() => Date.now());
+  const [lastFocusOutcome, setLastFocusOutcome] = useState<LastFocusOutcome | null>(null);
+
   useEffect(() => {
-    document.title =
-      unreadReminderCount > 0
-        ? `(${unreadReminderCount}) ${BASE_DOCUMENT_TITLE}`
-        : BASE_DOCUMENT_TITLE;
-  }, [unreadReminderCount]);
+    document.title = formatFocusTabTitle(
+      focusSettings.activeSession,
+      focusNowMs,
+      unreadReminderCount,
+      BASE_DOCUMENT_TITLE
+    );
+  }, [focusSettings.activeSession, focusNowMs, unreadReminderCount]);
 
   const handleRequestNotificationPermission = () => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
@@ -1931,13 +1978,25 @@ export default function App() {
     }
   };
 
-  const handleCompleteFocusSession = (minutes: number, label: string) => {
+  const handleCompleteFocusSession = (
+    minutes: number,
+    label: string,
+    meta?: Partial<
+      Pick<FocusSession, 'type' | 'status' | 'mode' | 'startedAt' | 'plannedMinutes' | 'note'>
+    >
+  ) => {
     const newSession: FocusSession = {
       id: makeId('focus'),
       label,
-      minutes,
+      minutes: Math.max(1, Math.min(600, Math.round(minutes))),
       completedAt: new Date().toISOString(),
       dateKey: getTodayKey(),
+      type: meta?.type ?? 'work',
+      status: meta?.status ?? 'completed',
+      ...(meta?.mode ? { mode: meta.mode } : {}),
+      ...(meta?.startedAt ? { startedAt: meta.startedAt } : {}),
+      ...(meta?.plannedMinutes !== undefined ? { plannedMinutes: meta.plannedMinutes } : {}),
+      ...(meta?.note ? { note: meta.note } : {}),
     };
     if (uid) {
       void fsFocus.create(uid, newSession);
@@ -1945,6 +2004,422 @@ export default function App() {
       setLocalFocusSessions((prev) => [newSession, ...prev]);
     }
   };
+
+  const processedFocusIdsRef = useRef<Set<string>>(new Set());
+
+  const saveFocusSettings = useCallback(
+    (next: FocusSettings) => {
+      const clean = validateFocusSettings(next);
+      setLocalFocusSettings(clean);
+      if (uid) {
+        void fsFocusSettings.saveDefault(uid, clean);
+      }
+    },
+    [setLocalFocusSettings, uid]
+  );
+
+  const handleUpdateFocusSettings = useCallback(
+    (patch: Partial<FocusSettings>) => {
+      saveFocusSettings({ ...focusSettings, ...patch });
+    },
+    [focusSettings, saveFocusSettings]
+  );
+
+  const persistCompletedOrExtendedSession = useCallback(
+    (active: ActiveFocusSession, endTimestampMs: number): FocusSession => {
+      if (active.extendSessionId && active.extendBaseMinutes !== undefined) {
+        const existing = focusSessions.find((s) => s.id === active.extendSessionId);
+        const newMinutes = Math.min(600, active.extendBaseMinutes + FOCUS_EXTEND_MINUTES);
+        const newCompletedAt = new Date(endTimestampMs).toISOString();
+        if (existing) {
+          if (uid) {
+            void fsFocus.update(uid, existing.id, {
+              minutes: newMinutes,
+              plannedMinutes: newMinutes,
+              completedAt: newCompletedAt,
+            });
+          } else {
+            setLocalFocusSessions((prev) =>
+              prev.map((s) =>
+                s.id === existing.id
+                  ? {
+                      ...s,
+                      minutes: newMinutes,
+                      plannedMinutes: newMinutes,
+                      completedAt: newCompletedAt,
+                    }
+                  : s
+              )
+            );
+          }
+          return {
+            ...existing,
+            minutes: newMinutes,
+            plannedMinutes: newMinutes,
+            completedAt: newCompletedAt,
+          };
+        }
+      }
+
+      const session = buildCompletedFocusSession(active, endTimestampMs);
+      const alreadyExists = focusSessions.some((s) => s.id === session.id);
+      if (!alreadyExists) {
+        if (uid) {
+          void fsFocus.create(uid, session);
+        } else {
+          setLocalFocusSessions((prev) => [session, ...prev]);
+        }
+      }
+      return session;
+    },
+    [focusSessions, uid, setLocalFocusSessions]
+  );
+
+  const finishCountdownSession = useCallback(
+    (active: ActiveFocusSession, endTimestampMs: number, caughtUpOffline: boolean) => {
+      const completionKey = `${active.id}:${active.targetDurationSeconds ?? 'sw'}`;
+      if (processedFocusIdsRef.current.has(completionKey)) {
+        if (focusSettings.activeSession?.id === active.id) {
+          saveFocusSettings({ ...focusSettings, activeSession: null });
+        }
+        return;
+      }
+      processedFocusIdsRef.current.add(completionKey);
+
+      const loggedSession = persistCompletedOrExtendedSession(active, endTimestampMs);
+
+      const isPomodoroMainWork =
+        active.mode === 'pomodoro' &&
+        active.phase === 'work' &&
+        !active.extendSessionId;
+      const nextCycleCount = isPomodoroMainWork
+        ? focusSettings.pomodoroCompletedInCycle + 1
+        : focusSettings.pomodoroCompletedInCycle;
+
+      let nextActive: ActiveFocusSession | null = null;
+      if (
+        active.mode === 'pomodoro' &&
+        focusSettings.pomodoroAutoStartNext &&
+        !caughtUpOffline &&
+        !active.extendSessionId
+      ) {
+        const nextPhase = resolveNextPomodoroPhase(
+          active.phase,
+          nextCycleCount,
+          focusSettings.pomodoroLongBreakInterval
+        );
+        const nextMinutes = getPhaseDurationMinutes('pomodoro', nextPhase, focusSettings);
+        nextActive = {
+          id: makeId('focus'),
+          mode: 'pomodoro',
+          phase: nextPhase,
+          startTimestampMs: Date.now(),
+          targetDurationSeconds: nextMinutes * 60,
+          intention:
+            nextPhase === 'work'
+              ? active.intention || defaultLabelForPhase('pomodoro', 'work')
+              : defaultLabelForPhase('pomodoro', nextPhase),
+        };
+      }
+
+      saveFocusSettings({
+        ...focusSettings,
+        pomodoroCompletedInCycle: nextCycleCount,
+        activeSession: nextActive,
+      });
+
+      if (!caughtUpOffline) {
+        playFocusChime(focusSettings.chimeVolume, active.phase);
+        if (
+          notificationPermission === 'granted' &&
+          typeof window !== 'undefined' &&
+          'Notification' in window
+        ) {
+          try {
+            const title =
+              active.phase === 'work'
+                ? `Focus complete (${loggedSession.minutes}m)`
+                : `Break complete (${loggedSession.minutes}m)`;
+            const body = nextActive
+              ? `${loggedSession.label} logged · Starting ${defaultLabelForPhase(
+                  'pomodoro',
+                  nextActive.phase
+                ).toLowerCase()}`
+              : `${loggedSession.label} auto-logged.`;
+            new Notification(title, {
+              body,
+              tag: 'cadence-focus-complete',
+              silent: true,
+            });
+          } catch {
+            // Ignore browser Notification failures
+          }
+        }
+        if (active.phase === 'work' && typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('cadence:doodle-celebrate', { detail: { source: 'focus' } })
+          );
+        }
+      }
+
+      setLastFocusOutcome({
+        session: loggedSession,
+        mode: active.mode,
+        phase: active.phase,
+        intention: active.intention,
+        caughtUpOffline,
+        autoStartedNext: nextActive ? nextActive.phase : null,
+        dismissed: false,
+      });
+    },
+    [
+      focusSettings,
+      notificationPermission,
+      persistCompletedOrExtendedSession,
+      saveFocusSettings,
+    ]
+  );
+
+  const finishCountdownRef = useRef(finishCountdownSession);
+  finishCountdownRef.current = finishCountdownSession;
+
+  // Timestamp-driven 1s focus ticker + wake/visibility offline catch-up
+  useEffect(() => {
+    const active = focusSettings.activeSession;
+    if (!active) {
+      return;
+    }
+
+    const tick = () => {
+      const now = Date.now();
+      setFocusNowMs(now);
+      if (active.targetDurationSeconds !== null) {
+        const endMs = active.startTimestampMs + active.targetDurationSeconds * 1000;
+        if (now >= endMs) {
+          const caughtUpOffline = now - endMs > 60_000;
+          finishCountdownRef.current(active, endMs, caughtUpOffline);
+        }
+      }
+    };
+
+    tick();
+    const intervalId = window.setInterval(tick, 1000);
+    const onResume = () => {
+      if (document.visibilityState !== 'hidden') {
+        tick();
+      }
+    };
+    window.addEventListener('focus', onResume);
+    document.addEventListener('visibilitychange', onResume);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onResume);
+      document.removeEventListener('visibilitychange', onResume);
+    };
+  }, [focusSettings.activeSession]);
+
+  const handleStartFocusSession = useCallback(
+    (params: {
+      mode: FocusTimerMode;
+      phase: FocusPhase;
+      targetDurationSeconds: number | null;
+      intention: string;
+      extendSessionId?: string;
+      extendBaseMinutes?: number;
+    }) => {
+      const now = Date.now();
+      setFocusNowMs(now);
+      setLastFocusOutcome((prev) => (prev ? { ...prev, dismissed: true } : null));
+      const newActive: ActiveFocusSession = {
+        id: makeId('focus'),
+        mode: params.mode,
+        phase: params.phase,
+        startTimestampMs: now,
+        targetDurationSeconds: params.targetDurationSeconds,
+        intention: params.intention.slice(0, 200),
+        ...(params.extendSessionId && params.extendBaseMinutes !== undefined
+          ? {
+              extendSessionId: params.extendSessionId,
+              extendBaseMinutes: params.extendBaseMinutes,
+            }
+          : {}),
+      };
+      saveFocusSettings({
+        ...focusSettings,
+        activeSession: newActive,
+      });
+    },
+    [focusSettings, saveFocusSettings]
+  );
+
+  const intentionSyncTimerRef = useRef<number | null>(null);
+  const handleUpdateActiveIntention = useCallback(
+    (intention: string) => {
+      const active = focusSettings.activeSession;
+      if (!active) return;
+      const cleanIntention = intention.slice(0, 200);
+      const nextSettings: FocusSettings = {
+        ...focusSettings,
+        activeSession: {
+          ...active,
+          intention: cleanIntention,
+        },
+      };
+      setLocalFocusSettings(validateFocusSettings(nextSettings));
+      if (uid) {
+        if (intentionSyncTimerRef.current) {
+          window.clearTimeout(intentionSyncTimerRef.current);
+        }
+        intentionSyncTimerRef.current = window.setTimeout(() => {
+          void fsFocusSettings.saveDefault(uid, nextSettings);
+        }, 450);
+      }
+    },
+    [focusSettings, setLocalFocusSettings, uid]
+  );
+
+  const handleStopStopwatchComplete = useCallback(() => {
+    const active = focusSettings.activeSession;
+    if (!active || active.mode !== 'stopwatch') return;
+    const now = Date.now();
+    const session = buildCompletedFocusSession(active, now);
+    if (uid) {
+      void fsFocus.create(uid, session);
+    } else {
+      setLocalFocusSessions((prev) => [session, ...prev]);
+    }
+    saveFocusSettings({
+      ...focusSettings,
+      activeSession: null,
+    });
+    playFocusChime(focusSettings.chimeVolume, active.phase);
+    setLastFocusOutcome({
+      session,
+      mode: 'stopwatch',
+      phase: 'work',
+      intention: active.intention,
+      caughtUpOffline: false,
+      dismissed: false,
+    });
+  }, [focusSettings, saveFocusSettings, setLocalFocusSessions, uid]);
+
+  const handleGiveUpActiveSession = useCallback(() => {
+    const active = focusSettings.activeSession;
+    if (!active) return;
+    const now = Date.now();
+    const outcome = evaluateGiveUp(active, now);
+
+    if (outcome.shouldLog) {
+      if (active.extendSessionId && active.extendBaseMinutes !== undefined) {
+        const extraMins = outcome.session.minutes;
+        const newMinutes = Math.min(600, active.extendBaseMinutes + extraMins);
+        const existing = focusSessions.find((s) => s.id === active.extendSessionId);
+        if (existing) {
+          const updatedCompletedAt = new Date(now).toISOString();
+          if (uid) {
+            void fsFocus.update(uid, existing.id, {
+              minutes: newMinutes,
+              plannedMinutes: newMinutes,
+              completedAt: updatedCompletedAt,
+            });
+          } else {
+            setLocalFocusSessions((prev) =>
+              prev.map((s) =>
+                s.id === existing.id
+                  ? {
+                      ...s,
+                      minutes: newMinutes,
+                      plannedMinutes: newMinutes,
+                      completedAt: updatedCompletedAt,
+                    }
+                  : s
+              )
+            );
+          }
+        }
+      } else {
+        if (uid) {
+          void fsFocus.create(uid, outcome.session);
+        } else {
+          setLocalFocusSessions((prev) => [outcome.session, ...prev]);
+        }
+      }
+    }
+
+    saveFocusSettings({
+      ...focusSettings,
+      activeSession: null,
+    });
+  }, [focusSessions, focusSettings, saveFocusSettings, setLocalFocusSessions, uid]);
+
+  const handleExtendLastOutcome = useCallback(() => {
+    if (!lastFocusOutcome || focusSettings.activeSession) return;
+    handleStartFocusSession({
+      mode: lastFocusOutcome.mode,
+      phase: lastFocusOutcome.phase,
+      targetDurationSeconds: FOCUS_EXTEND_MINUTES * 60,
+      intention: lastFocusOutcome.intention || lastFocusOutcome.session.label,
+      extendSessionId: lastFocusOutcome.session.id,
+      extendBaseMinutes: lastFocusOutcome.session.minutes,
+    });
+  }, [focusSettings.activeSession, handleStartFocusSession, lastFocusOutcome]);
+
+  const handleContinueFromJustFive = useCallback(
+    (choice: 'extend-5' | 'work-20' | 'stopwatch') => {
+      if (!lastFocusOutcome || focusSettings.activeSession) return;
+      if (choice === 'extend-5') {
+        handleExtendLastOutcome();
+        return;
+      }
+      if (choice === 'work-20') {
+        handleStartFocusSession({
+          mode: 'custom',
+          phase: 'work',
+          targetDurationSeconds: 20 * 60,
+          intention: lastFocusOutcome.intention || 'Deep work continuation',
+        });
+        return;
+      }
+      handleStartFocusSession({
+        mode: 'stopwatch',
+        phase: 'work',
+        targetDurationSeconds: null,
+        intention: lastFocusOutcome.intention || 'Deep work continuation',
+      });
+    },
+    [focusSettings.activeSession, handleExtendLastOutcome, handleStartFocusSession, lastFocusOutcome]
+  );
+
+  const handleUpdateFocusSessionNote = useCallback(
+    (sessionId: string, note: string) => {
+      const cleanNote = note.trim().slice(0, 1000);
+      if (uid) {
+        void fsFocus.update(uid, sessionId, { note: cleanNote });
+      } else {
+        setLocalFocusSessions((prev) =>
+          prev.map((s) =>
+            s.id === sessionId ? { ...s, note: cleanNote || undefined } : s
+          )
+        );
+      }
+    },
+    [setLocalFocusSessions, uid]
+  );
+
+  const handleDeleteFocusSession = useCallback(
+    (sessionId: string) => {
+      if (uid) {
+        void fsFocus.remove(uid, sessionId);
+      } else {
+        setLocalFocusSessions((prev) => prev.filter((s) => s.id !== sessionId));
+      }
+      setLastFocusOutcome((prev) =>
+        prev && prev.session.id === sessionId ? { ...prev, dismissed: true } : prev
+      );
+    },
+    [setLocalFocusSessions, uid]
+  );
 
   // Notes handlers
   const handleCreateNote = (): string => {
@@ -3449,10 +3924,27 @@ export default function App() {
               {activeView === DashboardView.Focus && (
                 <FocusView
                   focusSessions={focusSessions}
+                  focusSettings={focusSettings}
+                  nowMs={focusNowMs}
+                  lastOutcome={lastFocusOutcome}
+                  notificationPermission={notificationPermission}
                   defaultFocusMinutes={appSettings.defaultFocusMinutes}
                   defaultFocusLabel={focusPrefillLabel ?? appSettings.defaultFocusLabel}
                   style={appSettings.style}
                   reducedMotion={appSettings.reducedMotion}
+                  onUpdateFocusSettings={handleUpdateFocusSettings}
+                  onStartFocusSession={handleStartFocusSession}
+                  onUpdateActiveIntention={handleUpdateActiveIntention}
+                  onStopStopwatchComplete={handleStopStopwatchComplete}
+                  onGiveUpActiveSession={handleGiveUpActiveSession}
+                  onExtendLastOutcome={handleExtendLastOutcome}
+                  onDismissLastOutcome={() =>
+                    setLastFocusOutcome((prev) => (prev ? { ...prev, dismissed: true } : null))
+                  }
+                  onContinueFromJustFive={handleContinueFromJustFive}
+                  onUpdateSessionNote={handleUpdateFocusSessionNote}
+                  onDeleteFocusSession={handleDeleteFocusSession}
+                  onRequestNotificationPermission={handleRequestNotificationPermission}
                   onCompleteFocusSession={handleCompleteFocusSession}
                 />
               )}

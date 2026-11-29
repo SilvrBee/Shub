@@ -1,0 +1,393 @@
+import { formatDateKey } from '../data/initialData';
+import {
+  ActiveFocusSession,
+  DEFAULT_FOCUS_SETTINGS,
+  FocusPhase,
+  FocusSession,
+  FocusSessionStatus,
+  FocusSessionType,
+  FocusSettings,
+  FocusTimerMode,
+} from '../types/dashboard';
+
+export const FOCUS_GIVE_UP_MIN_LOG_SECONDS = 60;
+export const FOCUS_EXTEND_MINUTES = 5;
+export const FOCUS_JUST_5_MINUTES = 5;
+
+const VALID_MODES = new Set<FocusTimerMode>(['pomodoro', 'custom', 'stopwatch', 'just-5']);
+const VALID_PHASES = new Set<FocusPhase>(['work', 'short-break', 'long-break']);
+const VALID_SESSION_TYPES = new Set<FocusSessionType>(['work', 'break']);
+const VALID_SESSION_STATUSES = new Set<FocusSessionStatus>(['completed', 'cancelled']);
+const VALID_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
+
+function clampInt(val: unknown, min: number, max: number, fallback: number): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(val)));
+}
+
+export function isFocusWorkSession(session: Pick<FocusSession, 'type'>): boolean {
+  return session.type !== 'break';
+}
+
+export function isCompletedWorkSession(
+  session: Pick<FocusSession, 'type' | 'status'>
+): boolean {
+  return session.type !== 'break' && session.status !== 'cancelled';
+}
+
+export function getFocusTotalMinutes(sessions: ReadonlyArray<FocusSession>): number {
+  return sessions.reduce(
+    (sum, s) => (isFocusWorkSession(s) ? sum + Math.max(0, Math.round(s.minutes || 0)) : sum),
+    0
+  );
+}
+
+export function getCompletedFocusCount(sessions: ReadonlyArray<FocusSession>): number {
+  return sessions.reduce((count, s) => (isCompletedWorkSession(s) ? count + 1 : count), 0);
+}
+
+export function sanitizeActiveFocusSession(raw: unknown): ActiveFocusSession | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const rec = raw as Record<string, unknown>;
+
+  const rawId = typeof rec.id === 'string' ? rec.id.trim() : '';
+  if (!rawId || !VALID_ID_REGEX.test(rawId)) return null;
+
+  const mode = typeof rec.mode === 'string' && VALID_MODES.has(rec.mode as FocusTimerMode)
+    ? (rec.mode as FocusTimerMode)
+    : null;
+  if (!mode) return null;
+
+  const phase = typeof rec.phase === 'string' && VALID_PHASES.has(rec.phase as FocusPhase)
+    ? (rec.phase as FocusPhase)
+    : 'work';
+
+  if (
+    typeof rec.startTimestampMs !== 'number' ||
+    !Number.isFinite(rec.startTimestampMs) ||
+    rec.startTimestampMs < 1_000_000_000_000 ||
+    rec.startTimestampMs > 4_102_444_800_000
+  ) {
+    return null;
+  }
+
+  let targetDurationSeconds: number | null = null;
+  if (mode !== 'stopwatch') {
+    if (
+      typeof rec.targetDurationSeconds !== 'number' ||
+      !Number.isFinite(rec.targetDurationSeconds) ||
+      rec.targetDurationSeconds < 60 ||
+      rec.targetDurationSeconds > 21_600
+    ) {
+      return null;
+    }
+    targetDurationSeconds = Math.round(rec.targetDurationSeconds);
+  }
+
+  const intention =
+    typeof rec.intention === 'string' ? rec.intention.slice(0, 200) : '';
+
+  const extendSessionId =
+    typeof rec.extendSessionId === 'string' && VALID_ID_REGEX.test(rec.extendSessionId.trim())
+      ? rec.extendSessionId.trim()
+      : undefined;
+
+  const extendBaseMinutes =
+    extendSessionId &&
+    typeof rec.extendBaseMinutes === 'number' &&
+    Number.isFinite(rec.extendBaseMinutes) &&
+    rec.extendBaseMinutes >= 1 &&
+    rec.extendBaseMinutes <= 600
+      ? Math.round(rec.extendBaseMinutes)
+      : undefined;
+
+  return {
+    id: rawId,
+    mode,
+    phase,
+    startTimestampMs: Math.round(rec.startTimestampMs),
+    targetDurationSeconds,
+    intention,
+    ...(extendSessionId && extendBaseMinutes !== undefined
+      ? { extendSessionId, extendBaseMinutes }
+      : {}),
+  };
+}
+
+export function validateFocusSettings(raw: unknown): FocusSettings {
+  if (!raw || typeof raw !== 'object') {
+    return { ...DEFAULT_FOCUS_SETTINGS };
+  }
+  const rec = raw as Record<string, unknown>;
+  const rawVolume =
+    typeof rec.chimeVolume === 'number' && Number.isFinite(rec.chimeVolume)
+      ? Math.max(0, Math.min(1, Math.round(rec.chimeVolume * 100) / 100))
+      : DEFAULT_FOCUS_SETTINGS.chimeVolume;
+
+  return {
+    pomodoroWorkMinutes: clampInt(
+      rec.pomodoroWorkMinutes,
+      1,
+      180,
+      DEFAULT_FOCUS_SETTINGS.pomodoroWorkMinutes
+    ),
+    pomodoroShortBreakMinutes: clampInt(
+      rec.pomodoroShortBreakMinutes,
+      1,
+      60,
+      DEFAULT_FOCUS_SETTINGS.pomodoroShortBreakMinutes
+    ),
+    pomodoroLongBreakMinutes: clampInt(
+      rec.pomodoroLongBreakMinutes,
+      1,
+      90,
+      DEFAULT_FOCUS_SETTINGS.pomodoroLongBreakMinutes
+    ),
+    pomodoroLongBreakInterval: clampInt(
+      rec.pomodoroLongBreakInterval,
+      2,
+      12,
+      DEFAULT_FOCUS_SETTINGS.pomodoroLongBreakInterval
+    ),
+    pomodoroAutoStartNext:
+      typeof rec.pomodoroAutoStartNext === 'boolean'
+        ? rec.pomodoroAutoStartNext
+        : DEFAULT_FOCUS_SETTINGS.pomodoroAutoStartNext,
+    customMinutes: clampInt(rec.customMinutes, 1, 240, DEFAULT_FOCUS_SETTINGS.customMinutes),
+    chimeVolume: rawVolume,
+    pomodoroCompletedInCycle: clampInt(
+      rec.pomodoroCompletedInCycle,
+      0,
+      10_000,
+      DEFAULT_FOCUS_SETTINGS.pomodoroCompletedInCycle
+    ),
+    activeSession: sanitizeActiveFocusSession(rec.activeSession),
+  };
+}
+
+export interface TimerSnapshot {
+  elapsedSeconds: number;
+  remainingSeconds: number | null;
+  progress: number; // 0..1 (for stopwatch, cycles gently per 60 min)
+  isExpired: boolean;
+  endTimestampMs: number | null;
+}
+
+export function computeTimerSnapshot(
+  active: ActiveFocusSession,
+  nowMs: number = Date.now()
+): TimerSnapshot {
+  const elapsedSeconds = Math.max(0, Math.floor((nowMs - active.startTimestampMs) / 1000));
+  if (active.targetDurationSeconds === null || active.mode === 'stopwatch') {
+    return {
+      elapsedSeconds,
+      remainingSeconds: null,
+      progress: ((elapsedSeconds % 3600) / 3600),
+      isExpired: false,
+      endTimestampMs: null,
+    };
+  }
+
+  const endTimestampMs = active.startTimestampMs + active.targetDurationSeconds * 1000;
+  const remainingMs = Math.max(0, endTimestampMs - nowMs);
+  const remainingSeconds = Math.ceil(remainingMs / 1000);
+  const progress = Math.min(
+    1,
+    Math.max(0, (nowMs - active.startTimestampMs) / (active.targetDurationSeconds * 1000))
+  );
+
+  return {
+    elapsedSeconds,
+    remainingSeconds,
+    progress,
+    isExpired: nowMs >= endTimestampMs,
+    endTimestampMs,
+  };
+}
+
+export function getPhaseDurationMinutes(
+  mode: FocusTimerMode,
+  phase: FocusPhase,
+  settings: FocusSettings
+): number {
+  if (mode === 'just-5') return FOCUS_JUST_5_MINUTES;
+  if (mode === 'custom') return clampInt(settings.customMinutes, 1, 240, 45);
+  if (phase === 'short-break') return clampInt(settings.pomodoroShortBreakMinutes, 1, 60, 5);
+  if (phase === 'long-break') return clampInt(settings.pomodoroLongBreakMinutes, 1, 90, 15);
+  return clampInt(settings.pomodoroWorkMinutes, 1, 180, 25);
+}
+
+export function resolveNextPomodoroPhase(
+  completedPhase: FocusPhase,
+  completedWorkInCycleAfterThis: number,
+  longBreakInterval: number
+): FocusPhase {
+  if (completedPhase !== 'work') return 'work';
+  const interval = Math.max(2, Math.min(12, Math.round(longBreakInterval)));
+  if (completedWorkInCycleAfterThis > 0 && completedWorkInCycleAfterThis % interval === 0) {
+    return 'long-break';
+  }
+  return 'short-break';
+}
+
+export function defaultLabelForPhase(mode: FocusTimerMode, phase: FocusPhase): string {
+  if (phase === 'short-break') return 'Short break';
+  if (phase === 'long-break') return 'Long break';
+  if (mode === 'just-5') return 'Just 5 minutes';
+  if (mode === 'stopwatch') return 'Open focus stopwatch';
+  return 'Focus session';
+}
+
+export type GiveUpOutcome =
+  | { shouldLog: false; elapsedSeconds: number }
+  | { shouldLog: true; elapsedSeconds: number; session: FocusSession };
+
+export function evaluateGiveUp(
+  active: ActiveFocusSession,
+  nowMs: number = Date.now()
+): GiveUpOutcome {
+  const elapsedSeconds = Math.max(0, Math.floor((nowMs - active.startTimestampMs) / 1000));
+  if (elapsedSeconds < FOCUS_GIVE_UP_MIN_LOG_SECONDS) {
+    return { shouldLog: false, elapsedSeconds };
+  }
+
+  const minutes = Math.max(1, Math.min(600, Math.round(elapsedSeconds / 60)));
+  const endDate = new Date(nowMs);
+  const startDate = new Date(active.startTimestampMs);
+  const type: FocusSessionType = active.phase === 'work' ? 'work' : 'break';
+  const plannedMinutes =
+    active.targetDurationSeconds !== null
+      ? Math.max(1, Math.min(600, Math.round(active.targetDurationSeconds / 60)))
+      : undefined;
+
+  return {
+    shouldLog: true,
+    elapsedSeconds,
+    session: {
+      id: active.id,
+      label: active.intention.trim().slice(0, 200) || defaultLabelForPhase(active.mode, active.phase),
+      minutes,
+      dateKey: formatDateKey(endDate),
+      completedAt: endDate.toISOString(),
+      startedAt: startDate.toISOString(),
+      type,
+      status: 'cancelled',
+      mode: active.mode,
+      ...(plannedMinutes !== undefined ? { plannedMinutes } : {}),
+    },
+  };
+}
+
+export function buildCompletedFocusSession(
+  active: ActiveFocusSession,
+  endTimestampMs: number
+): FocusSession {
+  const elapsedSeconds = Math.max(0, Math.floor((endTimestampMs - active.startTimestampMs) / 1000));
+  const durationMinutes =
+    active.targetDurationSeconds !== null
+      ? Math.max(1, Math.min(600, Math.round(active.targetDurationSeconds / 60)))
+      : Math.max(1, Math.min(600, Math.round(elapsedSeconds / 60)));
+
+  const endDate = new Date(endTimestampMs);
+  const startDate = new Date(active.startTimestampMs);
+  const type: FocusSessionType = active.phase === 'work' ? 'work' : 'break';
+
+  return {
+    id: active.id,
+    label: active.intention.trim().slice(0, 200) || defaultLabelForPhase(active.mode, active.phase),
+    minutes: durationMinutes,
+    dateKey: formatDateKey(endDate),
+    completedAt: endDate.toISOString(),
+    startedAt: startDate.toISOString(),
+    type,
+    status: 'completed',
+    mode: active.mode,
+    ...(active.targetDurationSeconds !== null
+      ? { plannedMinutes: durationMinutes }
+      : {}),
+  };
+}
+
+export function formatTimerClock(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  if (hours > 0) {
+    return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+export function formatFocusTabTitle(
+  active: ActiveFocusSession | null,
+  nowMs: number,
+  unreadReminderCount: number,
+  baseTitle: string
+): string {
+  const reminderPrefix = unreadReminderCount > 0 ? `(${unreadReminderCount}) ` : '';
+  if (!active) {
+    return `${reminderPrefix}${baseTitle}`;
+  }
+
+  const snap = computeTimerSnapshot(active, nowMs);
+  const clock =
+    snap.remainingSeconds !== null
+      ? formatTimerClock(snap.remainingSeconds)
+      : `${formatTimerClock(snap.elapsedSeconds)} ↑`;
+
+  const phaseText =
+    active.phase === 'short-break'
+      ? 'Short break'
+      : active.phase === 'long-break'
+        ? 'Long break'
+        : active.intention.trim().slice(0, 32) || 'Focus';
+
+  return `${reminderPrefix}${clock} · ${phaseText} — Cadence`;
+}
+
+export function sanitizeFocusSessionOptionalFields(rec: Record<string, unknown>): {
+  type?: FocusSessionType;
+  status?: FocusSessionStatus;
+  mode?: FocusTimerMode;
+  startedAt?: string;
+  plannedMinutes?: number;
+  note?: string;
+} {
+  const type =
+    typeof rec.type === 'string' && VALID_SESSION_TYPES.has(rec.type as FocusSessionType)
+      ? (rec.type as FocusSessionType)
+      : undefined;
+  const status =
+    typeof rec.status === 'string' && VALID_SESSION_STATUSES.has(rec.status as FocusSessionStatus)
+      ? (rec.status as FocusSessionStatus)
+      : undefined;
+  const mode =
+    typeof rec.mode === 'string' && VALID_MODES.has(rec.mode as FocusTimerMode)
+      ? (rec.mode as FocusTimerMode)
+      : undefined;
+  const startedAt =
+    typeof rec.startedAt === 'string' && !Number.isNaN(Date.parse(rec.startedAt))
+      ? rec.startedAt.slice(0, 64)
+      : undefined;
+  const plannedMinutes =
+    typeof rec.plannedMinutes === 'number' &&
+    Number.isFinite(rec.plannedMinutes) &&
+    rec.plannedMinutes >= 1 &&
+    rec.plannedMinutes <= 600
+      ? Math.round(rec.plannedMinutes)
+      : undefined;
+  const note =
+    typeof rec.note === 'string' && rec.note.trim()
+      ? rec.note.trim().slice(0, 1000)
+      : undefined;
+
+  return {
+    ...(type ? { type } : {}),
+    ...(status ? { status } : {}),
+    ...(mode ? { mode } : {}),
+    ...(startedAt ? { startedAt } : {}),
+    ...(plannedMinutes !== undefined ? { plannedMinutes } : {}),
+    ...(note ? { note } : {}),
+  };
+}

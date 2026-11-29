@@ -285,5 +285,44 @@ describe('getLastMonthShortcutInfo', () => {
       transactionCount: 3,
     });
   });
+
+  it('excludes break focus sessions from monthly study totals and available report months', () => {
+    const input = createBaseInput(new Date(2026, 10, 28, 12, 0, 0));
+    input.focusSessions = [
+      {
+        id: 'sep-break-only',
+        label: 'Long break',
+        minutes: 30,
+        dateKey: '2026-09-12',
+        completedAt: '2026-09-12T10:00:00Z',
+        type: 'break',
+        status: 'completed',
+      },
+      {
+        id: 'nov-work',
+        label: 'Calculus',
+        minutes: 120,
+        dateKey: '2026-11-20',
+        completedAt: '2026-11-20T10:00:00Z',
+        type: 'work',
+        status: 'completed',
+      },
+      {
+        id: 'nov-break',
+        label: 'Short break',
+        minutes: 60,
+        dateKey: '2026-11-20',
+        completedAt: '2026-11-20T11:00:00Z',
+        type: 'break',
+        status: 'completed',
+      },
+    ];
+
+    expect(getAvailableReportMonths(input).map((m) => m.monthKey)).toEqual(['2026-11']);
+    const report = computeMonthlyReport('2026-11', input);
+    expect(report.study.totalHours).toBe(2);
+    expect(report.keyMetrics.find((m) => m.id === 'studyHours')?.value).toBe(2);
+  });
 });
+
 

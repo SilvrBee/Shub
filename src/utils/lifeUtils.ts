@@ -24,6 +24,7 @@ import {
   MoodRatingRecord,
   TaskItem,
 } from '../types/dashboard';
+import { isFocusWorkSession } from './focusUtils';
 import { normalizeDateKey, parseDateKeyLocal, sortTasksSmart } from './taskUtils';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -715,13 +716,13 @@ export function computeAreaPulses({
   const currentSet = new Set(currentKeys);
   const previousSet = new Set(previousKeys);
 
-  // 1. Study: Focus-session hours vs weekly goal in Settings
+  // 1. Study: Focus-session hours vs weekly goal in Settings (breaks excluded)
   const goalHours = Math.max(1, Math.min(80, Math.round(areaSettings.studyWeeklyGoalHours || 10)));
   const currFocusMinutes = focusSessions
-    .filter((s) => currentSet.has(s.dateKey))
+    .filter((s) => isFocusWorkSession(s) && currentSet.has(s.dateKey))
     .reduce((sum, s) => sum + Math.max(0, s.minutes), 0);
   const prevFocusMinutes = focusSessions
-    .filter((s) => previousSet.has(s.dateKey))
+    .filter((s) => isFocusWorkSession(s) && previousSet.has(s.dateKey))
     .reduce((sum, s) => sum + Math.max(0, s.minutes), 0);
 
   const studyHasData = currFocusMinutes > 0 || prevFocusMinutes > 0;
@@ -1507,6 +1508,7 @@ export function buildStudyHoursSeries(
   let totalMinutes = 0;
 
   for (const session of focusSessions) {
+    if (!isFocusWorkSession(session)) continue;
     const mins = Math.max(0, Math.round(session.minutes || 0));
     totalMinutes += mins;
     const dk = normalizeDateKey(session.dateKey);
@@ -1673,7 +1675,7 @@ export function computeLifetimeStats({
   now?: Date;
 }): LifetimeStatsSummary {
   const totalFocusMinutes = focusSessions.reduce(
-    (sum, s) => sum + Math.max(0, Math.round(s.minutes || 0)),
+    (sum, s) => (isFocusWorkSession(s) ? sum + Math.max(0, Math.round(s.minutes || 0)) : sum),
     0
   );
   const totalFocusHours = Math.round((totalFocusMinutes / 60) * 10) / 10;

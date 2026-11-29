@@ -27,6 +27,7 @@ import {
   CountdownItem,
   DEFAULT_CHAPTER_COLOR,
   FocusSession,
+  FocusSettings,
   HabitItem,
   JournalConfig,
   JournalDayStat,
@@ -62,6 +63,7 @@ import {
   validateBodySettings,
 } from '../utils/lifeUtils';
 import { roundMoney, sanitizeMoneyLink, validateMoneySettings } from '../utils/moneyUtils';
+import { validateFocusSettings } from '../utils/focusUtils';
 import {
   BackupArrayCollectionKey,
   BackupCollectionPreview,
@@ -718,14 +720,106 @@ export const fsFocus = {
       uid,
       'focusSessions',
       item.id,
-      {
-        label: item.label.slice(0, 200),
-        minutes: item.minutes,
-        dateKey: item.dateKey.slice(0, 20),
+      cleanPayload({
+        label: item.label.trim().slice(0, 200) || 'Focus session',
+        minutes: Math.max(1, Math.min(600, Math.round(item.minutes))),
+        dateKey: item.dateKey.slice(0, 10),
         completedAt: item.completedAt.slice(0, 64),
-      },
-      false
+        type: item.type,
+        status: item.status,
+        mode: item.mode,
+        startedAt: item.startedAt ? item.startedAt.slice(0, 64) : undefined,
+        plannedMinutes:
+          typeof item.plannedMinutes === 'number'
+            ? Math.max(1, Math.min(600, Math.round(item.plannedMinutes)))
+            : undefined,
+        note: item.note && item.note.trim() ? item.note.trim().slice(0, 1000) : undefined,
+      })
     ),
+  update: (
+    uid: string,
+    id: string,
+    patch: Partial<Pick<FocusSession, 'minutes' | 'plannedMinutes' | 'completedAt' | 'note'>>
+  ) =>
+    updateUserDoc(uid, 'focusSessions', id, {
+      ...(patch.minutes !== undefined
+        ? { minutes: Math.max(1, Math.min(600, Math.round(patch.minutes))) }
+        : {}),
+      ...(patch.plannedMinutes !== undefined
+        ? { plannedMinutes: Math.max(1, Math.min(600, Math.round(patch.plannedMinutes))) }
+        : {}),
+      ...(patch.completedAt !== undefined
+        ? { completedAt: patch.completedAt.slice(0, 64) }
+        : {}),
+      ...(Object.prototype.hasOwnProperty.call(patch, 'note')
+        ? {
+            note:
+              patch.note && patch.note.trim()
+                ? patch.note.trim().slice(0, 1000)
+                : deleteField(),
+          }
+        : {}),
+    }),
+  remove: (uid: string, id: string) => deleteUserDoc(uid, 'focusSessions', id),
+};
+
+export const fsFocusSettings = {
+  saveDefault: async (uid: string, settings: FocusSettings): Promise<void> => {
+    const firestore = getDb();
+    const settingsId = 'default';
+    const path = `users/${uid}/focusSettings/${settingsId}`;
+    const validated = validateFocusSettings(settings);
+    const activePayload = validated.activeSession
+      ? cleanPayload({
+          id: sanitizeId(validated.activeSession.id),
+          mode: validated.activeSession.mode,
+          phase: validated.activeSession.phase,
+          startTimestampMs: validated.activeSession.startTimestampMs,
+          targetDurationSeconds: validated.activeSession.targetDurationSeconds,
+          intention: validated.activeSession.intention.slice(0, 200),
+          extendSessionId: validated.activeSession.extendSessionId
+            ? sanitizeId(validated.activeSession.extendSessionId)
+            : undefined,
+          extendBaseMinutes: validated.activeSession.extendBaseMinutes,
+        })
+      : null;
+
+    try {
+      const ref = doc(firestore, 'users', uid, 'focusSettings', settingsId);
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        await updateDoc(ref, {
+          pomodoroWorkMinutes: validated.pomodoroWorkMinutes,
+          pomodoroShortBreakMinutes: validated.pomodoroShortBreakMinutes,
+          pomodoroLongBreakMinutes: validated.pomodoroLongBreakMinutes,
+          pomodoroLongBreakInterval: validated.pomodoroLongBreakInterval,
+          pomodoroAutoStartNext: validated.pomodoroAutoStartNext,
+          customMinutes: validated.customMinutes,
+          chimeVolume: validated.chimeVolume,
+          pomodoroCompletedInCycle: validated.pomodoroCompletedInCycle,
+          activeSession: activePayload,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(ref, {
+          ownerId: uid,
+          pomodoroWorkMinutes: validated.pomodoroWorkMinutes,
+          pomodoroShortBreakMinutes: validated.pomodoroShortBreakMinutes,
+          pomodoroLongBreakMinutes: validated.pomodoroLongBreakMinutes,
+          pomodoroLongBreakInterval: validated.pomodoroLongBreakInterval,
+          pomodoroAutoStartNext: validated.pomodoroAutoStartNext,
+          customMinutes: validated.customMinutes,
+          chimeVolume: validated.chimeVolume,
+          pomodoroCompletedInCycle: validated.pomodoroCompletedInCycle,
+          activeSession: activePayload,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  },
 };
 
 export const fsNotes = {
@@ -2131,11 +2225,21 @@ function buildImportCreatePayload(
       const f = item as FocusSession;
       return cleanPayload({
         ownerId: uid,
-        label: f.label.trim().slice(0, 200),
+        label: f.label.trim().slice(0, 200) || 'Focus session',
         minutes: Math.max(1, Math.min(600, Math.round(f.minutes))),
-        dateKey: f.dateKey.slice(0, 20),
+        dateKey: f.dateKey.slice(0, 10),
         completedAt: f.completedAt.slice(0, 64),
+        type: f.type,
+        status: f.status,
+        mode: f.mode,
+        startedAt: f.startedAt ? f.startedAt.slice(0, 64) : undefined,
+        plannedMinutes:
+          typeof f.plannedMinutes === 'number'
+            ? Math.max(1, Math.min(600, Math.round(f.plannedMinutes)))
+            : undefined,
+        note: f.note && f.note.trim() ? f.note.trim().slice(0, 1000) : undefined,
         createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
       });
     }
     case 'schedule': {

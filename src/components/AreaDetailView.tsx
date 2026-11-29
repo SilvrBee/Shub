@@ -19,6 +19,7 @@ import {
   LIFE_AREA_META,
   resolveCategoryToArea,
 } from '../utils/lifeUtils';
+import { isCompletedWorkSession, isFocusWorkSession } from '../utils/focusUtils';
 import { formatShortDateLabel, formatTimeShort } from '../utils/taskUtils';
 import { LifeAreaIcon, PulseTrendBadge } from './LifeAreaIcon';
 import { PriorityFlagDisplay } from './PriorityFlag';
@@ -126,7 +127,10 @@ export function AreaDetailView({
     const habitPct = habitTargets > 0 ? Math.min(100, Math.round((habitChecks / habitTargets) * 100)) : null;
 
     if (areaId === 'study') {
-      const studySessions = focusSessions.filter((s) => keySet.has(s.dateKey));
+      const studySessions = focusSessions.filter(
+        (s) => isFocusWorkSession(s) && keySet.has(s.dateKey)
+      );
+      const completedCount = studySessions.filter((s) => isCompletedWorkSession(s)).length;
       const hours7d = studySessions.reduce((s, x) => s + x.minutes, 0) / 60;
       return [
         {
@@ -136,8 +140,8 @@ export function AreaDetailView({
         },
         {
           label: 'Sessions (7d)',
-          value: String(studySessions.length),
-          sub: studySessions.length > 0 ? 'Logged focus blocks' : 'No sessions in 7d',
+          value: String(completedCount),
+          sub: completedCount > 0 ? 'Completed focus blocks' : 'No completed blocks in 7d',
         },
         {
           label: 'Related Tasks',
