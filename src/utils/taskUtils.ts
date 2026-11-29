@@ -342,6 +342,32 @@ export function validateAndMigrateSettings(raw: unknown): AppSettings {
       ? Math.max(1, Math.min(240, Math.round(rec.defaultDurationEstimateMinutes)))
       : DEFAULT_APP_SETTINGS.defaultDurationEstimateMinutes;
 
+  const parseMinutes24 = (val: unknown, allow2400: boolean): number | null => {
+    if (typeof val !== 'string') return null;
+    const trimmed = val.trim();
+    if (allow2400 && trimmed === '24:00') return 24 * 60;
+    const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(trimmed);
+    if (!match) return null;
+    return Number(match[1]) * 60 + Number(match[2]);
+  };
+
+  const rawStartMin = parseMinutes24(rec.plannerDayStart, false);
+  const rawEndMin = parseMinutes24(rec.plannerDayEnd, true);
+  let plannerDayStart =
+    rawStartMin !== null && rawStartMin <= 23 * 60 + 45
+      ? (rec.plannerDayStart as string).trim()
+      : DEFAULT_APP_SETTINGS.plannerDayStart;
+  let plannerDayEnd =
+    rawEndMin !== null && rawEndMin >= 15
+      ? (rec.plannerDayEnd as string).trim()
+      : DEFAULT_APP_SETTINGS.plannerDayEnd;
+  const resolvedStartMin = parseMinutes24(plannerDayStart, false) ?? 6 * 60;
+  const resolvedEndMin = parseMinutes24(plannerDayEnd, true) ?? 23 * 60;
+  if (resolvedEndMin <= resolvedStartMin) {
+    plannerDayStart = DEFAULT_APP_SETTINGS.plannerDayStart;
+    plannerDayEnd = DEFAULT_APP_SETTINGS.plannerDayEnd;
+  }
+
   return {
     colorMode,
     style,
@@ -380,6 +406,8 @@ export function validateAndMigrateSettings(raw: unknown): AppSettings {
     autoRaiseHighDays,
     autoRaiseMediumDays: Math.max(autoRaiseHighDays, autoRaiseMediumDays),
     defaultDurationEstimateMinutes,
+    plannerDayStart,
+    plannerDayEnd,
   };
 }
 

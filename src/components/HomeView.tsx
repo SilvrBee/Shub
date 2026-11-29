@@ -27,6 +27,7 @@ import {
   LifeAreaId,
   LifeProfileSettings,
   MoodRatingRecord,
+  PlannerBlock,
   TaskItem,
 } from '../types/dashboard';
 import { formatDateKey } from '../data/initialData';
@@ -44,6 +45,11 @@ import {
   getTodayTasksSorted,
   normalizeMoodRating,
 } from '../utils/lifeUtils';
+import {
+  PLANNER_TYPE_META,
+  formatPlannerTimeLabel,
+  getCurrentAndNextPlannerBlocks,
+} from '../utils/plannerUtils';
 import { getLastMonthShortcutInfo } from '../utils/reportUtils';
 import { formatShortDateLabel, formatTimeShort } from '../utils/taskUtils';
 import { DoodleHeaderScene } from './DoodleKit';
@@ -63,6 +69,7 @@ interface HomeViewProps {
   areaSettings: AreaSettings;
   moodRatings: MoodRatingRecord[];
   countdowns: CountdownItem[];
+  plannerBlocks?: PlannerBlock[];
   bodyLogs?: BodyLogEntry[];
   journalStats?: JournalDayStat[];
   journalDocs?: JournalDocConnection[];
@@ -107,6 +114,7 @@ export function HomeView({
   areaSettings,
   moodRatings,
   countdowns,
+  plannerBlocks = [],
   bodyLogs = [],
   journalStats = [],
   journalDocs = [],
@@ -170,6 +178,11 @@ export function HomeView({
   const todayHabits = useMemo(
     () => getHabitsDueToday(habits, now),
     [habits, now]
+  );
+
+  const plannerNowAndNext = useMemo(
+    () => getCurrentAndNextPlannerBlocks(plannerBlocks, todayKey, now),
+    [plannerBlocks, todayKey, now]
   );
 
   const todayMood = useMemo(
@@ -616,6 +629,90 @@ export function HomeView({
                     </button>
                   )}
                 </div>
+              </div>
+              {/* Planner Up Next: current block + next 2 blocks with times only */}
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Planner · Now &amp; Next
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(DashboardView.Planner)}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                  >
+                    <span>Planner</span>
+                    <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                  </button>
+                </div>
+
+                {!plannerNowAndNext.current && plannerNowAndNext.next.length === 0 ? (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    No active or upcoming blocks on today&apos;s planner.
+                  </p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {plannerNowAndNext.current && (
+                      <li className="editorial-subtle-box flex items-center justify-between gap-3 px-3 py-2 rounded-lg border border-blue-200 dark:border-blue-800/60 bg-blue-50/40 dark:bg-blue-950/20">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{
+                              backgroundColor:
+                                PLANNER_TYPE_META[plannerNowAndNext.current.type]?.colorVar ??
+                                'var(--cadence-area-muted)',
+                            }}
+                          />
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300 shrink-0">
+                            Now
+                          </span>
+                          <span className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                            {plannerNowAndNext.current.title}
+                          </span>
+                        </div>
+                        <span className="font-mono text-xs tabular-nums text-slate-600 dark:text-slate-300 shrink-0">
+                          {formatPlannerTimeLabel(
+                            plannerNowAndNext.current.startTime,
+                            settings.timeFormat
+                          )}{' '}
+                          –{' '}
+                          {formatPlannerTimeLabel(
+                            plannerNowAndNext.current.endTime,
+                            settings.timeFormat
+                          )}
+                        </span>
+                      </li>
+                    )}
+
+                    {plannerNowAndNext.next.map((block) => (
+                      <li
+                        key={block.id}
+                        className="editorial-subtle-box flex items-center justify-between gap-3 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{
+                              backgroundColor:
+                                PLANNER_TYPE_META[block.type]?.colorVar ??
+                                'var(--cadence-area-muted)',
+                            }}
+                          />
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 shrink-0">
+                            Next
+                          </span>
+                          <span className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                            {block.title}
+                          </span>
+                        </div>
+                        <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                          {formatPlannerTimeLabel(block.startTime, settings.timeFormat)} –{' '}
+                          {formatPlannerTimeLabel(block.endTime, settings.timeFormat)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </div>
           </section>

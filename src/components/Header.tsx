@@ -19,6 +19,7 @@ interface HeaderProps {
 
 const VIEW_LABELS: Record<DashboardView, string> = {
   [DashboardView.Home]: 'Home',
+  [DashboardView.Planner]: 'Planner',
   [DashboardView.Tasks]: 'Tasks',
   [DashboardView.Focus]: 'Focus',
   [DashboardView.Habits]: 'Habits',

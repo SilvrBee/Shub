@@ -579,6 +579,7 @@ export function DoodleHeaderScene({ tab, mascotOverride }: DoodleHeaderSceneProp
       );
     }
 
+    case DashboardView.Planner:
     case DashboardView.Schedule:
       return (
         <div
@@ -586,16 +587,16 @@ export function DoodleHeaderScene({ tab, mascotOverride }: DoodleHeaderSceneProp
           className="doodle-scene-frame hidden sm:flex items-center px-3 py-1.5 shrink-0"
         >
           <svg width="106" height="54" viewBox="0 0 112 56" fill="none" className="overflow-visible">
-            <rect x="8" y="10" width="46" height="38" rx="9" fill="#ffffff" stroke={DOODLE_INK} strokeWidth="2.4" />
-            <line x1="8" y1="21" x2="54" y2="21" stroke={DOODLE_INK} strokeWidth="2.2" />
-            <circle cx="18" cy="15.5" r="2.2" fill="var(--doodle-coral, #fb7185)" stroke={DOODLE_INK} strokeWidth="1.4" />
-            <circle cx="30" cy="15.5" r="2.2" fill="var(--doodle-sun, #fbbc04)" stroke={DOODLE_INK} strokeWidth="1.4" />
-            <rect x="14" y="26" width="24" height="7" rx="3.5" fill="var(--doodle-accent-soft, #bfdbfe)" stroke={DOODLE_INK} strokeWidth="1.8" />
-            <rect x="22" y="36" width="25" height="7" rx="3.5" fill="var(--doodle-mint, #34d399)" stroke={DOODLE_INK} strokeWidth="1.8" />
-            <circle cx="80" cy="30" r="17" fill="var(--doodle-sun, #fbbc04)" stroke={DOODLE_INK} strokeWidth="2.4" />
-            <circle cx="80" cy="30" r="12" fill="#ffffff" stroke={DOODLE_INK} strokeWidth="1.8" />
-            <path d="M80 23 v7 l5 3" stroke={DOODLE_INK} strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M58 14 Q64 7, 70 13" stroke="var(--doodle-coral, #fb7185)" strokeWidth="2.4" strokeLinecap="round" />
+            <rect x="8" y="10" width="46" height="38" rx="9" fill="var(--cadence-doodle-paper)" stroke="var(--cadence-doodle-ink)" strokeWidth="2.4" />
+            <line x1="8" y1="21" x2="54" y2="21" stroke="var(--cadence-doodle-ink)" strokeWidth="2.2" />
+            <circle cx="18" cy="15.5" r="2.2" fill="var(--cadence-doodle-coral)" stroke="var(--cadence-doodle-ink)" strokeWidth="1.4" />
+            <circle cx="30" cy="15.5" r="2.2" fill="var(--cadence-doodle-sun)" stroke="var(--cadence-doodle-ink)" strokeWidth="1.4" />
+            <rect x="14" y="26" width="24" height="7" rx="3.5" fill="var(--cadence-doodle-accent)" fillOpacity="0.28" stroke="var(--cadence-doodle-ink)" strokeWidth="1.8" />
+            <rect x="22" y="36" width="25" height="7" rx="3.5" fill="var(--cadence-doodle-mint)" fillOpacity="0.45" stroke="var(--cadence-doodle-ink)" strokeWidth="1.8" />
+            <circle cx="80" cy="30" r="17" fill="var(--cadence-doodle-sun)" stroke="var(--cadence-doodle-ink)" strokeWidth="2.4" />
+            <circle cx="80" cy="30" r="12" fill="var(--cadence-doodle-paper)" stroke="var(--cadence-doodle-ink)" strokeWidth="1.8" />
+            <path d="M80 23 v7 l5 3" stroke="var(--cadence-doodle-ink)" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M58 14 Q64 7, 70 13" stroke="var(--cadence-doodle-coral)" strokeWidth="2.4" strokeLinecap="round" />
           </svg>
         </div>
       );
@@ -858,6 +859,56 @@ export function DoodleEmptyScene({ kind }: { kind: EmptyIllustrationKind }) {
           {/* Sleeping mascot nested cleanly in scene */}
           <g transform="translate(80, 14)">
             <DoodleMascot state="sleeping" size={82} />
+          </g>
+        </svg>
+      );
+
+    case 'planner':
+      return (
+        <svg viewBox="0 0 190 120" fill="none" aria-hidden="true" className="w-44 h-28 mx-auto overflow-visible">
+          {/* Cloud + twinkling star */}
+          <g transform="translate(10, 8)">
+            <path
+              d="M8 22 H40 C44 22, 47 19, 47 16 C47 13, 44 10, 40.5 10 C39 5.5, 34.5 3, 29.5 3 C24 3, 20 6, 19 10.5 C14.5 10.2, 10.5 13, 10.5 16.8 C10.5 19.6, 12.6 22, 8 22 Z"
+              fill="var(--cadence-doodle-paper)"
+              stroke="var(--cadence-doodle-ink)"
+              strokeWidth="2.1"
+              strokeLinejoin="round"
+            />
+          </g>
+          <path
+            d="M142 12 L144.2 17.5 L150 18.2 L145.6 22 L146.9 27.6 L142 24.6 L137.1 27.6 L138.4 22 L134 18.2 L139.8 17.5 Z"
+            fill="var(--cadence-doodle-sun)"
+            stroke="var(--cadence-doodle-ink)"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+            className="doodle-sparkle-twinkle"
+          />
+          {/* Hand-drawn day planner sheet */}
+          <rect
+            x="28"
+            y="24"
+            width="118"
+            height="80"
+            rx="14"
+            fill="var(--cadence-doodle-paper)"
+            stroke="var(--cadence-doodle-ink)"
+            strokeWidth="2.5"
+          />
+          <line x1="28" y1="43" x2="146" y2="43" stroke="var(--cadence-doodle-ink)" strokeWidth="2.2" />
+          {/* Time ticks down left margin */}
+          <line x1="48" y1="43" x2="48" y2="104" stroke="var(--cadence-doodle-ink)" strokeOpacity="0.25" strokeWidth="1.6" strokeDasharray="3 3" />
+          <circle cx="42" cy="33.5" r="3.4" fill="var(--cadence-doodle-coral)" stroke="var(--cadence-doodle-ink)" strokeWidth="1.7" />
+          <circle cx="55" cy="33.5" r="3.4" fill="var(--cadence-doodle-sun)" stroke="var(--cadence-doodle-ink)" strokeWidth="1.7" />
+          <line x1="68" y1="33.5" x2="104" y2="33.5" stroke="var(--cadence-doodle-ink)" strokeWidth="2.2" strokeLinecap="round" />
+          {/* Ghost block slots */}
+          <rect x="57" y="53" width="68" height="16" rx="7" fill="var(--cadence-doodle-accent)" fillOpacity="0.24" stroke="var(--cadence-doodle-ink)" strokeWidth="2" />
+          <rect x="57" y="76" width="54" height="16" rx="7" fill="var(--cadence-doodle-mint)" fillOpacity="0.32" stroke="var(--cadence-doodle-ink)" strokeWidth="2" strokeDasharray="5 3" />
+          {/* Sun clock badge */}
+          <g transform="translate(130, 56)">
+            <circle cx="20" cy="20" r="18" fill="var(--cadence-doodle-sun)" stroke="var(--cadence-doodle-ink)" strokeWidth="2.4" />
+            <circle cx="20" cy="20" r="12" fill="var(--cadence-doodle-paper)" stroke="var(--cadence-doodle-ink)" strokeWidth="1.8" />
+            <path d="M20 13 v7 l5 3" stroke="var(--cadence-doodle-ink)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
           </g>
         </svg>
       );

@@ -40,9 +40,13 @@ import {
   MoneySettings,
   MoneyTransaction,
   MoneyWishlistItem,
+  MoodRatingRecord,
   NoteItem,
   PersonProfile,
   PersonSuggestion,
+  PlannerBlock,
+  PlannerTemplate,
+  PlannerTemplateBlock,
   ReviewSuggestion,
   ScheduleBlock,
   TaskItem,
@@ -58,6 +62,15 @@ import {
   validateBodySettings,
 } from '../utils/lifeUtils';
 import { roundMoney, sanitizeMoneyLink, validateMoneySettings } from '../utils/moneyUtils';
+import {
+  BackupArrayCollectionKey,
+  BackupCollectionPreview,
+  BackupCollectionSummaryItem,
+  BackupImportPreview,
+  BackupImportProgress,
+  BackupImportSummary,
+  BackupSingletonKey,
+} from '../utils/backupUtils';
 
 export enum OperationType {
   CREATE = 'create',
@@ -547,6 +560,134 @@ export const fsSchedule = {
       ...(patch.location !== undefined ? { location: patch.location?.slice(0, 200) } : {}),
     }),
   remove: (uid: string, id: string) => deleteUserDoc(uid, 'schedule', id),
+};
+
+function serializePlannerBlockCreate(item: PlannerBlock): Record<string, unknown> {
+  return cleanPayload({
+    dateKey: item.dateKey.trim().slice(0, 10),
+    title: item.title.trim().slice(0, 200) || 'Untitled Block',
+    startTime: item.startTime.trim().slice(0, 5),
+    endTime: item.endTime.trim().slice(0, 5),
+    type: item.type,
+    label: item.label && item.label.trim() ? item.label.trim().slice(0, 80) : undefined,
+    linkedTaskId:
+      item.linkedTaskId && item.linkedTaskId.trim()
+        ? sanitizeId(item.linkedTaskId.trim())
+        : undefined,
+    done: Boolean(item.done),
+  });
+}
+
+function serializePlannerTemplateBlocks(
+  blocks: ReadonlyArray<PlannerTemplateBlock>
+): Record<string, unknown>[] {
+  return blocks.slice(0, 48).map((b) =>
+    cleanPayload({
+      title: b.title.trim().slice(0, 200) || 'Untitled Block',
+      startTime: b.startTime.trim().slice(0, 5),
+      endTime: b.endTime.trim().slice(0, 5),
+      type: b.type,
+      label: b.label && b.label.trim() ? b.label.trim().slice(0, 80) : undefined,
+      linkedTaskId:
+        b.linkedTaskId && b.linkedTaskId.trim()
+          ? sanitizeId(b.linkedTaskId.trim())
+          : undefined,
+    })
+  );
+}
+
+export const fsPlannerBlocks = {
+  create: (uid: string, item: PlannerBlock) =>
+    createUserDoc(uid, 'plannerBlocks', item.id, serializePlannerBlockCreate(item)),
+  update: (uid: string, id: string, patch: Partial<PlannerBlock>) => {
+    const out: Record<string, unknown> = {};
+    const has = (k: keyof PlannerBlock) => Object.prototype.hasOwnProperty.call(patch, k);
+    if (has('dateKey') && patch.dateKey !== undefined) {
+      out.dateKey = patch.dateKey.trim().slice(0, 10);
+    }
+    if (has('title') && patch.title !== undefined) {
+      out.title = patch.title.trim().slice(0, 200) || 'Untitled Block';
+    }
+    if (has('startTime') && patch.startTime !== undefined) {
+      out.startTime = patch.startTime.trim().slice(0, 5);
+    }
+    if (has('endTime') && patch.endTime !== undefined) {
+      out.endTime = patch.endTime.trim().slice(0, 5);
+    }
+    if (has('type') && patch.type !== undefined) {
+      out.type = patch.type;
+    }
+    if (has('label')) {
+      out.label =
+        patch.label && patch.label.trim() ? patch.label.trim().slice(0, 80) : deleteField();
+    }
+    if (has('linkedTaskId')) {
+      out.linkedTaskId =
+        patch.linkedTaskId && patch.linkedTaskId.trim()
+          ? sanitizeId(patch.linkedTaskId.trim())
+          : deleteField();
+    }
+    if (has('done') && patch.done !== undefined) {
+      out.done = Boolean(patch.done);
+    }
+    return updateUserDoc(uid, 'plannerBlocks', id, out);
+  },
+  remove: (uid: string, id: string) => deleteUserDoc(uid, 'plannerBlocks', id),
+  applyBatchOperations: async (
+    uid: string,
+    removeIds: ReadonlyArray<string>,
+    createItems: ReadonlyArray<PlannerBlock>
+  ): Promise<void> => {
+    const firestore = getDb();
+    const ops: Array<
+      | { kind: 'delete'; id: string }
+      | { kind: 'create'; item: PlannerBlock }
+    > = [
+      ...removeIds.map((id) => ({ kind: 'delete' as const, id: sanitizeId(id) })),
+      ...createItems.map((item) => ({ kind: 'create' as const, item })),
+    ];
+    const CHUNK = 400;
+    for (let i = 0; i < ops.length; i += CHUNK) {
+      const slice = ops.slice(i, i + CHUNK);
+      const batch = writeBatch(firestore);
+      for (const op of slice) {
+        if (op.kind === 'delete') {
+          batch.delete(doc(firestore, 'users', uid, 'plannerBlocks', op.id));
+        } else {
+          const safeId = sanitizeId(op.item.id);
+          batch.set(doc(firestore, 'users', uid, 'plannerBlocks', safeId), {
+            ...serializePlannerBlockCreate(op.item),
+            ownerId: uid,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `users/${uid}/plannerBlocks`);
+      }
+    }
+  },
+};
+
+export const fsPlannerTemplates = {
+  create: (uid: string, item: PlannerTemplate) =>
+    createUserDoc(uid, 'plannerTemplates', item.id, {
+      name: item.name.trim().slice(0, 120) || 'Untitled Template',
+      blocks: serializePlannerTemplateBlocks(item.blocks),
+    }),
+  update: (uid: string, id: string, patch: Partial<PlannerTemplate>) =>
+    updateUserDoc(uid, 'plannerTemplates', id, {
+      ...(patch.name !== undefined
+        ? { name: patch.name.trim().slice(0, 120) || 'Untitled Template' }
+        : {}),
+      ...(patch.blocks !== undefined
+        ? { blocks: serializePlannerTemplateBlocks(patch.blocks) }
+        : {}),
+    }),
+  remove: (uid: string, id: string) => deleteUserDoc(uid, 'plannerTemplates', id),
 };
 
 export const fsHabits = {
@@ -1876,4 +2017,801 @@ export async function deleteAllJournalIntelligenceData(uid: string): Promise<voi
     lastSyncedAt: '',
     lastSyncError: '',
   });
+}
+
+const FIRESTORE_IMPORT_COLLECTION_MAP: Record<BackupArrayCollectionKey, string> = {
+  tasks: 'tasks',
+  habits: 'habits',
+  focusSessions: 'focusSessions',
+  schedule: 'schedule',
+  notes: 'notes',
+  moodRatings: 'moodRatings',
+  chapters: 'chapters',
+  countdowns: 'countdowns',
+  bodyLogs: 'bodyLogs',
+  journalDocs: 'journalDocs',
+  journalStats: 'journalStats',
+  yearlyThemes: 'yearlyThemes',
+  visionGoals: 'visionGoals',
+  moneyTransactions: 'moneyTransactions',
+  moneySavingsGoals: 'moneySavingsGoals',
+  moneySavingsEntries: 'moneySavingsEntries',
+  moneyDues: 'moneyDues',
+  moneyWishlist: 'moneyWishlist',
+};
+
+const SINGLETON_FIRESTORE_COLLECTION_MAP: Partial<Record<BackupSingletonKey, string>> = {
+  lifeProfile: 'lifeProfiles',
+  areaSettings: 'areaSettings',
+  bodySettings: 'bodySettings',
+  moneySettings: 'moneySettings',
+};
+
+function resolveImportDocId(key: BackupArrayCollectionKey, item: { id: string }): string {
+  if (key === 'moodRatings') {
+    return (item as MoodRatingRecord).dateKey.slice(0, 10);
+  }
+  if (key === 'bodyLogs') {
+    return (item as BodyLogEntry).dateKey.slice(0, 10);
+  }
+  if (key === 'journalStats') {
+    return (item as JournalDayStat).dateKey.slice(0, 10);
+  }
+  if (key === 'journalDocs') {
+    return String(Math.round((item as JournalDocConnection).year));
+  }
+  if (key === 'yearlyThemes') {
+    return String(Math.round((item as YearlyTheme).year));
+  }
+  return /^[a-zA-Z0-9_-]{1,128}$/.test(item.id) ? item.id : sanitizeId(item.id);
+}
+
+function buildImportCreatePayload(
+  uid: string,
+  key: BackupArrayCollectionKey,
+  item: unknown
+): Record<string, unknown> {
+  switch (key) {
+    case 'tasks': {
+      const t = item as TaskItem;
+      return cleanPayload({
+        ownerId: uid,
+        title: t.title.trim().slice(0, 300),
+        category: t.category?.trim() ? t.category.trim().slice(0, 60) : undefined,
+        priority: t.priority,
+        prioritySource: t.prioritySource === 'auto' ? 'auto' : 'user',
+        priorityAutoPrev: t.priorityAutoPrev,
+        priorityAutoReason: t.priorityAutoReason ? t.priorityAutoReason.slice(0, 160) : undefined,
+        priorityAutoLocked: t.priorityAutoLocked ? true : undefined,
+        dueDate: t.dueDate ? t.dueDate.slice(0, 20) : undefined,
+        dueTime: t.dueTime ? t.dueTime.slice(0, 10) : undefined,
+        deadlineDate: t.deadlineDate ? t.deadlineDate.slice(0, 20) : undefined,
+        deadlineTime: t.deadlineTime ? t.deadlineTime.slice(0, 10) : undefined,
+        completed: Boolean(t.completed),
+        details: t.details ? t.details.slice(0, 4000) : undefined,
+        subtasks:
+          t.subtasks && t.subtasks.length > 0
+            ? t.subtasks.slice(0, 30).map((st) => ({
+                id: st.id.slice(0, 128),
+                title: st.title.trim().slice(0, 240),
+                completed: Boolean(st.completed),
+              }))
+            : undefined,
+        repeat: t.repeat && t.repeat !== 'none' ? t.repeat : undefined,
+        repeatWeekdays:
+          t.repeat === 'custom' && t.repeatWeekdays && t.repeatWeekdays.length > 0
+            ? t.repeatWeekdays.slice(0, 7)
+            : undefined,
+        recurrenceChildId: t.recurrenceChildId ? t.recurrenceChildId.slice(0, 128) : undefined,
+        durationMinutes:
+          typeof t.durationMinutes === 'number' && Number.isFinite(t.durationMinutes)
+            ? Math.max(1, Math.min(1440, Math.round(t.durationMinutes)))
+            : undefined,
+        reminderOffset:
+          t.reminderOffset && t.reminderOffset !== 'default' ? t.reminderOffset : undefined,
+        pinned: t.pinned ? true : undefined,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    case 'habits': {
+      const h = item as HabitItem;
+      return cleanPayload({
+        ownerId: uid,
+        name: h.name.trim().slice(0, 160),
+        category: h.category.trim().slice(0, 60),
+        targetDaysPerWeek: Math.max(1, Math.min(7, Math.round(h.targetDaysPerWeek))),
+        completedDays: h.completedDays.slice(0, 7).map((v) => Boolean(v)),
+        completedDates: (h.completedDates ?? []).slice(-400),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    case 'focusSessions': {
+      const f = item as FocusSession;
+      return cleanPayload({
+        ownerId: uid,
+        label: f.label.trim().slice(0, 200),
+        minutes: Math.max(1, Math.min(600, Math.round(f.minutes))),
+        dateKey: f.dateKey.slice(0, 20),
+        completedAt: f.completedAt.slice(0, 64),
+        createdAt: serverTimestamp(),
+      });
+    }
+    case 'schedule': {
+      const s = item as ScheduleBlock;
+      return cleanPayload({
+        ownerId: uid,
+        title: s.title.trim().slice(0, 200),
+        startTime: s.startTime.slice(0, 10),
+        endTime: s.endTime.slice(0, 10),
+        category: s.category.trim().slice(0, 60) || 'Work',
+        location: s.location?.trim() ? s.location.trim().slice(0, 200) : undefined,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    case 'notes': {
+      const n = item as NoteItem;
+      return cleanPayload({
+        ownerId: uid,
+        title: n.title.slice(0, 300),
+        category: n.category.slice(0, 80),
+        content: n.content.slice(0, 50000),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    case 'moodRatings': {
+      const m = item as MoodRatingRecord;
+      return {
+        ownerId: uid,
+        dateKey: m.dateKey.slice(0, 10),
+        rating: normalizeMoodRating(m.rating),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+    }
+    case 'chapters': {
+      const c = item as ChapterItem;
+      return {
+        ownerId: uid,
+        ...sanitizeChapterFields(c),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+    }
+    case 'countdowns': {
+      const cd = item as CountdownItem;
+      return {
+        ownerId: uid,
+        title: cd.title.trim().slice(0, 160),
+        targetDate: cd.targetDate.slice(0, 10),
+        icon: cd.icon,
+        pinned: Boolean(cd.pinned),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+    }
+    case 'bodyLogs': {
+      const b = item as BodyLogEntry;
+      const clean = sanitizeBodyLogEntry(b) ?? b;
+      return cleanPayload({
+        ownerId: uid,
+        dateKey: clean.dateKey.slice(0, 10),
+        source: clean.source === 'sync' ? 'sync' : 'manual',
+        steps: clean.steps,
+        walkMinutes: clean.walkMinutes,
+        sleepHours: clean.sleepHours,
+        weight: clean.weight,
+        waterGlasses: clean.waterGlasses,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    case 'journalDocs': {
+      const d = item as JournalDocConnection;
+      return cleanPayload({
+        ownerId: uid,
+        year: Math.max(1900, Math.min(2200, Math.round(d.year))),
+        docId: d.docId.trim().slice(0, 200),
+        docUrl: d.docUrl?.trim() ? d.docUrl.trim().slice(0, 500) : undefined,
+        docTitle: d.docTitle?.trim() ? d.docTitle.trim().slice(0, 300) : undefined,
+        lastSyncedAt: d.lastSyncedAt?.trim() ? d.lastSyncedAt.trim().slice(0, 64) : undefined,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    case 'journalStats': {
+      const s = item as JournalDayStat;
+      return cleanPayload({
+        ownerId: uid,
+        dateKey: s.dateKey.slice(0, 10),
+        year: Math.max(1900, Math.min(2200, Math.round(s.year))),
+        words: Math.max(0, Math.min(500_000, Math.round(s.words))),
+        letters: Math.max(0, Math.min(2_500_000, Math.round(s.letters))),
+        characters: Math.max(0, Math.min(5_000_000, Math.round(s.characters))),
+        paragraphs: Math.max(0, Math.min(50_000, Math.round(s.paragraphs))),
+        docId: s.docId ? s.docId.slice(0, 200) : undefined,
+        tabId: s.tabId ? s.tabId.slice(0, 128) : undefined,
+        headingId: s.headingId ? s.headingId.slice(0, 200) : undefined,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    case 'yearlyThemes': {
+      const yt = item as YearlyTheme;
+      const color: ChapterColorId = VALID_CHAPTER_COLORS.includes(yt.color)
+        ? yt.color
+        : DEFAULT_CHAPTER_COLOR;
+      return {
+        ownerId: uid,
+        year: Math.max(1900, Math.min(2200, Math.round(yt.year))),
+        phrase: yt.phrase.trim().slice(0, 120),
+        description: yt.description.trim().slice(0, 240),
+        color,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+    }
+    case 'visionGoals': {
+      const vg = item as VisionGoal;
+      const cleanMilestones = (vg.milestones ?? [])
+        .filter((m) => m.title && m.title.trim())
+        .slice(0, 25)
+        .map((m) => ({
+          id: m.id.slice(0, 128),
+          title: m.title.trim().slice(0, 200),
+          completed: Boolean(m.completed),
+        }));
+      return cleanPayload({
+        ownerId: uid,
+        title: vg.title.trim().slice(0, 200),
+        note: vg.note?.trim() ? vg.note.trim().slice(0, 2000) : undefined,
+        areaId: vg.areaId,
+        emoji: vg.emoji.trim().slice(0, 16) || '🎯',
+        status: vg.status,
+        horizon: vg.horizon,
+        order: Math.max(0, Math.min(1_000_000, Math.round(vg.order))),
+        milestones: cleanMilestones.length > 0 ? cleanMilestones : undefined,
+        completedAt:
+          vg.completedAt && /^\d{4}-\d{2}-\d{2}$/.test(vg.completedAt)
+            ? vg.completedAt.slice(0, 10)
+            : undefined,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    case 'moneyTransactions': {
+      const tx = item as MoneyTransaction;
+      return cleanPayload({
+        ownerId: uid,
+        type: tx.type === 'income' ? 'income' : 'expense',
+        amount: Math.max(0.01, Math.min(1_000_000_000, roundMoney(tx.amount))),
+        category: tx.category.trim().slice(0, 60) || 'Other',
+        note: tx.note?.trim() ? tx.note.trim().slice(0, 300) : undefined,
+        dateKey: tx.dateKey.slice(0, 10),
+        wishlistItemId: tx.wishlistItemId ? sanitizeId(tx.wishlistItemId) : undefined,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    case 'moneySavingsGoals': {
+      const g = item as MoneySavingsGoal;
+      return cleanPayload({
+        ownerId: uid,
+        title: g.title.trim().slice(0, 160) || 'Savings Goal',
+        targetAmount: Math.max(0.01, Math.min(1_000_000_000, roundMoney(g.targetAmount))),
+        savedAmount: Math.max(0, Math.min(1_000_000_000, roundMoney(g.savedAmount))),
+        targetDate:
+          g.targetDate && /^\d{4}-\d{2}-\d{2}$/.test(g.targetDate)
+            ? g.targetDate.slice(0, 10)
+            : undefined,
+        monthlySavingAmount:
+          g.monthlySavingAmount !== undefined &&
+          Number.isFinite(g.monthlySavingAmount) &&
+          g.monthlySavingAmount > 0
+            ? Math.min(1_000_000_000, roundMoney(g.monthlySavingAmount))
+            : undefined,
+        wishlistItemId: g.wishlistItemId ? sanitizeId(g.wishlistItemId) : undefined,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    case 'moneySavingsEntries': {
+      const e = item as {
+        id: string;
+        goalId: string;
+        kind: MoneySavingsEntryKind;
+        amount: number;
+        dateKey: string;
+        note?: string;
+      };
+      return cleanPayload({
+        ownerId: uid,
+        goalId: /^[a-zA-Z0-9_-]{1,128}$/.test(e.goalId) ? e.goalId : sanitizeId(e.goalId),
+        kind: e.kind === 'withdraw' ? 'withdraw' : 'add',
+        amount: Math.max(0.01, Math.min(1_000_000_000, roundMoney(e.amount))),
+        dateKey: e.dateKey.slice(0, 10),
+        note: e.note?.trim() ? e.note.trim().slice(0, 200) : undefined,
+        createdAt: serverTimestamp(),
+      });
+    }
+    case 'moneyDues': {
+      const d = item as MoneyDueItem;
+      return cleanPayload({
+        ownerId: uid,
+        personName: d.personName.trim().slice(0, 120) || 'Person',
+        direction: d.direction === 'borrowed' ? 'borrowed' : 'lent',
+        amount: Math.max(0.01, Math.min(1_000_000_000, roundMoney(d.amount))),
+        dateKey: d.dateKey.slice(0, 10),
+        note: d.note?.trim() ? d.note.trim().slice(0, 300) : undefined,
+        status: d.status === 'settled' ? 'settled' : 'pending',
+        settledDate:
+          d.status === 'settled' && d.settledDate && /^\d{4}-\d{2}-\d{2}$/.test(d.settledDate)
+            ? d.settledDate.slice(0, 10)
+            : undefined,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    case 'moneyWishlist': {
+      const w = item as MoneyWishlistItem;
+      const cleanLink = sanitizeMoneyLink(w.link);
+      return cleanPayload({
+        ownerId: uid,
+        name: w.name.trim().slice(0, 160) || 'Wishlist item',
+        estimatedPrice: Math.max(0.01, Math.min(1_000_000_000, roundMoney(w.estimatedPrice))),
+        link: cleanLink,
+        category: w.category.trim().slice(0, 60) || 'Shopping',
+        priority: w.priority,
+        notes: w.notes?.trim() ? w.notes.trim().slice(0, 1000) : undefined,
+        status: w.status,
+        dateAdded: w.dateAdded.slice(0, 10),
+        boughtDate:
+          w.status === 'bought' && w.boughtDate && /^\d{4}-\d{2}-\d{2}$/.test(w.boughtDate)
+            ? w.boughtDate.slice(0, 10)
+            : undefined,
+        savingsGoalId: w.savingsGoalId ? sanitizeId(w.savingsGoalId) : undefined,
+        expenseTxId: w.expenseTxId ? sanitizeId(w.expenseTxId) : undefined,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  }
+}
+
+function buildSingletonCreatePayload(
+  uid: string,
+  key: BackupSingletonKey,
+  value: unknown
+): Record<string, unknown> | null {
+  switch (key) {
+    case 'lifeProfile': {
+      const p = value as LifeProfileSettings;
+      return {
+        ownerId: uid,
+        birthDate: p.birthDate.slice(0, 10),
+        lifeExpectancy: Math.max(1, Math.min(150, Math.round(p.lifeExpectancy))),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+    }
+    case 'areaSettings': {
+      const a = value as AreaSettings;
+      const safeMap: Record<string, string> = {};
+      let count = 0;
+      for (const [k, v] of Object.entries(a.categoryAreaMap || {})) {
+        if (count >= 50) break;
+        const cleanKey = k.trim().slice(0, 60);
+        if (cleanKey && v) {
+          safeMap[cleanKey] = v;
+          count += 1;
+        }
+      }
+      return {
+        ownerId: uid,
+        studyWeeklyGoalHours: Math.max(1, Math.min(80, Math.round(a.studyWeeklyGoalHours || 10))),
+        categoryAreaMap: safeMap,
+        journalOpenedDates: Array.from(new Set(a.journalOpenedDates || []))
+          .map((d) => d.slice(0, 10))
+          .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+          .sort()
+          .slice(-120),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+    }
+    case 'bodySettings': {
+      const validated = validateBodySettings(value);
+      return {
+        ownerId: uid,
+        dailyStepsGoal: validated.dailyStepsGoal,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+    }
+    case 'moneySettings': {
+      const validated = validateMoneySettings(value);
+      return {
+        ownerId: uid,
+        currencySymbol: validated.currencySymbol,
+        categories: validated.categories,
+        monthlyOverallLimit: validated.monthlyOverallLimit,
+        categoryBudgets: validated.categoryBudgets,
+        coolingOffDays: validated.coolingOffDays,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+interface QueuedDocWrite {
+  collectionName: string;
+  docId: string;
+  payload: Record<string, unknown>;
+}
+
+interface QueuedDocDelete {
+  collectionName: string;
+  docId: string;
+}
+
+/**
+ * Imports a validated Cadence backup preview into Firestore in bounded batches (<= 400 ops per batch).
+ * Enforces MERGE by default (keeps existing document IDs) and optionally overwrites duplicates
+ * via delete-then-create phases so immutable and affectedKeys-restricted collections comply with rules.
+ */
+export async function importWorkspaceBackupToFirestore(
+  uid: string,
+  preview: BackupImportPreview,
+  options: {
+    existingScratchpad: string;
+    overwriteDuplicates: boolean;
+    onProgress?: (progress: BackupImportProgress) => void;
+    onApplyLocalAppSettings?: (
+      settingsValue: unknown,
+      shouldApply: boolean
+    ) => void;
+  }
+): Promise<BackupImportSummary> {
+  const firestore = getDb();
+  const CHUNK_SIZE = 400;
+  const { overwriteDuplicates, onProgress } = options;
+
+  const reportProgress = (
+    phase: BackupImportProgress['phase'],
+    completedOps: number,
+    totalOps: number
+  ) => {
+    if (!onProgress) return;
+    const safeTotal = Math.max(1, totalOps);
+    const percent =
+      totalOps === 0 ? 100 : Math.min(100, Math.round((completedOps / safeTotal) * 100));
+    onProgress({ phase, completedOps, totalOps, percent });
+  };
+
+  reportProgress('preparing', 0, 1);
+
+  const deletesQueue: QueuedDocDelete[] = [];
+  const tierAWrites: QueuedDocWrite[] = [];
+  const tierBWrites: QueuedDocWrite[] = [];
+  const summaryCollections: BackupCollectionSummaryItem[] = [];
+
+  let createdCount = 0;
+  let overwrittenCount = 0;
+  let keptExistingCount = 0;
+  let skippedInvalidCount = 0;
+
+  // Query authoritative existing doc IDs for every collection that has valid incoming items,
+  // plus moneySavingsGoals whenever moneySavingsEntries has incoming items.
+  const needsSavingsGoalsCheck = preview.collections.some(
+    (c) => c.key === 'moneySavingsEntries' && c.validCount > 0
+  );
+  const existingIdsByKey = new Map<BackupArrayCollectionKey, Set<string>>();
+
+  for (const colPreview of preview.collections) {
+    if (
+      colPreview.validCount === 0 &&
+      !(colPreview.key === 'moneySavingsGoals' && needsSavingsGoalsCheck)
+    ) {
+      continue;
+    }
+    const fsColName = FIRESTORE_IMPORT_COLLECTION_MAP[colPreview.key];
+    const path = `users/${uid}/${fsColName}`;
+    try {
+      const snap = await getDocs(
+        query(collection(firestore, 'users', uid, fsColName), where('ownerId', '==', uid))
+      );
+      existingIdsByKey.set(
+        colPreview.key,
+        new Set(snap.docs.map((d) => d.id))
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  }
+
+  // Query singleton existence in Firestore
+  const singletonExistsMap = new Map<BackupSingletonKey, boolean>();
+  for (const singleton of preview.singletons) {
+    const fsCol = SINGLETON_FIRESTORE_COLLECTION_MAP[singleton.key];
+    if (!singleton.present || !singleton.valid || !fsCol) continue;
+    const path = `users/${uid}/${fsCol}/default`;
+    try {
+      const snap = await getDoc(doc(firestore, 'users', uid, fsCol, 'default'));
+      singletonExistsMap.set(singleton.key, snap.exists());
+    } catch (error) {
+      handleFirestoreError(error, OperationType.GET, path);
+    }
+  }
+
+  // Handle singletons
+  let pendingScratchpadUpdate: string | null = null;
+  for (const singleton of preview.singletons) {
+    if (!singleton.present) continue;
+    if (!singleton.valid || singleton.value === undefined) {
+      skippedInvalidCount += 1;
+      summaryCollections.push({
+        key: singleton.key,
+        label: singleton.label,
+        created: 0,
+        overwritten: 0,
+        keptExisting: 0,
+        skippedInvalid: 1,
+      });
+      continue;
+    }
+
+    if (singleton.key === 'settings') {
+      const shouldApply = overwriteDuplicates || !singleton.existsInWorkspace;
+      if (options.onApplyLocalAppSettings) {
+        options.onApplyLocalAppSettings(singleton.value, shouldApply);
+      }
+      const created = !singleton.existsInWorkspace ? 1 : 0;
+      const overwritten = singleton.existsInWorkspace && overwriteDuplicates ? 1 : 0;
+      const keptExisting = singleton.existsInWorkspace && !overwriteDuplicates ? 1 : 0;
+      createdCount += created;
+      overwrittenCount += overwritten;
+      keptExistingCount += keptExisting;
+      summaryCollections.push({
+        key: singleton.key,
+        label: singleton.label,
+        created,
+        overwritten,
+        keptExisting,
+        skippedInvalid: 0,
+      });
+      continue;
+    }
+
+    if (singleton.key === 'scratchpad') {
+      const hasExisting = Boolean(options.existingScratchpad && options.existingScratchpad.trim());
+      if (!hasExisting || overwriteDuplicates) {
+        pendingScratchpadUpdate = String(singleton.value);
+      }
+      const created = !hasExisting ? 1 : 0;
+      const overwritten = hasExisting && overwriteDuplicates ? 1 : 0;
+      const keptExisting = hasExisting && !overwriteDuplicates ? 1 : 0;
+      createdCount += created;
+      overwrittenCount += overwritten;
+      keptExistingCount += keptExisting;
+      summaryCollections.push({
+        key: singleton.key,
+        label: singleton.label,
+        created,
+        overwritten,
+        keptExisting,
+        skippedInvalid: 0,
+      });
+      continue;
+    }
+
+    const fsCol = SINGLETON_FIRESTORE_COLLECTION_MAP[singleton.key];
+    if (!fsCol) continue;
+    const existsInCloud = singletonExistsMap.get(singleton.key) ?? false;
+    const payload = buildSingletonCreatePayload(uid, singleton.key, singleton.value);
+    if (!payload) continue;
+
+    let created = 0;
+    let overwritten = 0;
+    let keptExisting = 0;
+
+    if (!existsInCloud) {
+      tierAWrites.push({ collectionName: fsCol, docId: 'default', payload });
+      created = 1;
+    } else if (overwriteDuplicates) {
+      deletesQueue.push({ collectionName: fsCol, docId: 'default' });
+      tierAWrites.push({ collectionName: fsCol, docId: 'default', payload });
+      overwritten = 1;
+    } else {
+      keptExisting = 1;
+    }
+
+    createdCount += created;
+    overwrittenCount += overwritten;
+    keptExistingCount += keptExisting;
+    summaryCollections.push({
+      key: singleton.key,
+      label: singleton.label,
+      created,
+      overwritten,
+      keptExisting,
+      skippedInvalid: 0,
+    });
+  }
+
+  // Track available savings goal IDs for foreign-key rule validation on moneySavingsEntries
+  const availableGoalIds = new Set<string>(
+    existingIdsByKey.get('moneySavingsGoals') ?? []
+  );
+
+  // Process array collections (moneySavingsGoals precedes moneySavingsEntries in preview.collections)
+  for (const colPreview of preview.collections as Array<BackupCollectionPreview<{ id: string }>>) {
+    const fsColName = FIRESTORE_IMPORT_COLLECTION_MAP[colPreview.key];
+    const existingSet = existingIdsByKey.get(colPreview.key) ?? new Set<string>();
+    const targetQueue =
+      colPreview.key === 'moneySavingsEntries' || colPreview.key === 'moneyWishlist'
+        ? tierBWrites
+        : tierAWrites;
+
+    let created = 0;
+    let overwritten = 0;
+    let keptExisting = 0;
+    let extraSkipped = 0;
+
+    for (const item of colPreview.validItems) {
+      const docId = resolveImportDocId(colPreview.key, item);
+      const existsInCloud = existingSet.has(docId);
+
+      if (colPreview.key === 'moneySavingsEntries') {
+        const entry = item as { id: string; goalId?: string };
+        const goalId = typeof entry.goalId === 'string' ? entry.goalId : '';
+        const safeGoalId = /^[a-zA-Z0-9_-]{1,128}$/.test(goalId)
+          ? goalId
+          : sanitizeId(goalId);
+        if (!goalId || !availableGoalIds.has(safeGoalId)) {
+          extraSkipped += 1;
+          continue;
+        }
+      }
+
+      if (existsInCloud) {
+        if (!overwriteDuplicates) {
+          keptExisting += 1;
+          continue;
+        }
+        deletesQueue.push({ collectionName: fsColName, docId });
+        overwritten += 1;
+      } else {
+        created += 1;
+      }
+
+      if (colPreview.key === 'moneySavingsGoals') {
+        availableGoalIds.add(docId);
+      }
+
+      targetQueue.push({
+        collectionName: fsColName,
+        docId,
+        payload: buildImportCreatePayload(uid, colPreview.key, item),
+      });
+    }
+
+    const totalSkipped = colPreview.invalidCount + extraSkipped;
+    createdCount += created;
+    overwrittenCount += overwritten;
+    keptExistingCount += keptExisting;
+    skippedInvalidCount += totalSkipped;
+
+    if (colPreview.totalCount > 0) {
+      summaryCollections.push({
+        key: colPreview.key,
+        label: colPreview.label,
+        created,
+        overwritten,
+        keptExisting,
+        skippedInvalid: totalSkipped,
+      });
+    }
+  }
+
+  const totalOps =
+    deletesQueue.length +
+    tierAWrites.length +
+    tierBWrites.length +
+    (pendingScratchpadUpdate !== null ? 1 : 0);
+
+  let completedOps = 0;
+  reportProgress(deletesQueue.length > 0 ? 'clearing-overwrites' : 'writing', 0, totalOps);
+
+  // Phase 1: Delete overwritten documents in batches
+  for (let i = 0; i < deletesQueue.length; i += CHUNK_SIZE) {
+    const slice = deletesQueue.slice(i, i + CHUNK_SIZE);
+    const batch = writeBatch(firestore);
+    for (const delOp of slice) {
+      batch.delete(doc(firestore, 'users', uid, delOp.collectionName, delOp.docId));
+    }
+    try {
+      await batch.commit();
+    } catch (error) {
+      const sample = slice[0];
+      handleFirestoreError(
+        error,
+        OperationType.DELETE,
+        sample ? `users/${uid}/${sample.collectionName}/${sample.docId}` : `users/${uid}`
+      );
+    }
+    completedOps += slice.length;
+    reportProgress('clearing-overwrites', completedOps, totalOps);
+  }
+
+  // Phase 2A: Create primary collections & singletons
+  for (let i = 0; i < tierAWrites.length; i += CHUNK_SIZE) {
+    const slice = tierAWrites.slice(i, i + CHUNK_SIZE);
+    const batch = writeBatch(firestore);
+    for (const writeOp of slice) {
+      batch.set(
+        doc(firestore, 'users', uid, writeOp.collectionName, writeOp.docId),
+        writeOp.payload
+      );
+    }
+    try {
+      await batch.commit();
+    } catch (error) {
+      const sample = slice[0];
+      handleFirestoreError(
+        error,
+        OperationType.CREATE,
+        sample ? `users/${uid}/${sample.collectionName}/${sample.docId}` : `users/${uid}`
+      );
+    }
+    completedOps += slice.length;
+    reportProgress('writing', completedOps, totalOps);
+  }
+
+  // Phase 2B: Create dependent collections (moneySavingsEntries & moneyWishlist)
+  for (let i = 0; i < tierBWrites.length; i += CHUNK_SIZE) {
+    const slice = tierBWrites.slice(i, i + CHUNK_SIZE);
+    const batch = writeBatch(firestore);
+    for (const writeOp of slice) {
+      batch.set(
+        doc(firestore, 'users', uid, writeOp.collectionName, writeOp.docId),
+        writeOp.payload
+      );
+    }
+    try {
+      await batch.commit();
+    } catch (error) {
+      const sample = slice[0];
+      handleFirestoreError(
+        error,
+        OperationType.CREATE,
+        sample ? `users/${uid}/${sample.collectionName}/${sample.docId}` : `users/${uid}`
+      );
+    }
+    completedOps += slice.length;
+    reportProgress('writing', completedOps, totalOps);
+  }
+
+  // Phase 3: Update root scratchpad if needed
+  if (pendingScratchpadUpdate !== null) {
+    await updateUserScratchpad(uid, pendingScratchpadUpdate);
+    completedOps += 1;
+    reportProgress('finalizing', completedOps, totalOps);
+  } else {
+    reportProgress('finalizing', totalOps, totalOps);
+  }
+
+  return {
+    overwriteDuplicates,
+    createdCount,
+    overwrittenCount,
+    keptExistingCount,
+    skippedInvalidCount,
+    collections: summaryCollections,
+  };
 }

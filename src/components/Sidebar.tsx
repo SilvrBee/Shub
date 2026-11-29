@@ -4,6 +4,7 @@ import {
   BarChart3,
   BookOpen,
   CalendarCheck,
+  CalendarClock,
   CheckSquare,
   Compass,
   FileText,
@@ -57,6 +58,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'DAILY',
     items: [
       { id: DashboardView.Home, label: 'Home', icon: Home },
+      { id: DashboardView.Planner, label: 'Planner', icon: CalendarClock },
       { id: DashboardView.Tasks, label: 'Tasks', icon: CheckSquare },
       { id: DashboardView.Focus, label: 'Focus', icon: Timer },
       { id: DashboardView.Habits, label: 'Habits', icon: CalendarCheck },

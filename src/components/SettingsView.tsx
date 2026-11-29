@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { ChangeEvent, useEffect, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   AlertCircle,
@@ -7,8 +7,10 @@ import {
   Check,
   CheckSquare,
   ChevronDown,
+  Clock,
   Database,
   Download,
+  FileUp,
   Globe,
   Hourglass,
   Layers,
@@ -19,6 +21,8 @@ import {
   Sliders,
   Smartphone,
   Sun,
+  Upload,
+  X,
 } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 import {
@@ -51,6 +55,19 @@ import {
 } from '../types/dashboard';
 import { LIFE_AREA_META, resolveCategoryToArea } from '../utils/lifeUtils';
 import { MONEY_CURRENCY_PRESETS, sanitizeCurrencySymbol } from '../utils/moneyUtils';
+import {
+  BackupImportPreview,
+  BackupImportProgress,
+  BackupImportSummary,
+  BackupParseResult,
+  getBackupReminderStatus,
+} from '../utils/backupUtils';
+import {
+  formatPlannerTimeLabel,
+  minutesToPlannerTime,
+  plannerTimeToMinutes,
+  resolvePlannerDayWindow,
+} from '../utils/plannerUtils';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { DoodleHeaderScene } from './DoodleKit';
 import { CustomCheckbox } from './ui/CustomCheckbox';
@@ -77,6 +94,13 @@ interface SettingsViewProps {
   onResetSettings: () => void;
   onResetWorkspace: () => void;
   onExportWorkspace: () => void;
+  lastBackupAt: string | null;
+  onPreviewBackupFile: (file: File) => Promise<BackupParseResult>;
+  onImportBackup: (
+    preview: BackupImportPreview,
+    overwriteDuplicates: boolean,
+    onProgress: (progress: BackupImportProgress) => void
+  ) => Promise<BackupImportSummary>;
   lifeProfile: LifeProfileSettings;
   areaSettings: AreaSettings;
   moneySettings?: MoneySettings;
@@ -156,6 +180,7 @@ const COLOR_MODES: Array<{ id: ColorMode; label: string; icon: typeof Sun }> = [
 
 const LANDING_VIEWS: Array<{ value: DashboardView; label: string }> = [
   { value: DashboardView.Home, label: 'Home' },
+  { value: DashboardView.Planner, label: 'Planner' },
   { value: DashboardView.Tasks, label: 'Tasks' },
   { value: DashboardView.Focus, label: 'Focus' },
   { value: DashboardView.Habits, label: 'Habits' },
@@ -205,6 +230,9 @@ export function SettingsView({
   onResetSettings,
   onResetWorkspace,
   onExportWorkspace,
+  lastBackupAt,
+  onPreviewBackupFile,
+  onImportBackup,
   lifeProfile,
   areaSettings,
   moneySettings = DEFAULT_MONEY_SETTINGS,
@@ -227,6 +255,16 @@ export function SettingsView({
   const [expandedSections, setExpandedSections] = useState<Record<SettingsSectionId, boolean>>(
     INITIAL_COLLAPSED_SECTIONS
   );
+
+  // Backup import state
+  const backupFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [importPreview, setImportPreview] = useState<BackupImportPreview | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [overwriteDuplicates, setOverwriteDuplicates] = useState(false);
+  const [isParsingBackup, setIsParsingBackup] = useState(false);
+  const [isImportingBackup, setIsImportingBackup] = useState(false);
+  const [importProgress, setImportProgress] = useState<BackupImportProgress | null>(null);
+  const [importSummary, setImportSummary] = useState<BackupImportSummary | null>(null);
 
   useEffect(() => {
     setExpectancyDraft(String(lifeProfile.lifeExpectancy));
@@ -304,6 +342,88 @@ export function SettingsView({
       setStatusNotice((prev) => (prev === msg ? null : prev));
     }, 3500);
   };
+
+  const backupReminder = getBackupReminderStatus(lastBackupAt);
+
+  const handleSelectBackupFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setIsParsingBackup(true);
+    setImportError(null);
+    setImportPreview(null);
+    setImportSummary(null);
+    setOverwriteDuplicates(false);
+    setImportProgress(null);
+
+    try {
+      const result = await onPreviewBackupFile(file);
+      if (!result.ok) {
+        setImportError(result.error);
+      } else {
+        setImportPreview(result.preview);
+      }
+    } catch (err) {
+      setImportError(
+        err instanceof Error ? err.message : 'Unable to read the selected backup file.'
+      );
+    } finally {
+      setIsParsingBackup(false);
+    }
+  };
+
+  const handleConfirmImport = async () => {
+    if (!importPreview || isImportingBackup) return;
+    setIsImportingBackup(true);
+    setImportError(null);
+    setImportProgress({
+      phase: 'preparing',
+      completedOps: 0,
+      totalOps: Math.max(1, importPreview.totals.valid),
+      percent: 5,
+    });
+
+    try {
+      const summary = await onImportBackup(importPreview, overwriteDuplicates, (prog) => {
+        setImportProgress(prog);
+      });
+      setImportSummary(summary);
+      setImportPreview(null);
+      showNotice('Backup import complete');
+    } catch (err) {
+      setImportError(
+        err instanceof Error ? err.message : 'Failed to import backup records.'
+      );
+    } finally {
+      setIsImportingBackup(false);
+    }
+  };
+
+  const activePreviewWriteCount = importPreview
+    ? overwriteDuplicates
+      ? importPreview.totals.valid
+      : importPreview.totals.newRecords
+    : 0;
+
+  const previewInvalidEntries = importPreview
+    ? [
+        ...importPreview.singletons
+          .filter((s) => s.present && !s.valid)
+          .map((s) => ({
+            collection: s.label,
+            identifier: 'Settings',
+            reason: s.reason || 'Invalid configuration object',
+          })),
+        ...importPreview.collections.flatMap((c) =>
+          c.invalidRecords.map((rec) => ({
+            collection: c.label,
+            identifier: rec.id ? `id "${rec.id}"` : `row #${rec.index + 1}`,
+            reason: rec.reason,
+          }))
+        ),
+      ]
+    : [];
 
   return (
     <div className="space-y-6 max-w-4xl">
@@ -1236,6 +1356,92 @@ export function SettingsView({
                 </div>
               </>
             )}
+
+            {(() => {
+              const plannerWindow = resolvePlannerDayWindow(
+                settings.plannerDayStart,
+                settings.plannerDayEnd
+              );
+              const startOptions = Array.from({ length: 24 * 4 - 4 }, (_, idx) => {
+                const mins = idx * 15;
+                const val = minutesToPlannerTime(mins, false);
+                return {
+                  value: val,
+                  label: formatPlannerTimeLabel(val, settings.timeFormat),
+                  disabled: mins > plannerWindow.endMinutes - 60,
+                };
+              });
+              const endOptions = Array.from({ length: 24 * 4 - 3 }, (_, idx) => {
+                const mins = (idx + 4) * 15;
+                const val = minutesToPlannerTime(mins, true);
+                return {
+                  value: val,
+                  label: formatPlannerTimeLabel(val, settings.timeFormat),
+                  disabled: mins < plannerWindow.startMinutes + 60,
+                };
+              });
+              return (
+                <>
+                  <div>
+                    <label
+                      htmlFor="settings-planner-day-start"
+                      className="block text-sm font-medium text-slate-900 dark:text-slate-100 mb-1"
+                    >
+                      Planner Day Start
+                    </label>
+                    <CustomSelect
+                      id="settings-planner-day-start"
+                      ariaLabel="Planner day start time"
+                      value={plannerWindow.startTime}
+                      onChange={(val) => {
+                        const nextStart = plannerTimeToMinutes(val, false) ?? 6 * 60;
+                        const nextEnd =
+                          plannerWindow.endMinutes >= nextStart + 60
+                            ? plannerWindow.endTime
+                            : minutesToPlannerTime(Math.min(24 * 60, nextStart + 60), true);
+                        onUpdateSettings({
+                          plannerDayStart: val,
+                          plannerDayEnd: nextEnd,
+                        });
+                        showNotice(`Planner starts at ${formatPlannerTimeLabel(val, settings.timeFormat)}`);
+                      }}
+                      size="md"
+                      className="w-full"
+                      options={startOptions}
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="settings-planner-day-end"
+                      className="block text-sm font-medium text-slate-900 dark:text-slate-100 mb-1"
+                    >
+                      Planner Day End
+                    </label>
+                    <CustomSelect
+                      id="settings-planner-day-end"
+                      ariaLabel="Planner day end time"
+                      value={plannerWindow.endTime}
+                      onChange={(val) => {
+                        const nextEnd = plannerTimeToMinutes(val, true) ?? 23 * 60;
+                        const nextStart =
+                          nextEnd >= plannerWindow.startMinutes + 60
+                            ? plannerWindow.startTime
+                            : minutesToPlannerTime(Math.max(0, nextEnd - 60), false);
+                        onUpdateSettings({
+                          plannerDayStart: nextStart,
+                          plannerDayEnd: val,
+                        });
+                        showNotice(`Planner ends at ${formatPlannerTimeLabel(val, settings.timeFormat)}`);
+                      }}
+                      size="md"
+                      className="w-full"
+                      options={endOptions}
+                    />
+                  </div>
+                </>
+              );
+            })()}
           </div>
 
           <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 space-y-3">
@@ -2177,7 +2383,7 @@ export function SettingsView({
         )}
       </section>
 
-      {/* Section 5: Data, Backup & Reset */}
+      {/* Section 6: Data & Backup */}
       <section className="editorial-rise editorial-rise-6 cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
         <button
           type="button"
@@ -2193,81 +2399,407 @@ export function SettingsView({
             <div className="min-w-0">
               <span className="editorial-kicker">
                 <span className="editorial-marker" aria-hidden="true">06</span>
-                <span className="editorial-kicker-text">Archive &amp; Reset</span>
+                <span className="editorial-kicker-text">Archive &amp; Restore</span>
               </span>
               <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
-                Data &amp; Backup
+                Data
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Export your workspace data or restore default preferences
+                Export your complete workspace archive, restore from a backup file, or reset local defaults
               </p>
             </div>
           </div>
-          <ChevronDown
-            className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
-              expandedSections.backup ? 'rotate-180' : ''
-            }`}
-            aria-hidden="true"
-          />
+          <div className="flex items-center gap-3 shrink-0">
+            <span
+              className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium ${
+                backupReminder.isOverdue
+                  ? 'border-amber-300/80 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300'
+                  : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17]/60 text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>{backupReminder.label}</span>
+            </span>
+            <ChevronDown
+              className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+                expandedSections.backup ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            />
+          </div>
         </button>
 
         {expandedSections.backup && (
-        <div id="settings-panel-backup" className="p-6 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              onExportWorkspace();
-              showNotice('Workspace backup downloaded');
-            }}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Export Workspace JSON</span>
-          </button>
+          <div id="settings-panel-backup" className="p-6 space-y-6">
+            {/* Export & Last-Backup Reminder */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                    Export Backup
+                  </p>
+                  <span
+                    data-testid="backup-reminder-nudge"
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border text-xs font-medium ${
+                      backupReminder.isOverdue
+                        ? 'border-amber-300/80 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300'
+                        : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17]/60 text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>{backupReminder.label}</span>
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Downloads a single JSON snapshot of your collections and settings (excludes journal text, auth tokens, and API keys).
+                </p>
+              </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              onResetSettings();
-              showNotice('Settings restored to defaults');
-            }}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset Settings</span>
-          </button>
-
-          {!confirmResetWorkspace ? (
-            <button
-              type="button"
-              onClick={() => setConfirmResetWorkspace(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
-            >
-              <span>Reset Local Workspace</span>
-            </button>
-          ) : (
-            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
-                  onResetWorkspace();
-                  setConfirmResetWorkspace(false);
-                  showNotice('Local workspace reset to defaults');
+                  onExportWorkspace();
+                  showNotice('Backup file downloaded');
                 }}
-                className="px-3.5 py-2 rounded-lg text-xs font-medium text-white bg-rose-600 hover:bg-rose-700 transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors shrink-0 self-start sm:self-auto whitespace-nowrap"
               >
-                Confirm Reset
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmResetWorkspace(false)}
-                className="px-3 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                Cancel
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Download all my data</span>
               </button>
             </div>
-          )}
-        </div>
+
+            {/* Import Backup */}
+            <div className="pt-5 border-t border-slate-100 dark:border-slate-800/80 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                    Import Backup
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Preview a Cadence JSON archive before writing. Merge keeps existing IDs by default and skips invalid records.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+                  <input
+                    ref={backupFileInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={(e) => void handleSelectBackupFile(e)}
+                    className="hidden"
+                    aria-label="Choose Cadence backup JSON file"
+                  />
+                  <button
+                    type="button"
+                    disabled={isParsingBackup || isImportingBackup}
+                    onClick={() => backupFileInputRef.current?.click()}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                  >
+                    <FileUp className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{isParsingBackup ? 'Inspecting file...' : 'Choose backup file'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {importError && (
+                <div
+                  role="alert"
+                  className="p-3.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/25 flex items-start justify-between gap-3 text-xs text-rose-800 dark:text-rose-200"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <div className="space-y-0.5">
+                      <p className="font-semibold">Backup file refused</p>
+                      <p className="opacity-90">{importError}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setImportError(null)}
+                    aria-label="Dismiss error"
+                    className="p-1 rounded hover:bg-rose-100 dark:hover:bg-rose-900/40"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {importPreview && (
+                <div className="editorial-subtle-box rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0B0F17]/50 p-4 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200/80 dark:border-slate-800">
+                    <div>
+                      <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                        {importPreview.fileName || 'Backup preview'} · Schema v{importPreview.schemaVersion}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        Exported {new Date(importPreview.exportedAt).toLocaleString()} ·{' '}
+                        {importPreview.totals.valid} valid ({importPreview.totals.newRecords} new,{' '}
+                        {importPreview.totals.existingRecords} existing)
+                        {importPreview.totals.invalidRecords > 0
+                          ? ` · ${importPreview.totals.invalidRecords} invalid will be skipped`
+                          : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isImportingBackup}
+                      onClick={() => {
+                        setImportPreview(null);
+                        setOverwriteDuplicates(false);
+                      }}
+                      className="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 self-start sm:self-auto"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+
+                  {/* Collection counts table */}
+                  <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121927]">
+                    <table className="w-full text-left text-xs">
+                      <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <tr>
+                          <th className="px-3 py-2 font-semibold">Collection</th>
+                          <th className="px-3 py-2 font-semibold text-right">New</th>
+                          <th className="px-3 py-2 font-semibold text-right">Existing</th>
+                          <th className="px-3 py-2 font-semibold text-right">Invalid</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                        {importPreview.singletons
+                          .filter((s) => s.present)
+                          .map((s) => (
+                            <tr key={s.key}>
+                              <td className="px-3 py-1.5 font-medium text-slate-800 dark:text-slate-200">
+                                {s.label}
+                              </td>
+                              <td className="px-3 py-1.5 text-right tabular-nums text-emerald-600 dark:text-emerald-400">
+                                {s.valid && !s.existsInWorkspace ? 1 : 0}
+                              </td>
+                              <td className="px-3 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-400">
+                                {s.valid && s.existsInWorkspace ? 1 : 0}
+                              </td>
+                              <td className="px-3 py-1.5 text-right tabular-nums text-rose-600 dark:text-rose-400">
+                                {s.valid ? 0 : 1}
+                              </td>
+                            </tr>
+                          ))}
+                        {importPreview.collections
+                          .filter((c) => c.totalCount > 0)
+                          .map((c) => (
+                            <tr key={c.key}>
+                              <td className="px-3 py-1.5 font-medium text-slate-800 dark:text-slate-200">
+                                {c.label}
+                              </td>
+                              <td className="px-3 py-1.5 text-right tabular-nums text-emerald-600 dark:text-emerald-400">
+                                {c.newCount}
+                              </td>
+                              <td className="px-3 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-400">
+                                {c.existingCount}
+                              </td>
+                              <td className="px-3 py-1.5 text-right tabular-nums text-rose-600 dark:text-rose-400">
+                                {c.invalidCount}
+                              </td>
+                            </tr>
+                          ))}
+                        {importPreview.totals.parsed === 0 && (
+                          <tr>
+                            <td
+                              colSpan={4}
+                              className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
+                            >
+                              This backup contains 0 records.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Invalid records reason list */}
+                  {previewInvalidEntries.length > 0 && (
+                    <div className="p-3 rounded-lg border border-amber-300/70 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/25 space-y-2 text-xs text-amber-900 dark:text-amber-200">
+                      <p className="font-semibold">
+                        Skipped invalid records ({previewInvalidEntries.length})
+                      </p>
+                      <ul className="space-y-1 max-h-32 overflow-y-auto text-[11px] opacity-90">
+                        {previewInvalidEntries.slice(0, 25).map((item, idx) => (
+                          <li key={`${item.collection}-${item.identifier}-${idx}`}>
+                            <span className="font-medium">{item.collection}</span> ({item.identifier}):{' '}
+                            {item.reason}
+                          </li>
+                        ))}
+                        {previewInvalidEntries.length > 25 && (
+                          <li className="italic">
+                            …and {previewInvalidEntries.length - 25} more invalid records will be skipped.
+                          </li>
+                        )}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Merge option & progress & confirm */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                    <label
+                      htmlFor="settings-backup-overwrite"
+                      className="flex items-center gap-2.5 cursor-pointer select-none"
+                    >
+                      <CustomCheckbox
+                        id="settings-backup-overwrite"
+                        size="sm"
+                        checked={overwriteDuplicates}
+                        onChange={setOverwriteDuplicates}
+                        ariaLabel="Overwrite duplicates"
+                      />
+                      <span className="text-xs text-slate-700 dark:text-slate-300">
+                        Overwrite duplicates{' '}
+                        <span className="text-slate-500 dark:text-slate-400">
+                          (unchecked keeps existing records with matching IDs)
+                        </span>
+                      </span>
+                    </label>
+
+                    <button
+                      type="button"
+                      disabled={isImportingBackup || importPreview.totals.valid === 0}
+                      onClick={() => void handleConfirmImport()}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                    >
+                      <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>
+                        {isImportingBackup
+                          ? 'Importing...'
+                          : `Import (${activePreviewWriteCount} ${
+                              activePreviewWriteCount === 1 ? 'record' : 'records'
+                            } to write)`}
+                      </span>
+                    </button>
+                  </div>
+
+                  {isImportingBackup && importProgress && (
+                    <div className="space-y-1.5 pt-1">
+                      <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
+                        <span>
+                          {importProgress.phase === 'preparing' && 'Preparing batches…'}
+                          {importProgress.phase === 'clearing-overwrites' &&
+                            'Replacing existing duplicates…'}
+                          {importProgress.phase === 'writing' && 'Writing records in batches…'}
+                          {importProgress.phase === 'finalizing' && 'Finalizing import…'}
+                        </span>
+                        <span className="font-mono tabular-nums">
+                          {importProgress.completedOps} / {importProgress.totalOps} ({importProgress.percent}%)
+                        </span>
+                      </div>
+                      <div
+                        role="progressbar"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={importProgress.percent}
+                        className="h-2 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden"
+                      >
+                        <div
+                          className="h-full bg-blue-600 dark:bg-blue-500 transition-all duration-200"
+                          style={{ width: `${importProgress.percent}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {importSummary && (
+                <div className="editorial-subtle-box rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0B0F17]/60 p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                      <span>
+                        Import finished ({importSummary.overwriteDuplicates ? 'Overwrite mode' : 'Merge mode'})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setImportSummary(null)}
+                      aria-label="Dismiss import summary"
+                      className="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                    <div className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121927]">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">Created</p>
+                      <p className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                        {importSummary.createdCount}
+                      </p>
+                    </div>
+                    <div className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121927]">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">Overwritten</p>
+                      <p className="font-mono font-semibold text-blue-600 dark:text-blue-400">
+                        {importSummary.overwrittenCount}
+                      </p>
+                    </div>
+                    <div className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121927]">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">Kept existing</p>
+                      <p className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+                        {importSummary.keptExistingCount}
+                      </p>
+                    </div>
+                    <div className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121927]">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">Skipped invalid</p>
+                      <p className="font-mono font-semibold text-rose-600 dark:text-rose-400">
+                        {importSummary.skippedInvalidCount}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Reset Tools */}
+            <div className="pt-5 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  onResetSettings();
+                  showNotice('Settings restored to defaults');
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              >
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Reset Settings</span>
+              </button>
+
+              {!confirmResetWorkspace ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmResetWorkspace(true)}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                >
+                  <span>Reset Local Workspace</span>
+                </button>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onResetWorkspace();
+                      setConfirmResetWorkspace(false);
+                      showNotice('Local workspace reset to defaults');
+                    }}
+                    className="px-3.5 py-2 rounded-lg text-xs font-medium text-white bg-rose-600 hover:bg-rose-700 transition-colors"
+                  >
+                    Confirm Reset
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmResetWorkspace(false)}
+                    className="px-3 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
         )}
       </section>
 

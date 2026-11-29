@@ -4,6 +4,7 @@ import { DoodleEmptyScene } from './DoodleKit';
 
 export type EmptyIllustrationKind =
   | 'tasks'
+  | 'planner'
   | 'schedule'
   | 'focus'
   | 'habits'
@@ -504,6 +505,24 @@ export function IllustrationSvg({ kind }: { kind: EmptyIllustrationKind }) {
           <rect x="35" y="42" width="38" height="3.5" rx="1.75" className="fill-slate-200 dark:fill-slate-700" />
           <rect x="35" y="54" width="20" height="14" rx="3" className="fill-blue-600/15 dark:fill-blue-500/20 stroke-blue-600 dark:stroke-blue-400" strokeWidth="1.4" />
           <rect x="61" y="54" width="22" height="14" rx="3" className="fill-slate-100 dark:fill-slate-800 stroke-slate-200 dark:stroke-slate-700" strokeWidth="1.4" />
+        </svg>
+      );
+
+    case 'planner':
+      return (
+        <svg viewBox="0 0 120 92" fill="none" aria-hidden="true" className="w-28 h-22 mx-auto">
+          <rect
+            x="20"
+            y="14"
+            width="80"
+            height="64"
+            rx="10"
+            className="fill-slate-50 dark:fill-slate-900/80 stroke-slate-200 dark:stroke-slate-700"
+            strokeWidth="1.5"
+          />
+          <line x1="20" y1="30" x2="100" y2="30" className="stroke-slate-200 dark:stroke-slate-700" strokeWidth="1.5" />
+          <rect x="29" y="38" width="44" height="12" rx="4" className="fill-blue-600/20 dark:fill-blue-400/20 stroke-blue-600 dark:stroke-blue-400" strokeWidth="1.4" />
+          <rect x="44" y="56" width="46" height="12" rx="4" className="fill-emerald-600/15 dark:fill-emerald-400/20 stroke-emerald-600 dark:stroke-emerald-400" strokeWidth="1.4" strokeDasharray="3 2" />
         </svg>
       );
   }

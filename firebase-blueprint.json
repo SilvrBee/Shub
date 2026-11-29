@@ -581,6 +581,38 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "name", "estimatedPrice", "category", "priority", "status", "dateAdded", "createdAt", "updatedAt"]
+    },
+    "PlannerBlock": {
+      "title": "PlannerBlock",
+      "description": "Time-blocked daily planner entry keyed per user and date with type, optional label, optional task link, and done status.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "startTime": { "type": "string", "minLength": 5, "maxLength": 5, "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+        "endTime": { "type": "string", "minLength": 5, "maxLength": 5, "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$" },
+        "type": { "type": "string", "enum": ["Study", "Break", "Meal", "Walk", "Sleep/Rest", "Other"] },
+        "label": { "type": "string", "maxLength": 80 },
+        "linkedTaskId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "done": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "dateKey", "title", "startTime", "endTime", "type", "done", "createdAt", "updatedAt"]
+    },
+    "PlannerTemplate": {
+      "title": "PlannerTemplate",
+      "description": "Reusable named daily planner template storing up to 48 ordered time blocks.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "blocks": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "blocks", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -711,6 +743,14 @@
     "/users/{uid}/moneyWishlist/{itemId}": {
       "schema": { "$ref": "#/entities/MoneyWishlistItem" },
       "description": "User-owned Money wishlist items."
+    },
+    "/users/{uid}/plannerBlocks/{blockId}": {
+      "schema": { "$ref": "#/entities/PlannerBlock" },
+      "description": "User-owned daily planner blocks."
+    },
+    "/users/{uid}/plannerTemplates/{templateId}": {
+      "schema": { "$ref": "#/entities/PlannerTemplate" },
+      "description": "User-owned reusable daily planner templates."
     }
   }
 }

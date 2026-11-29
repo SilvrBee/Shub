@@ -38,10 +38,13 @@ import {
   fsMoneyWishlist,
   fsMoodRatings,
   fsNotes,
+  fsPlannerBlocks,
+  fsPlannerTemplates,
   fsSchedule,
   fsTasks,
   fsVisionGoals,
   fsYearlyThemes,
+  importWorkspaceBackupToFirestore,
   markUserChaptersMigrated,
   sanitizeId,
   subscribeUserCollection,
@@ -49,6 +52,20 @@ import {
   updateUserScratchpad,
   updateUserSidebarCollapsed,
 } from './services/firestoreService';
+import {
+  applyBackupMergeToWorkspace,
+  BackupImportPreview,
+  BackupImportProgress,
+  BackupImportSummary,
+  BackupParseResult,
+  buildBackupFilename,
+  CadenceWorkspaceSnapshot,
+  MAX_BACKUP_FILE_BYTES,
+  parseAndPreviewBackup,
+  readLastBackupAt,
+  serializeWorkspaceBackup,
+  writeLastBackupAt,
+} from './utils/backupUtils';
 import {
   buildGoogleDocUrl,
   extractGoogleDocId,
@@ -90,6 +107,10 @@ import {
   validateVisionGoals,
   validateYearlyThemes,
 } from './utils/visionUtils';
+import {
+  validatePlannerBlocks,
+  validatePlannerTemplates,
+} from './utils/plannerUtils';
 import {
   completeTaskWithRecurrence,
   computeAutoPriorityEscalations,
@@ -153,6 +174,9 @@ import {
   MoneyWishlistItem,
   MoodRatingRecord,
   NoteItem,
+  PlannerBlock,
+  PlannerTemplate,
+  PlannerTemplateBlock,
   ReminderRecord,
   ScheduleBlock,
   TaskItem,
@@ -180,6 +204,7 @@ import { StatsView } from './components/StatsView';
 import { ReportsView } from './components/ReportsView';
 import { OverviewView } from './components/OverviewView';
 import { TasksView } from './components/TasksView';
+import { PlannerView } from './components/PlannerView';
 import { ScheduleView } from './components/ScheduleView';
 import { FocusView } from './components/FocusView';
 import { HabitsView } from './components/HabitsView';
@@ -330,10 +355,14 @@ export default function App() {
   const [lifeSubTab, setLifeSubTab] = useState<LifeSubTab>('poster');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [categoryManagerOpen, setCategoryManagerOpen] = useState(false);
+  const [focusPrefillLabel, setFocusPrefillLabel] = useState<string | null>(null);
 
   const handleSelectView = useCallback((view: DashboardView) => {
     setActiveView(view);
     setSelectedArea(null);
+    if (view !== DashboardView.Focus) {
+      setFocusPrefillLabel(null);
+    }
   }, []);
 
   const handleOpenMonthlyReport = useCallback((monthKey: string) => {
@@ -684,6 +713,16 @@ export default function App() {
     [],
     validateMoneyWishlist
   );
+  const [localPlannerBlocks, setLocalPlannerBlocks] = useLocalStorage<PlannerBlock[]>(
+    'cadence_planner_blocks',
+    [],
+    validatePlannerBlocks
+  );
+  const [localPlannerTemplates, setLocalPlannerTemplates] = useLocalStorage<PlannerTemplate[]>(
+    'cadence_planner_templates',
+    [],
+    validatePlannerTemplates
+  );
 
   // Cloud Firestore state when signed in
   const [cloudTasks, setCloudTasks] = useState<TaskItem[]>([]);
@@ -715,6 +754,8 @@ export default function App() {
   const [cloudMoneySavingsEntries, setCloudMoneySavingsEntries] = useState<MoneySavingsEntry[]>([]);
   const [cloudMoneyDues, setCloudMoneyDues] = useState<MoneyDueItem[]>([]);
   const [cloudMoneyWishlist, setCloudMoneyWishlist] = useState<MoneyWishlistItem[]>([]);
+  const [cloudPlannerBlocks, setCloudPlannerBlocks] = useState<PlannerBlock[]>([]);
+  const [cloudPlannerTemplates, setCloudPlannerTemplates] = useState<PlannerTemplate[]>([]);
 
   // Live Google Docs journal state (memory-only; entry text is never persisted)
   const [journalLiveEntries, setJournalLiveEntries] = useState<Record<string, JournalLiveEntry>>({});
@@ -727,6 +768,11 @@ export default function App() {
   const [journalRefreshing, setJournalRefreshing] = useState(false);
   const [journalSyncError, setJournalSyncError] = useState<JournalFetchError | null>(null);
   const [journalLastRefreshedAt, setJournalLastRefreshedAt] = useState<string | null>(null);
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(() => readLastBackupAt(null));
+
+  useEffect(() => {
+    setLastBackupAt(readLastBackupAt(uid));
+  }, [uid]);
 
   const scratchpadTimerRef = useRef<number | null>(null);
   const chaptersMigratedUidRef = useRef<string | null>(null);
@@ -764,6 +810,8 @@ export default function App() {
       setCloudMoneySavingsEntries([]);
       setCloudMoneyDues([]);
       setCloudMoneyWishlist([]);
+      setCloudPlannerBlocks([]);
+      setCloudPlannerTemplates([]);
       setJournalLiveEntries({});
       setJournalMonthTabIdsByYear({});
       setJournalDiagnosticsByYear({});
@@ -853,6 +901,8 @@ export default function App() {
       ),
       subscribeUserCollection<MoneyDueItem>(uid, 'moneyDues', setCloudMoneyDues),
       subscribeUserCollection<MoneyWishlistItem>(uid, 'moneyWishlist', setCloudMoneyWishlist),
+      subscribeUserCollection<PlannerBlock>(uid, 'plannerBlocks', setCloudPlannerBlocks),
+      subscribeUserCollection<PlannerTemplate>(uid, 'plannerTemplates', setCloudPlannerTemplates),
     ];
 
     void ensureUserRootProfile(user).catch((err) => {
@@ -932,6 +982,14 @@ export default function App() {
   const schedule = useMemo(
     () => validateAndMigrateSchedule(uid ? cloudSchedule : localSchedule),
     [uid, cloudSchedule, localSchedule]
+  );
+  const plannerBlocks = useMemo(
+    () => validatePlannerBlocks(uid ? cloudPlannerBlocks : localPlannerBlocks),
+    [uid, cloudPlannerBlocks, localPlannerBlocks]
+  );
+  const plannerTemplates = useMemo(
+    () => validatePlannerTemplates(uid ? cloudPlannerTemplates : localPlannerTemplates),
+    [uid, cloudPlannerTemplates, localPlannerTemplates]
   );
   const habits = useMemo(
     () => validateAndMigrateHabits(uid ? cloudHabits : localHabits),
@@ -1696,6 +1754,91 @@ export default function App() {
     } else {
       setLocalSchedule((prev) => prev.filter((b) => b.id !== id));
     }
+  };
+
+  // Planner handlers
+  const handleCreatePlannerBlock = (block: Omit<PlannerBlock, 'id'>): PlannerBlock => {
+    const newBlock: PlannerBlock = { id: makeId('pblock'), ...block };
+    if (uid) {
+      void fsPlannerBlocks.create(uid, newBlock);
+    } else {
+      setLocalPlannerBlocks((prev) => [...prev, newBlock]);
+    }
+    return newBlock;
+  };
+
+  const handleUpdatePlannerBlock = (id: string, patch: Partial<PlannerBlock>) => {
+    if (uid) {
+      void fsPlannerBlocks.update(uid, id, patch);
+    } else {
+      setLocalPlannerBlocks((prev) =>
+        prev.map((b) => (b.id === id ? { ...b, ...patch } : b))
+      );
+    }
+  };
+
+  const handleDeletePlannerBlock = (id: string) => {
+    if (uid) {
+      void fsPlannerBlocks.remove(uid, id);
+    } else {
+      setLocalPlannerBlocks((prev) => prev.filter((b) => b.id !== id));
+    }
+  };
+
+  const handleApplyPlannerBlockBatch = async (
+    removeIds: string[],
+    createBlocks: PlannerBlock[]
+  ) => {
+    const cleanCreate = createBlocks.map((b) => ({
+      ...b,
+      id: sanitizeId(b.id),
+    }));
+    if (uid) {
+      await fsPlannerBlocks.applyBatchOperations(uid, removeIds, cleanCreate);
+    } else {
+      const removeSet = new Set(removeIds);
+      setLocalPlannerBlocks((prev) => [
+        ...prev.filter((b) => !removeSet.has(b.id)),
+        ...cleanCreate,
+      ]);
+    }
+  };
+
+  const handleCreatePlannerTemplate = (name: string, blocks: PlannerTemplateBlock[]) => {
+    const newTemplate: PlannerTemplate = {
+      id: makeId('ptpl'),
+      name: name.trim().slice(0, 120) || 'Untitled Template',
+      blocks: blocks.slice(0, 48),
+    };
+    if (uid) {
+      void fsPlannerTemplates.create(uid, newTemplate);
+    } else {
+      setLocalPlannerTemplates((prev) => [newTemplate, ...prev]);
+    }
+  };
+
+  const handleUpdatePlannerTemplate = (id: string, patch: Partial<PlannerTemplate>) => {
+    if (uid) {
+      void fsPlannerTemplates.update(uid, id, patch);
+    } else {
+      setLocalPlannerTemplates((prev) =>
+        prev.map((tpl) => (tpl.id === id ? { ...tpl, ...patch } : tpl))
+      );
+    }
+  };
+
+  const handleDeletePlannerTemplate = (id: string) => {
+    if (uid) {
+      void fsPlannerTemplates.remove(uid, id);
+    } else {
+      setLocalPlannerTemplates((prev) => prev.filter((tpl) => tpl.id !== id));
+    }
+  };
+
+  const handleStartFocusFromPlannerBlock = (block: PlannerBlock) => {
+    setFocusPrefillLabel(block.title.trim().slice(0, 200) || null);
+    setSelectedArea(null);
+    setActiveView(DashboardView.Focus);
   };
 
   // Habit & Focus handlers
@@ -2767,46 +2910,212 @@ export default function App() {
     setLocalScratchpad(DEFAULT_SCRATCHPAD);
   };
 
-  const handleExportWorkspace = () => {
-    const payload = {
-      exportedAt: new Date().toISOString(),
+  const buildCurrentWorkspaceSnapshot = useCallback(
+    (): CadenceWorkspaceSnapshot => ({
       settings: appSettings,
-      chapters,
-      yearlyThemes,
-      visionGoals,
       lifeProfile,
       areaSettings,
       bodySettings,
-      bodyLogs,
       moneySettings,
+      scratchpad,
+      tasks,
+      habits,
+      focusSessions,
+      schedule,
+      notes,
+      moodRatings,
+      chapters,
+      countdowns,
+      bodyLogs,
+      journalDocs,
+      journalStats,
+      yearlyThemes,
+      visionGoals,
       moneyTransactions,
       moneySavingsGoals,
       moneySavingsEntries,
       moneyDues,
       moneyWishlist,
-      moodRatings,
-      countdowns,
-      journalDocs,
-      journalStats,
+    }),
+    [
+      appSettings,
+      lifeProfile,
+      areaSettings,
+      bodySettings,
+      moneySettings,
+      scratchpad,
       tasks,
-      schedule,
       habits,
       focusSessions,
+      schedule,
       notes,
-      scratchpad,
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      moodRatings,
+      chapters,
+      countdowns,
+      bodyLogs,
+      journalDocs,
+      journalStats,
+      yearlyThemes,
+      visionGoals,
+      moneyTransactions,
+      moneySavingsGoals,
+      moneySavingsEntries,
+      moneyDues,
+      moneyWishlist,
+    ]
+  );
+
+  const handleExportWorkspace = () => {
+    const now = new Date();
+    const serialized = serializeWorkspaceBackup(buildCurrentWorkspaceSnapshot(), now);
+    const blob = new Blob([serialized], {
       type: 'application/json',
     });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `cadence-backup-${getTodayKey()}.json`;
+    link.download = buildBackupFilename(getTodayKey());
     document.body.appendChild(link);
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+    const exportedIso = now.toISOString();
+    writeLastBackupAt(exportedIso, uid);
+    setLastBackupAt(exportedIso);
   };
+
+  const handlePreviewBackupFile = useCallback(
+    async (file: File): Promise<BackupParseResult> => {
+      if (file.size > MAX_BACKUP_FILE_BYTES) {
+        return {
+          ok: false,
+          error: `Backup file is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Maximum allowed size is ${Math.round(
+            MAX_BACKUP_FILE_BYTES / (1024 * 1024)
+          )} MB.`,
+        };
+      }
+      const text = await file.text();
+      const snapshot = buildCurrentWorkspaceSnapshot();
+      const singletonPresence = uid
+        ? {
+            settings: true,
+            lifeProfile: cloudProfiles.some((p) => p.id === 'default'),
+            areaSettings: cloudAreaSettings.some((a) => a.id === 'default'),
+            bodySettings: cloudBodySettings.some((b) => b.id === 'default'),
+            moneySettings: cloudMoneySettings.some((m) => m.id === 'default'),
+            scratchpad: Boolean(scratchpad && scratchpad.trim()),
+          }
+        : undefined;
+      return parseAndPreviewBackup(
+        { text, byteSize: file.size, fileName: file.name },
+        snapshot,
+        singletonPresence
+      );
+    },
+    [
+      buildCurrentWorkspaceSnapshot,
+      uid,
+      cloudProfiles,
+      cloudAreaSettings,
+      cloudBodySettings,
+      cloudMoneySettings,
+      scratchpad,
+    ]
+  );
+
+  const handleExecuteBackupImport = useCallback(
+    async (
+      preview: BackupImportPreview,
+      overwriteDuplicates: boolean,
+      onProgress: (progress: BackupImportProgress) => void
+    ): Promise<BackupImportSummary> => {
+      if (uid) {
+        return importWorkspaceBackupToFirestore(uid, preview, {
+          existingScratchpad: scratchpad,
+          overwriteDuplicates,
+          onProgress,
+          onApplyLocalAppSettings: (value, shouldApply) => {
+            if (shouldApply && value) {
+              setStoredSettings(validateAndMigrateSettings(value));
+            }
+          },
+        });
+      }
+
+      const totalOps = Math.max(1, preview.totals.valid);
+      onProgress({ phase: 'preparing', completedOps: 0, totalOps, percent: 15 });
+
+      const { nextWorkspace, summary } = applyBackupMergeToWorkspace(
+        buildCurrentWorkspaceSnapshot(),
+        preview,
+        overwriteDuplicates
+      );
+
+      onProgress({
+        phase: 'writing',
+        completedOps: Math.floor(totalOps * 0.7),
+        totalOps,
+        percent: 70,
+      });
+
+      setStoredSettings(validateAndMigrateSettings(nextWorkspace.settings));
+      setLocalLifeProfile(validateLifeProfile(nextWorkspace.lifeProfile));
+      setLocalAreaSettings(validateAreaSettings(nextWorkspace.areaSettings));
+      setLocalBodySettings(validateBodySettings(nextWorkspace.bodySettings));
+      setLocalMoneySettings(validateMoneySettings(nextWorkspace.moneySettings));
+      setLocalScratchpad(validateScratchpad(nextWorkspace.scratchpad));
+      setLocalTasks(migrateTasks(nextWorkspace.tasks));
+      setLocalHabits(validateAndMigrateHabits(nextWorkspace.habits));
+      setLocalFocusSessions(validateAndMigrateFocusSessions(nextWorkspace.focusSessions));
+      setLocalSchedule(validateAndMigrateSchedule(nextWorkspace.schedule));
+      setLocalNotes(validateAndMigrateNotes(nextWorkspace.notes));
+      setLocalMoodRatings(validateMoodRatings(nextWorkspace.moodRatings));
+      setLocalChapters(validateChapters(nextWorkspace.chapters));
+      setLocalCountdowns(validateCountdowns(nextWorkspace.countdowns));
+      setLocalBodyLogs(validateBodyLogs(nextWorkspace.bodyLogs));
+      setLocalJournalDocs(validateJournalDocs(nextWorkspace.journalDocs));
+      setLocalJournalStats(validateJournalStats(nextWorkspace.journalStats));
+      setLocalYearlyThemes(validateYearlyThemes(nextWorkspace.yearlyThemes));
+      setLocalVisionGoals(validateVisionGoals(nextWorkspace.visionGoals));
+      setLocalMoneyTransactions(validateMoneyTransactions(nextWorkspace.moneyTransactions));
+      setLocalMoneySavingsGoals(validateMoneySavingsGoals(nextWorkspace.moneySavingsGoals));
+      setLocalMoneySavingsEntries(validateMoneySavingsEntries(nextWorkspace.moneySavingsEntries));
+      setLocalMoneyDues(validateMoneyDues(nextWorkspace.moneyDues));
+      setLocalMoneyWishlist(validateMoneyWishlist(nextWorkspace.moneyWishlist));
+
+      onProgress({ phase: 'finalizing', completedOps: totalOps, totalOps, percent: 100 });
+      return summary;
+    },
+    [
+      uid,
+      scratchpad,
+      buildCurrentWorkspaceSnapshot,
+      setStoredSettings,
+      setLocalLifeProfile,
+      setLocalAreaSettings,
+      setLocalBodySettings,
+      setLocalMoneySettings,
+      setLocalScratchpad,
+      setLocalTasks,
+      setLocalHabits,
+      setLocalFocusSessions,
+      setLocalSchedule,
+      setLocalNotes,
+      setLocalMoodRatings,
+      setLocalChapters,
+      setLocalCountdowns,
+      setLocalBodyLogs,
+      setLocalJournalDocs,
+      setLocalJournalStats,
+      setLocalYearlyThemes,
+      setLocalVisionGoals,
+      setLocalMoneyTransactions,
+      setLocalMoneySavingsGoals,
+      setLocalMoneySavingsEntries,
+      setLocalMoneyDues,
+      setLocalMoneyWishlist,
+    ]
+  );
 
   const openNewTaskModal = () => {
     setEditingTask(null);
@@ -2924,6 +3233,7 @@ export default function App() {
                   areaSettings={areaSettings}
                   moodRatings={moodRatings}
                   countdowns={countdowns}
+                  plannerBlocks={plannerBlocks}
                   bodyLogs={bodyLogs}
                   journalStats={journalStats}
                   journalDocs={journalDocs}
@@ -2937,6 +3247,26 @@ export default function App() {
                   onNavigate={handleSelectView}
                   onOpenLifeChapters={handleOpenLifeChapters}
                   onOpenMonthlyReport={handleOpenMonthlyReport}
+                />
+              )}
+
+              {activeView === DashboardView.Planner && (
+                <PlannerView
+                  plannerBlocks={plannerBlocks}
+                  plannerTemplates={plannerTemplates}
+                  tasks={tasks}
+                  focusSessions={focusSessions}
+                  areaSettings={areaSettings}
+                  countdowns={countdowns}
+                  settings={appSettings}
+                  onCreateBlock={handleCreatePlannerBlock}
+                  onUpdateBlock={handleUpdatePlannerBlock}
+                  onDeleteBlock={handleDeletePlannerBlock}
+                  onApplyBlockBatch={handleApplyPlannerBlockBatch}
+                  onCreateTemplate={handleCreatePlannerTemplate}
+                  onUpdateTemplate={handleUpdatePlannerTemplate}
+                  onDeleteTemplate={handleDeletePlannerTemplate}
+                  onStartFocusFromBlock={handleStartFocusFromPlannerBlock}
                 />
               )}
 
@@ -3120,7 +3450,7 @@ export default function App() {
                 <FocusView
                   focusSessions={focusSessions}
                   defaultFocusMinutes={appSettings.defaultFocusMinutes}
-                  defaultFocusLabel={appSettings.defaultFocusLabel}
+                  defaultFocusLabel={focusPrefillLabel ?? appSettings.defaultFocusLabel}
                   style={appSettings.style}
                   reducedMotion={appSettings.reducedMotion}
                   onCompleteFocusSession={handleCompleteFocusSession}
@@ -3180,6 +3510,9 @@ export default function App() {
                   onResetSettings={handleResetSettings}
                   onResetWorkspace={handleResetWorkspace}
                   onExportWorkspace={handleExportWorkspace}
+                  lastBackupAt={lastBackupAt}
+                  onPreviewBackupFile={handlePreviewBackupFile}
+                  onImportBackup={handleExecuteBackupImport}
                   lifeProfile={lifeProfile}
                   areaSettings={areaSettings}
                   moneySettings={moneySettings}

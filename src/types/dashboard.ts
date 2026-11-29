@@ -1,5 +1,6 @@
 export enum DashboardView {
   Home = 'home',
+  Planner = 'planner',
   Tasks = 'tasks',
   Focus = 'focus',
   Habits = 'habits',
@@ -201,6 +202,9 @@ export interface AppSettings {
   autoRaiseHighDays: number;
   autoRaiseMediumDays: number;
   defaultDurationEstimateMinutes: number;
+  // Daily Planner window
+  plannerDayStart: string; // HH:MM (24h, default 06:00)
+  plannerDayEnd: string; // HH:MM (24h, default 23:00)
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -234,6 +238,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   autoRaiseHighDays: 1,
   autoRaiseMediumDays: 3,
   defaultDurationEstimateMinutes: 15,
+  plannerDayStart: '06:00',
+  plannerDayEnd: '23:00',
 };
 
 // Retained for backwards-compatible Firestore profile typing
@@ -688,5 +694,53 @@ export const DEFAULT_MONEY_SETTINGS: MoneySettings = {
   categoryBudgets: {},
   coolingOffDays: 14,
 };
+
+export type PlannerBlockType =
+  | 'Study'
+  | 'Break'
+  | 'Meal'
+  | 'Walk'
+  | 'Sleep/Rest'
+  | 'Other';
+
+export const PLANNER_BLOCK_TYPES: readonly PlannerBlockType[] = [
+  'Study',
+  'Break',
+  'Meal',
+  'Walk',
+  'Sleep/Rest',
+  'Other',
+] as const;
+
+export interface PlannerBlock {
+  id: string;
+  dateKey: string; // YYYY-MM-DD
+  title: string;
+  startTime: string; // HH:MM (00:00..23:45)
+  endTime: string; // HH:MM (00:15..24:00, strictly > startTime)
+  type: PlannerBlockType;
+  label?: string;
+  linkedTaskId?: string;
+  done: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface PlannerTemplateBlock {
+  title: string;
+  startTime: string; // HH:MM
+  endTime: string; // HH:MM
+  type: PlannerBlockType;
+  label?: string;
+  linkedTaskId?: string;
+}
+
+export interface PlannerTemplate {
+  id: string;
+  name: string;
+  blocks: PlannerTemplateBlock[];
+  createdAt?: string;
+  updatedAt?: string;
+}
 
 
