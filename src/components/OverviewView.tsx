@@ -15,7 +15,7 @@ import { GoogleSignInButton } from './GoogleSignInButton';
 import { TaskCheckButton } from './TaskCheckButton';
 import { EmptyStateIllustration } from './EmptyStateIllustration';
 import { ErrorBoundary } from './ErrorBoundary';
-import { AnimatedMetricValue, AuroraProgressRing } from './AuroraMetrics';
+import { AnimatedMetricValue } from './AuroraMetrics';
 import { useDoodleCelebratePulse, useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import { DoodleHeaderScene, DoodleSquiggle } from './DoodleKit';
 import { EditorialPrintSpread } from './EditorialPrintSpread';
@@ -214,7 +214,6 @@ export function OverviewView({
     setQuickTitle('');
   };
 
-  const isAurora = settings.style === 'aurora';
   const isDoodle = useIsDoodleTheme();
   const isEditorialStyle = settings.style === 'editorial-style';
   const isMotion3D = settings.style === 'motion-3d';
@@ -224,14 +223,8 @@ export function OverviewView({
     window.matchMedia &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const reducedMotionActive = settings.reducedMotion || prefersReducedMotion;
-  const animateAuroraMetrics = (isAurora || isMotion3D) && !reducedMotionActive;
+  const animateMetricValues = isMotion3D && !reducedMotionActive;
   const kpiTiltHandlers = getMotion3DTiltHandlers(isMotion3D && !reducedMotionActive);
-
-  const todayTaskProgress =
-    todayTasks.length > 0
-      ? (todayTasks.length - remainingTodayCount) / todayTasks.length
-      : 1;
-  const todayFocusGoalProgress = Math.min(1, todayFocusMinutes / 120);
 
   return (
     <div className="space-y-6">
@@ -300,20 +293,13 @@ export function OverviewView({
             </p>
             <div className="mt-2 flex items-baseline justify-between gap-2">
               <span className="editorial-kpi-value font-mono tabular-nums text-2xl font-semibold text-slate-900 dark:text-slate-100">
-                <AnimatedMetricValue value={remainingTodayCount} animate={animateAuroraMetrics} />
+                <AnimatedMetricValue value={remainingTodayCount} animate={animateMetricValues} />
               </span>
               <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                 of {todayTasks.length} scheduled
               </span>
             </div>
           </div>
-          {isAurora && (
-            <AuroraProgressRing
-              progress={todayTaskProgress}
-              animate={animateAuroraMetrics}
-              label={`Today's tasks completion ${Math.round(todayTaskProgress * 100)}%`}
-            />
-          )}
         </div>
 
         <div className="aurora-kpi-card p-5 flex items-start justify-between gap-3" {...kpiTiltHandlers}>
@@ -326,7 +312,7 @@ export function OverviewView({
                 <AnimatedMetricValue
                   value={completionRate}
                   suffix="%"
-                  animate={animateAuroraMetrics}
+                  animate={animateMetricValues}
                 />
               </span>
               <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
@@ -334,13 +320,6 @@ export function OverviewView({
               </span>
             </div>
           </div>
-          {isAurora && (
-            <AuroraProgressRing
-              progress={completionRate / 100}
-              animate={animateAuroraMetrics}
-              label={`Overall task completion ${completionRate}%`}
-            />
-          )}
         </div>
 
         <div className="aurora-kpi-card p-5 flex items-start justify-between gap-3" {...kpiTiltHandlers}>
@@ -354,7 +333,7 @@ export function OverviewView({
                   value={todayFocusMinutes / 60}
                   decimals={1}
                   suffix="h"
-                  animate={animateAuroraMetrics}
+                  animate={animateMetricValues}
                 />
               </span>
               <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
@@ -362,13 +341,6 @@ export function OverviewView({
               </span>
             </div>
           </div>
-          {isAurora && (
-            <AuroraProgressRing
-              progress={todayFocusGoalProgress}
-              animate={animateAuroraMetrics}
-              label={`Daily focus goal ${Math.round(todayFocusGoalProgress * 100)}%`}
-            />
-          )}
         </div>
 
         <div className="aurora-kpi-card p-5 flex items-start justify-between gap-3" {...kpiTiltHandlers}>
@@ -381,7 +353,7 @@ export function OverviewView({
                 <AnimatedMetricValue
                   value={habitConsistency}
                   suffix="%"
-                  animate={animateAuroraMetrics}
+                  animate={animateMetricValues}
                 />
               </span>
               <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
@@ -389,13 +361,6 @@ export function OverviewView({
               </span>
             </div>
           </div>
-          {isAurora && (
-            <AuroraProgressRing
-              progress={habitConsistency / 100}
-              animate={animateAuroraMetrics}
-              label={`Weekly habit pace ${habitConsistency}%`}
-            />
-          )}
         </div>
       </section>
 

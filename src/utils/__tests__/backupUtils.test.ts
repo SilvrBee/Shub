@@ -718,6 +718,42 @@ describe('backupUtils merge and overwrite behavior', () => {
     expect(nextWorkspace.habits).toHaveLength(1);
     expect(nextWorkspace.moneySavingsGoals).toHaveLength(1);
   });
+
+  it('silently falls back removed styles in imported backup settings to classic', () => {
+    const existing = createPopulatedSnapshot();
+    const removedStyles = [
+      'editorial',
+      'editorial-atelier',
+      'aurora',
+      'aurora-glass',
+      'minimalism',
+      'bento',
+      'swiss',
+      'retro',
+    ];
+
+    for (const removedStyle of removedStyles) {
+      const backup = {
+        schemaVersion: 1,
+        exportedAt: '2026-11-29T12:00:00.000Z',
+        settings: {
+          ...DEFAULT_APP_SETTINGS,
+          style: removedStyle,
+        },
+      };
+
+      const parsed = parseAndPreviewBackup(JSON.stringify(backup), existing);
+      expect(parsed.ok, `Expected backup with style "${removedStyle}" to parse`).toBe(true);
+      if (!parsed.ok) continue;
+
+      const settingsPreview = parsed.preview.singletons.find((s) => s.key === 'settings');
+      expect(settingsPreview?.valid).toBe(true);
+      expect((settingsPreview?.value as { style?: string } | undefined)?.style).toBe('classic');
+
+      const { nextWorkspace } = applyBackupMergeToWorkspace(existing, parsed.preview, true);
+      expect(nextWorkspace.settings.style).toBe('classic');
+    }
+  });
 });
 
 describe('backupUtils reminder nudge status', () => {

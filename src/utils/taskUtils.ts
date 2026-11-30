@@ -249,22 +249,14 @@ export function migrateTasks(items: unknown): TaskItem[] {
 
 export function validateAndMigrateSettings(raw: unknown): AppSettings {
   const rec = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  let styleRaw = typeof rec.style === 'string' ? rec.style : DEFAULT_APP_SETTINGS.style;
-  if (styleRaw === 'editorial-atelier') styleRaw = 'editorial';
-  if (styleRaw === 'aurora-glass') styleRaw = 'aurora';
+  const styleRaw = typeof rec.style === 'string' ? rec.style : DEFAULT_APP_SETTINGS.style;
   const validStyles = new Set<string>([
     'classic',
-    'editorial',
-    'aurora',
     'celestial',
     'doodle',
-    'minimalism',
-    'bento',
     'editorial-style',
     'brutalism',
-    'swiss',
     'motion-3d',
-    'retro',
   ]);
   const style: AppStyleId = validStyles.has(styleRaw) ? (styleRaw as AppStyleId) : 'classic';
 

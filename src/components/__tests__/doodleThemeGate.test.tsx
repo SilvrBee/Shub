@@ -88,9 +88,10 @@ const NON_DOODLE_STYLES: AppStyleId[] = STYLE_DEFINITIONS.map((s) => s.id).filte
 );
 const PRIMARY_NON_DOODLE_STYLES: AppStyleId[] = [
   'classic',
-  'editorial',
-  'aurora',
   'celestial',
+  'editorial-style',
+  'brutalism',
+  'motion-3d',
 ];
 
 const EMPTY_KINDS: EmptyIllustrationKind[] = [

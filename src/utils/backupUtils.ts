@@ -1968,9 +1968,12 @@ function validateStrictAppSettings(raw: unknown): ValidationResult<AppSettings> 
   if (typeof raw.colorMode !== 'string' || !VALID_COLOR_MODES.has(raw.colorMode)) {
     return { valid: false, reason: 'Invalid colorMode' };
   }
-  if (typeof raw.style !== 'string' || !VALID_STYLES.has(raw.style as AppStyleId)) {
+  if (typeof raw.style !== 'string') {
     return { valid: false, reason: 'Invalid style' };
   }
+  const safeStyle: AppStyleId = VALID_STYLES.has(raw.style)
+    ? (raw.style as AppStyleId)
+    : 'classic';
   if (typeof raw.theme !== 'string' || !VALID_THEMES.has(raw.theme)) {
     return { valid: false, reason: 'Invalid theme' };
   }
@@ -2093,7 +2096,7 @@ function validateStrictAppSettings(raw: unknown): ValidationResult<AppSettings> 
     valid: true,
     value: {
       colorMode: raw.colorMode as ColorMode,
-      style: raw.style as AppStyleId,
+      style: safeStyle,
       theme: raw.theme as AppThemeId,
       highContrast: raw.highContrast as boolean,
       density: raw.density as LayoutDensity,

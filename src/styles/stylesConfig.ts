@@ -20,17 +20,11 @@ export interface StyleDefinition {
     displayFont: string;
     effect:
       | 'crisp'
-      | 'editorial'
-      | 'glass'
       | 'celestial'
       | 'doodle'
-      | 'minimal'
-      | 'bento'
       | 'magazine'
       | 'brutalism'
-      | 'swiss'
-      | 'motion-3d'
-      | 'retro';
+      | 'motion-3d';
   };
 }
 
@@ -52,44 +46,6 @@ export const STYLE_DEFINITIONS: readonly StyleDefinition[] = [
       radius: '8px',
       displayFont: '"Plus Jakarta Sans", sans-serif',
       effect: 'crisp',
-    },
-  },
-  {
-    id: 'editorial',
-    name: 'Editorial Atelier',
-    description: 'Warm paper surfaces, Fraunces serif display, hairline rules, and tactile grain',
-    supportedModes: ['light', 'dark'],
-    preview: {
-      canvasLight: '#fbf9f5',
-      canvasDark: '#141210',
-      sidebarLight: '#f5f1ea',
-      sidebarDark: '#191714',
-      cardLight: 'transparent',
-      cardDark: 'transparent',
-      borderLight: '#dcd5c9',
-      borderDark: '#302c27',
-      radius: '0px',
-      displayFont: '"Fraunces", Georgia, serif',
-      effect: 'editorial',
-    },
-  },
-  {
-    id: 'aurora',
-    name: 'Aurora Glass',
-    description: 'Deep midnight frosted glass, animated aurora mesh, gradient borders, and luminous Fraunces type',
-    supportedModes: ['dark'],
-    preview: {
-      canvasLight: '#040711',
-      canvasDark: '#040711',
-      sidebarLight: 'rgba(10, 16, 32, 0.78)',
-      sidebarDark: 'rgba(10, 16, 32, 0.78)',
-      cardLight: 'rgba(12, 19, 38, 0.72)',
-      cardDark: 'rgba(12, 19, 38, 0.72)',
-      borderLight: 'rgba(148, 163, 184, 0.24)',
-      borderDark: 'rgba(148, 163, 184, 0.24)',
-      radius: '12px',
-      displayFont: '"Fraunces", Georgia, serif',
-      effect: 'glass',
     },
   },
   {
@@ -131,44 +87,6 @@ export const STYLE_DEFINITIONS: readonly StyleDefinition[] = [
     },
   },
   {
-    id: 'minimalism',
-    name: 'Minimalism',
-    description: 'Ample negative space, limited colors, and clean typography to keep focus on core content and usability',
-    supportedModes: ['light', 'dark'],
-    preview: {
-      canvasLight: '#ffffff',
-      canvasDark: '#0b0b0c',
-      sidebarLight: '#ffffff',
-      sidebarDark: '#0b0b0c',
-      cardLight: '#ffffff',
-      cardDark: '#101013',
-      borderLight: '#e4e4e7',
-      borderDark: '#232327',
-      radius: '4px',
-      displayFont: '"Manrope", sans-serif',
-      effect: 'minimal',
-    },
-  },
-  {
-    id: 'bento',
-    name: 'Bento Grid',
-    description: 'Modular rounded compartments on a soft tray, tight uniform gutters, and Outfit geometric type',
-    supportedModes: ['light', 'dark'],
-    preview: {
-      canvasLight: '#eff1f5',
-      canvasDark: '#090b10',
-      sidebarLight: '#f8f9fb',
-      sidebarDark: '#0d1017',
-      cardLight: '#ffffff',
-      cardDark: '#131620',
-      borderLight: '#dfe3ec',
-      borderDark: '#232838',
-      radius: '12px',
-      displayFont: '"Outfit", sans-serif',
-      effect: 'bento',
-    },
-  },
-  {
     id: 'editorial-style',
     name: 'Editorial Style',
     description: 'Print magazine and broadsheet hierarchy with Playfair Display type, large feature visuals, and expressive layouts',
@@ -207,25 +125,6 @@ export const STYLE_DEFINITIONS: readonly StyleDefinition[] = [
     },
   },
   {
-    id: 'swiss',
-    name: 'Swiss Style',
-    description: 'International Typographic Style with strict modular grids, crisp sans-serif type, and objective alignment',
-    supportedModes: ['light', 'dark'],
-    preview: {
-      canvasLight: '#f6f6f4',
-      canvasDark: '#0d0d0e',
-      sidebarLight: '#ffffff',
-      sidebarDark: '#111113',
-      cardLight: '#ffffff',
-      cardDark: '#141416',
-      borderLight: '#111111',
-      borderDark: '#e4e4e0',
-      radius: '0px',
-      displayFont: '"Plus Jakarta Sans", sans-serif',
-      effect: 'swiss',
-    },
-  },
-  {
     id: 'motion-3d',
     name: '3D & Interactive / Motion',
     description: 'Interactive 3D spatial backdrop, pointer-tilted metric surfaces, scroll depth reveals, and spring micro-interactions',
@@ -242,25 +141,6 @@ export const STYLE_DEFINITIONS: readonly StyleDefinition[] = [
       radius: '14px',
       displayFont: '"Outfit", sans-serif',
       effect: 'motion-3d',
-    },
-  },
-  {
-    id: 'retro',
-    name: 'Retro & Nostalgic (Y2K)',
-    description: 'Late-1990s/2000s beveled chrome windows, glossy aqua controls, subtle CRT scanline grain, and Chakra Petch type',
-    supportedModes: ['light', 'dark'],
-    preview: {
-      canvasLight: '#d9e2ec',
-      canvasDark: '#0d111a',
-      sidebarLight: '#eef2f7',
-      sidebarDark: '#131926',
-      cardLight: '#f4f7fb',
-      cardDark: '#151c2c',
-      borderLight: '#7b8ba1',
-      borderDark: '#33415c',
-      radius: '6px',
-      displayFont: '"Chakra Petch", sans-serif',
-      effect: 'retro',
     },
   },
 ];

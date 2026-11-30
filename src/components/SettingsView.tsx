@@ -569,40 +569,22 @@ export function SettingsView({
                 const textPrimary = previewDark ? '#f1f5f9' : '#0f172a';
                 const textMuted = previewDark ? 'rgba(148,163,184,0.45)' : 'rgba(100,116,139,0.45)';
                 const modeLabel = formatSupportedModesLabel(styleDef.supportedModes);
-                const isMinimal = p.effect === 'minimal';
-                const isBento = p.effect === 'bento';
                 const isMagazine = p.effect === 'magazine';
                 const isBrutal = p.effect === 'brutalism';
-                const isSwiss = p.effect === 'swiss';
                 const isMotion3D = p.effect === 'motion-3d';
-                const isRetro = p.effect === 'retro';
-                const previewAccent = isMinimal
-                  ? previewDark
-                    ? '#e4e4e7'
-                    : '#18181b'
-                  : activeTheme.accentHex;
+                const previewAccent = activeTheme.accentHex;
 
                 let backdropBg = 'none';
-                if (p.effect === 'glass') {
-                  backdropBg = `radial-gradient(120px circle at 20% 15%, ${activeTheme.accentHex}33, transparent 70%), radial-gradient(110px circle at 85% 85%, ${activeTheme.accentHex}26, transparent 70%)`;
-                } else if (p.effect === 'celestial') {
+                if (p.effect === 'celestial') {
                   backdropBg = `radial-gradient(1.5px 1.5px at 22% 24%, rgba(255,255,255,0.65), transparent), radial-gradient(1px 1px at 78% 20%, rgba(255,255,255,0.5), transparent), radial-gradient(1.5px 1.5px at 66% 74%, ${activeTheme.accentHex}aa, transparent), radial-gradient(140px circle at 80% 12%, ${activeTheme.accentHex}2b, transparent 70%)`;
-                } else if (p.effect === 'editorial') {
-                  backdropBg = `linear-gradient(180deg, ${activeTheme.accentHex}0d 0%, transparent 65%)`;
                 } else if (p.effect === 'magazine') {
                   backdropBg = `linear-gradient(180deg, ${activeTheme.accentHex}10 0%, transparent 55%)`;
                 } else if (p.effect === 'doodle') {
                   backdropBg = `radial-gradient(4px circle at 88% 22%, #fbbc04, transparent), radial-gradient(3px circle at 76% 78%, #fb7185, transparent), linear-gradient(135deg, ${activeTheme.accentHex}14 0%, transparent 70%)`;
-                } else if (isBento) {
-                  backdropBg = `radial-gradient(${previewDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)'} 1px, transparent 1px)`;
                 } else if (isBrutal) {
                   backdropBg = `linear-gradient(to right, ${previewDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)'} 1px, transparent 1px), linear-gradient(to bottom, ${previewDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)'} 1px, transparent 1px)`;
-                } else if (isSwiss) {
-                  backdropBg = `linear-gradient(to right, ${previewDark ? 'rgba(255,255,255,0.06)' : 'rgba(17,17,17,0.055)'} 1px, transparent 1px), linear-gradient(to bottom, ${previewDark ? 'rgba(255,255,255,0.06)' : 'rgba(17,17,17,0.055)'} 1px, transparent 1px)`;
                 } else if (isMotion3D) {
                   backdropBg = `radial-gradient(110px circle at 82% 22%, ${activeTheme.accentHex}2a, transparent 70%), linear-gradient(160deg, transparent 55%, ${activeTheme.accentHex}14 100%)`;
-                } else if (isRetro) {
-                  backdropBg = `repeating-linear-gradient(0deg, ${previewDark ? 'rgba(255,255,255,0.035)' : 'rgba(15,23,42,0.035)'} 0px, ${previewDark ? 'rgba(255,255,255,0.035)' : 'rgba(15,23,42,0.035)'} 1px, transparent 1px, transparent 3px)`;
                 }
 
                 return (
@@ -627,14 +609,8 @@ export function SettingsView({
                       style={{
                         backgroundColor: canvasBg,
                         backgroundImage: backdropBg,
-                        backgroundSize: isBento
-                          ? '10px 10px'
-                          : isBrutal
-                            ? '12px 12px'
-                            : isSwiss
-                              ? '16px 16px'
-                              : undefined,
-                        borderColor: isSwiss ? (previewDark ? '#323236' : '#d4d4cf') : borderColor,
+                        backgroundSize: isBrutal ? '12px 12px' : undefined,
+                        borderColor,
                         borderRadius: p.radius,
                         borderWidth: isBrutal || p.effect === 'doodle' ? '2px' : '1px',
                         boxShadow:
@@ -664,95 +640,17 @@ export function SettingsView({
                         <div
                           className="h-2 w-7"
                           style={{
-                            backgroundColor: isMinimal ? textMuted : isBrutal ? '#5ce1e6' : activeTheme.accentHex,
-                            borderRadius:
-                              isBrutal || isSwiss
-                                ? '0px'
-                                : p.radius === '12px'
-                                  ? '6px'
-                                  : p.radius === '3px'
-                                    ? '2px'
-                                    : '4px',
+                            backgroundColor: isBrutal ? '#5ce1e6' : activeTheme.accentHex,
+                            borderRadius: isBrutal
+                              ? '0px'
+                              : p.radius === '12px'
+                                ? '6px'
+                                : '4px',
                           }}
                         />
                       </div>
 
-                      {isRetro ? (
-                        <div className="p-2 flex-1 flex flex-col justify-between gap-1.5 min-w-0">
-                          <div
-                            className="border overflow-hidden"
-                            style={{
-                              backgroundColor: cardBg,
-                              borderColor,
-                              borderRadius: '5px',
-                              boxShadow: previewDark
-                                ? 'inset 1px 1px 0 rgba(148,163,184,0.2)'
-                                : 'inset 1px 1px 0 rgba(255,255,255,0.95)',
-                            }}
-                          >
-                            <div
-                              className="px-2 py-0.5 flex items-center justify-between border-b"
-                              style={{
-                                borderColor,
-                                background: previewDark
-                                  ? 'linear-gradient(180deg, #1d273d 0%, #151d2e 100%)'
-                                  : 'linear-gradient(180deg, #ffffff 0%, #dde6f2 100%)',
-                              }}
-                            >
-                              <span
-                                className="text-[10px] font-bold leading-none"
-                                style={{ fontFamily: p.displayFont, color: textPrimary }}
-                              >
-                                Aa Y2K
-                              </span>
-                              <div className="flex items-center gap-0.5">
-                                <span
-                                  className="w-1.5 h-1.5 rounded-full"
-                                  style={{ backgroundColor: activeTheme.accentHex }}
-                                />
-                                <span
-                                  className="w-1.5 h-1.5 rounded-full"
-                                  style={{ backgroundColor: textMuted }}
-                                />
-                              </div>
-                            </div>
-                            <div className="p-1.5 grid grid-cols-2 gap-1.5">
-                              <div
-                                className="p-1 border"
-                                style={{
-                                  borderColor,
-                                  borderRadius: '3px',
-                                  boxShadow: `inset 0 2px 0 0 ${activeTheme.accentHex}`,
-                                }}
-                              >
-                                <div className="h-1 w-5 mb-1" style={{ backgroundColor: textMuted }} />
-                                <div className="h-1.5 w-7" style={{ backgroundColor: textPrimary }} />
-                              </div>
-                              <div
-                                className="p-1 border"
-                                style={{
-                                  borderColor,
-                                  borderRadius: '3px',
-                                }}
-                              >
-                                <div className="h-1 w-6 mb-1" style={{ backgroundColor: textMuted }} />
-                                <div className="h-1.5 w-5" style={{ backgroundColor: textPrimary }} />
-                              </div>
-                            </div>
-                          </div>
-                          <div
-                            className="h-3 w-16 rounded-xs flex items-center px-1.5"
-                            style={{
-                              backgroundColor: activeTheme.accentHex,
-                              backgroundImage:
-                                'linear-gradient(180deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.06) 50%, rgba(0,0,0,0.12) 100%)',
-                              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.5)',
-                            }}
-                          >
-                            <div className="h-1 w-8 rounded-full bg-white/90" />
-                          </div>
-                        </div>
-                      ) : isMotion3D ? (
+                      {isMotion3D ? (
                         <div className="p-2 flex-1 flex flex-col justify-between gap-1.5 min-w-0">
                           <div className="flex items-center justify-between gap-2">
                             <div
@@ -812,62 +710,6 @@ export function SettingsView({
                             >
                               <div className="h-1 w-6 rounded-full" style={{ backgroundColor: textMuted }} />
                               <div className="h-1.5 w-6 rounded-xs" style={{ backgroundColor: textPrimary }} />
-                            </div>
-                          </div>
-                        </div>
-                      ) : isSwiss ? (
-                        <div className="p-2 flex-1 flex flex-col justify-between gap-1.5 min-w-0">
-                          <div
-                            className="px-2 py-1 flex items-center justify-between"
-                            style={{
-                              backgroundColor: cardBg,
-                              border: `1px solid ${previewDark ? '#2c2c30' : '#d4d4cf'}`,
-                              borderTop: `2.5px solid ${textPrimary}`,
-                            }}
-                          >
-                            <span
-                              className="text-[10px] font-extrabold tracking-tight leading-none"
-                              style={{ fontFamily: p.displayFont, color: textPrimary }}
-                            >
-                              Aa Grid
-                            </span>
-                            <span
-                              className="text-[8px] font-mono font-semibold"
-                              style={{ color: activeTheme.accentHex }}
-                            >
-                              01
-                            </span>
-                          </div>
-                          <div
-                            className="grid grid-cols-3 flex-1"
-                            style={{
-                              backgroundColor: cardBg,
-                              borderTop: `2px solid ${textPrimary}`,
-                              borderBottom: `2px solid ${textPrimary}`,
-                              borderLeft: `1px solid ${previewDark ? '#2c2c30' : '#d4d4cf'}`,
-                              borderRight: `1px solid ${previewDark ? '#2c2c30' : '#d4d4cf'}`,
-                            }}
-                          >
-                            <div
-                              className="p-1.5 flex flex-col justify-between border-r"
-                              style={{
-                                borderColor: previewDark ? '#2c2c30' : '#d4d4cf',
-                                boxShadow: `inset 0 2px 0 0 ${activeTheme.accentHex}`,
-                              }}
-                            >
-                              <div className="h-1 w-4" style={{ backgroundColor: textMuted }} />
-                              <div className="h-2 w-6" style={{ backgroundColor: textPrimary }} />
-                            </div>
-                            <div
-                              className="p-1.5 flex flex-col justify-between border-r"
-                              style={{ borderColor: previewDark ? '#2c2c30' : '#d4d4cf' }}
-                            >
-                              <div className="h-1 w-5" style={{ backgroundColor: textMuted }} />
-                              <div className="h-2 w-5" style={{ backgroundColor: textPrimary }} />
-                            </div>
-                            <div className="p-1.5 flex flex-col justify-between">
-                              <div className="h-1 w-4" style={{ backgroundColor: textMuted }} />
-                              <div className="h-2 w-6" style={{ backgroundColor: textPrimary }} />
                             </div>
                           </div>
                         </div>
@@ -954,65 +796,8 @@ export function SettingsView({
                             </div>
                           </div>
                         </div>
-                      ) : isBento ? (
-                        <div className="p-2 flex-1 grid grid-cols-12 grid-rows-2 gap-1.5 min-w-0">
-                          <div
-                            className="col-span-7 row-span-1 border px-2 py-1 flex items-center justify-between"
-                            style={{
-                              backgroundColor: cardBg,
-                              borderColor,
-                              borderRadius: '8px',
-                            }}
-                          >
-                            <span
-                              className="text-[10px] font-semibold leading-none"
-                              style={{ fontFamily: p.displayFont, color: textPrimary }}
-                            >
-                              Aa Cadence
-                            </span>
-                            <span
-                              className="w-1.5 h-1.5 rounded-full"
-                              style={{ backgroundColor: activeTheme.accentHex }}
-                            />
-                          </div>
-                          <div
-                            className="col-span-5 row-span-2 border p-1.5 flex flex-col justify-between"
-                            style={{
-                              backgroundColor: cardBg,
-                              borderColor,
-                              borderRadius: '8px',
-                              backgroundImage: `linear-gradient(155deg, ${activeTheme.accentHex}18 0%, transparent 75%)`,
-                            }}
-                          >
-                            <div className="h-1 w-6 rounded-xs" style={{ backgroundColor: textMuted }} />
-                            <div
-                              className="h-2.5 w-8 rounded-xs"
-                              style={{ backgroundColor: activeTheme.accentHex, opacity: 0.85 }}
-                            />
-                          </div>
-                          <div
-                            className="col-span-3 row-span-1 border p-1 flex flex-col justify-center gap-1"
-                            style={{
-                              backgroundColor: cardBg,
-                              borderColor,
-                              borderRadius: '8px',
-                            }}
-                          >
-                            <div className="h-1 w-5 rounded-xs" style={{ backgroundColor: textMuted }} />
-                          </div>
-                          <div
-                            className="col-span-4 row-span-1 border p-1 flex flex-col justify-center gap-1"
-                            style={{
-                              backgroundColor: cardBg,
-                              borderColor,
-                              borderRadius: '8px',
-                            }}
-                          >
-                            <div className="h-1 w-7 rounded-xs" style={{ backgroundColor: textMuted }} />
-                          </div>
-                        </div>
                       ) : (
-                        <div className={`${isMinimal ? 'p-3.5 gap-2.5' : 'p-2.5 gap-2'} flex-1 flex flex-col min-w-0`}>
+                        <div className="p-2.5 gap-2 flex-1 flex flex-col min-w-0">
                           <div className="flex items-center justify-between">
                             <span
                               className="text-[11px] font-semibold leading-none"
@@ -1025,7 +810,7 @@ export function SettingsView({
                               style={{ backgroundColor: activeTheme.accentHex }}
                             />
                           </div>
-                          <div className={`grid grid-cols-2 ${isMinimal ? 'gap-2.5' : 'gap-1.5'} flex-1`}>
+                          <div className="grid grid-cols-2 gap-1.5 flex-1">
                             <div
                               className="border p-1.5 flex flex-col justify-between"
                               style={{
@@ -1037,7 +822,7 @@ export function SettingsView({
                               <div className="h-1 w-8 rounded-xs" style={{ backgroundColor: textMuted }} />
                               <div
                                 className="h-2 w-10 rounded-xs"
-                                style={{ backgroundColor: previewAccent, opacity: isMinimal ? 0.85 : 0.75 }}
+                                style={{ backgroundColor: previewAccent, opacity: 0.75 }}
                               />
                             </div>
                             <div

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface AnimatedMetricValueProps {
   value: number;
@@ -55,80 +55,5 @@ export function AnimatedMetricValue({
       {formatted}
       {suffix}
     </>
-  );
-}
-
-interface AuroraProgressRingProps {
-  progress: number; // 0 to 1
-  animate: boolean;
-  label?: string;
-}
-
-export function AuroraProgressRing({
-  progress,
-  animate,
-  label,
-}: AuroraProgressRingProps) {
-  const gradientId = useId();
-  const clamped = Math.max(0, Math.min(1, progress));
-  const [currentProgress, setCurrentProgress] = useState<number>(() =>
-    animate ? 0 : clamped
-  );
-
-  useEffect(() => {
-    if (!animate) {
-      setCurrentProgress(clamped);
-      return;
-    }
-    const raf = window.requestAnimationFrame(() => {
-      setCurrentProgress(clamped);
-    });
-    return () => window.cancelAnimationFrame(raf);
-  }, [clamped, animate]);
-
-  const size = 42;
-  const strokeWidth = 3.25;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference * (1 - currentProgress);
-
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox={`0 0 ${size} ${size}`}
-      aria-hidden={label ? undefined : true}
-      aria-label={label}
-      className="shrink-0 -rotate-90"
-    >
-      <defs>
-        <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" style={{ stopColor: 'var(--color-blue-300)' }} />
-          <stop offset="100%" style={{ stopColor: 'var(--color-blue-500)' }} />
-        </linearGradient>
-      </defs>
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={radius}
-        fill="none"
-        stroke="rgba(148, 163, 184, 0.18)"
-        strokeWidth={strokeWidth}
-      />
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={radius}
-        fill="none"
-        stroke={`url(#${gradientId})`}
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        strokeDasharray={circumference}
-        strokeDashoffset={dashOffset}
-        style={{
-          transition: animate ? 'stroke-dashoffset 760ms cubic-bezier(0.16, 1, 0.3, 1)' : 'none',
-        }}
-      />
-    </svg>
   );
 }

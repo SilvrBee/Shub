@@ -307,7 +307,7 @@ describe('taskUtils — corrupted and legacy stored data recovery', () => {
 
   it('validates and recovers corrupted settings and workspace collections', () => {
     const safeSettings = validateAndMigrateSettings({
-      style: 'editorial-atelier', // legacy alias
+      style: 'editorial-atelier', // removed legacy alias -> classic
       colorMode: 'neon', // invalid
       defaultReminderOffset: '999', // invalid
       morningReminderTime: '99:00', // invalid
@@ -317,14 +317,21 @@ describe('taskUtils — corrupted and legacy stored data recovery', () => {
       categories: 'corrupt',
     });
 
-    expect(safeSettings.style).toBe('editorial');
-    expect(validateAndMigrateSettings({ style: 'minimalism' }).style).toBe('minimalism');
-    expect(validateAndMigrateSettings({ style: 'bento' }).style).toBe('bento');
+    expect(safeSettings.style).toBe('classic');
+    expect(validateAndMigrateSettings({ style: 'classic' }).style).toBe('classic');
+    expect(validateAndMigrateSettings({ style: 'celestial' }).style).toBe('celestial');
+    expect(validateAndMigrateSettings({ style: 'doodle' }).style).toBe('doodle');
     expect(validateAndMigrateSettings({ style: 'editorial-style' }).style).toBe('editorial-style');
     expect(validateAndMigrateSettings({ style: 'brutalism' }).style).toBe('brutalism');
-    expect(validateAndMigrateSettings({ style: 'swiss' }).style).toBe('swiss');
     expect(validateAndMigrateSettings({ style: 'motion-3d' }).style).toBe('motion-3d');
-    expect(validateAndMigrateSettings({ style: 'retro' }).style).toBe('retro');
+    // Removed styles silently fall back to classic
+    expect(validateAndMigrateSettings({ style: 'editorial' }).style).toBe('classic');
+    expect(validateAndMigrateSettings({ style: 'aurora' }).style).toBe('classic');
+    expect(validateAndMigrateSettings({ style: 'aurora-glass' }).style).toBe('classic');
+    expect(validateAndMigrateSettings({ style: 'minimalism' }).style).toBe('classic');
+    expect(validateAndMigrateSettings({ style: 'bento' }).style).toBe('classic');
+    expect(validateAndMigrateSettings({ style: 'swiss' }).style).toBe('classic');
+    expect(validateAndMigrateSettings({ style: 'retro' }).style).toBe('classic');
     expect(safeSettings.colorMode).toBe(DEFAULT_APP_SETTINGS.colorMode);
     expect(safeSettings.defaultReminderOffset).toBe('30');
     expect(safeSettings.morningReminderTime).toBe('09:00');
