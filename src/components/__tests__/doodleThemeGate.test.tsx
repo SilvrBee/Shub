@@ -709,6 +709,29 @@ describe('doodle theme gating', () => {
       expect(runningStopwatchHtml).toContain('Stop &amp; Complete');
       expect(runningStopwatchHtml).toContain('Give up');
 
+      const idleClassicHtml = renderToStaticMarkup(
+        <FocusView
+          focusSessions={[]}
+          style="classic"
+          onCompleteFocusSession={noop}
+        />
+      );
+      expect(idleClassicHtml).toContain('Start Focus (25m)');
+      expect(idleClassicHtml).toContain('Session Log');
+      expect(idleClassicHtml).toContain('7-Day Stats');
+      expect(idleClassicHtml).toContain('Forest');
+      expect(idleClassicHtml).not.toContain('Pause');
+
+      const idleCelestialHtml = renderToStaticMarkup(
+        <FocusView
+          focusSessions={[]}
+          style="celestial"
+          onCompleteFocusSession={noop}
+        />
+      );
+      expect(idleCelestialHtml).toContain('celestial-orb-stage');
+      expect(idleCelestialHtml).not.toContain('Pause');
+
       const homeHtml = renderToStaticMarkup(
         <HomeView
           tasks={[]}

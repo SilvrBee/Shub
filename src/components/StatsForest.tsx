@@ -38,6 +38,7 @@ import { EmptyStateIllustration } from './EmptyStateIllustration';
 interface StatsForestProps {
   focusSessions: FocusSession[];
   reducedMotion?: boolean;
+  embedded?: boolean;
 }
 
 interface PerimeterStone {
@@ -163,6 +164,7 @@ function FallbackForestSvg({
 export function StatsForest({
   focusSessions,
   reducedMotion = false,
+  embedded = false,
 }: StatsForestProps) {
   const [periodMode, setPeriodMode] = useState<ForestPeriodMode>('month');
   const [periodKey, setPeriodKey] = useState<string>(() =>
@@ -739,7 +741,11 @@ export function StatsForest({
   return (
     <section
       aria-label="Forest"
-      className="editorial-rise editorial-rise-3 cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5"
+      className={
+        embedded
+          ? 'space-y-4'
+          : 'editorial-rise editorial-rise-3 cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5'
+      }
     >
       {/* Header & Controls */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
