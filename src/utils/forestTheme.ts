@@ -1,26 +1,38 @@
-import * as THREE from 'three';
 import { ForestSpeciesId } from './forestUtils';
 
 export interface SpeciesPalette {
   bark: string;
+  barkDark: string;
   canopy: string;
+  canopyLight: string;
+  canopyDark: string;
   accent: string;
 }
 
 export interface ForestThemePalette {
   isDoodle: boolean;
   isDark: boolean;
-  backgroundHex: string;
-  fogHex: string;
+  skyTopHex: string;
+  skyBottomHex: string;
   groundTopHex: string;
+  groundMidHex: string;
   groundRimHex: string;
+  groundRimDarkHex: string;
+  stoneHex: string;
+  stoneDarkHex: string;
   ringAccentHex: string;
   inkOutlineHex: string;
-  keyLightHex: string;
-  hemiSkyHex: string;
-  hemiGroundHex: string;
+  shadowRgba: string;
+  ambientShadowRgba: string;
+  moteColorRgba: string;
   wilted: SpeciesPalette;
   species: Record<ForestSpeciesId, SpeciesPalette>;
+}
+
+interface RgbColor {
+  r: number;
+  g: number;
+  b: number;
 }
 
 let cachedCanvasCtx: CanvasRenderingContext2D | null | undefined;
@@ -42,13 +54,47 @@ function getColorResolverCtx(): CanvasRenderingContext2D | null {
   return cachedCanvasCtx;
 }
 
-function cssColorToThreeColor(rawCss: string, fallbackHex: string): THREE.Color {
-  const trimmed = rawCss.trim();
-  if (!trimmed) return new THREE.Color(fallbackHex);
+function clampByte(n: number): number {
+  return Math.max(0, Math.min(255, Math.round(n)));
+}
 
-  // Fast path for plain hex or rgb strings
-  if (/^#[0-9a-f]{3,8}$/i.test(trimmed)) {
-    return new THREE.Color(trimmed.slice(0, 7));
+function parseHexColor(hex: string): RgbColor | null {
+  const clean = hex.trim().replace(/^#/, '');
+  if (clean.length === 3) {
+    const r = Number.parseInt(clean[0] + clean[0], 16);
+    const g = Number.parseInt(clean[1] + clean[1], 16);
+    const b = Number.parseInt(clean[2] + clean[2], 16);
+    if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+      return { r, g, b };
+    }
+  }
+  if (clean.length === 6 || clean.length === 8) {
+    const r = Number.parseInt(clean.slice(0, 2), 16);
+    const g = Number.parseInt(clean.slice(2, 4), 16);
+    const b = Number.parseInt(clean.slice(4, 6), 16);
+    if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+      return { r, g, b };
+    }
+  }
+  return null;
+}
+
+function parseCssColor(rawCss: string, fallbackHex: string): RgbColor {
+  const trimmed = rawCss.trim();
+  const fallbackRgb = parseHexColor(fallbackHex) ?? { r: 128, g: 128, b: 128 };
+  if (!trimmed) return fallbackRgb;
+
+  if (trimmed.startsWith('#')) {
+    return parseHexColor(trimmed) ?? fallbackRgb;
+  }
+
+  const rgbMatch = trimmed.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i);
+  if (rgbMatch) {
+    return {
+      r: clampByte(Number(rgbMatch[1])),
+      g: clampByte(Number(rgbMatch[2])),
+      b: clampByte(Number(rgbMatch[3])),
+    };
   }
 
   const ctx = getColorResolverCtx();
@@ -59,201 +105,263 @@ function cssColorToThreeColor(rawCss: string, fallbackHex: string): THREE.Color 
       ctx.fillStyle = trimmed;
       ctx.fillRect(0, 0, 1, 1);
       const data = ctx.getImageData(0, 0, 1, 1).data;
-      return new THREE.Color().setRGB(
-        data[0] / 255,
-        data[1] / 255,
-        data[2] / 255,
-        THREE.SRGBColorSpace
-      );
+      return { r: data[0], g: data[1], b: data[2] };
     } catch {
       // Fallback below
     }
   }
 
-  return new THREE.Color(fallbackHex);
+  return fallbackRgb;
 }
 
-function mixHex(a: THREE.Color, b: THREE.Color, t: number): string {
-  return `#${a.clone().lerp(b, t).getHexString()}`;
+function rgbToHex(c: RgbColor): string {
+  const hex = (n: number) => clampByte(n).toString(16).padStart(2, '0');
+  return `#${hex(c.r)}${hex(c.g)}${hex(c.b)}`;
 }
 
-function readTokenColor(
+function mixRgb(a: RgbColor, b: RgbColor, t: number): RgbColor {
+  const clamped = Math.max(0, Math.min(1, t));
+  return {
+    r: clampByte(a.r + (b.r - a.r) * clamped),
+    g: clampByte(a.g + (b.g - a.g) * clamped),
+    b: clampByte(a.b + (b.b - a.b) * clamped),
+  };
+}
+
+export function mixHex(hexA: string, hexB: string, t: number): string {
+  const a = parseHexColor(hexA) ?? { r: 128, g: 128, b: 128 };
+  const b = parseHexColor(hexB) ?? { r: 128, g: 128, b: 128 };
+  return rgbToHex(mixRgb(a, b, t));
+}
+
+export function shadeHex(hex: string, amount: number): string {
+  if (amount >= 0) {
+    return mixHex(hex, '#ffffff', Math.min(1, amount));
+  }
+  return mixHex(hex, '#0f172a', Math.min(1, -amount));
+}
+
+function readTokenRgb(
   styles: CSSStyleDeclaration | null,
   varName: string,
   fallbackHex: string
-): THREE.Color {
-  if (!styles) return new THREE.Color(fallbackHex);
-  const raw = styles.getPropertyValue(varName);
-  return cssColorToThreeColor(raw, fallbackHex);
+): RgbColor {
+  if (!styles) return parseHexColor(fallbackHex) ?? { r: 128, g: 128, b: 128 };
+  return parseCssColor(styles.getPropertyValue(varName), fallbackHex);
+}
+
+function makeRamp(
+  bark: RgbColor,
+  canopy: RgbColor,
+  accent: RgbColor,
+  isDark: boolean
+): SpeciesPalette {
+  const barkHex = rgbToHex(bark);
+  const canopyHex = rgbToHex(canopy);
+  return {
+    bark: barkHex,
+    barkDark: shadeHex(barkHex, isDark ? -0.32 : -0.24),
+    canopy: canopyHex,
+    canopyLight: mixHex(canopyHex, '#fffbe8', isDark ? 0.24 : 0.3),
+    canopyDark: shadeHex(canopyHex, isDark ? -0.34 : -0.25),
+    accent: rgbToHex(accent),
+  };
 }
 
 /**
- * Reads live CSS design tokens from document.documentElement so the 3D Forest
- * and Focus 3D plant automatically match every theme, dark mode, and Doodle style.
+ * Reads live CSS design tokens from document.documentElement so the 2.5D Forest
+ * and Focus live plant automatically match every theme, dark mode, and Doodle style.
  */
 export function resolveForestThemePalette(): ForestThemePalette {
   const hasDoc = typeof document !== 'undefined' && Boolean(document.documentElement);
   const root = hasDoc ? document.documentElement : null;
   const isDark = root ? root.classList.contains('dark') : false;
   const isDoodle = root ? root.getAttribute('data-style') === 'doodle' : false;
-  const styles = hasDoc && typeof getComputedStyle === 'function' && root
-    ? getComputedStyle(root)
-    : null;
+  const styles =
+    hasDoc && typeof getComputedStyle === 'function' && root
+      ? getComputedStyle(root)
+      : null;
 
-  const canvasColor = readTokenColor(
+  const canvasRgb = readTokenRgb(
     styles,
     '--cadence-bg-canvas',
     isDark ? '#0b0f17' : '#f8fafc'
   );
-  const cardColor = readTokenColor(
+  const cardRgb = readTokenRgb(
     styles,
     '--cadence-bg-card',
     isDark ? '#121927' : '#ffffff'
   );
-  const bodyToken = readTokenColor(
+  const bodyToken = readTokenRgb(
     styles,
     '--cadence-area-body',
     isDark ? '#34d399' : '#059669'
   );
-  const studyToken = readTokenColor(
+  const studyToken = readTokenRgb(
     styles,
     '--cadence-area-study',
     isDark ? '#60a5fa' : '#2563eb'
   );
-  const mindToken = readTokenColor(
+  const mindToken = readTokenRgb(
     styles,
     '--cadence-area-mind',
     isDark ? '#a78bfa' : '#7c3aed'
   );
-  const peopleToken = readTokenColor(
+  const peopleToken = readTokenRgb(
     styles,
     '--cadence-area-people',
     isDark ? '#fbbf24' : '#d97706'
   );
-  const skillsToken = readTokenColor(
+  const skillsToken = readTokenRgb(
     styles,
     '--cadence-area-skills',
     isDark ? '#22d3ee' : '#0891b2'
   );
-  const projectsToken = readTokenColor(
+  const projectsToken = readTokenRgb(
     styles,
     '--cadence-area-projects',
     isDark ? '#fb7185' : '#e11d48'
   );
-  const inkToken = readTokenColor(
+  const inkToken = readTokenRgb(
     styles,
     '--cadence-doodle-ink',
-    isDark ? '#cbd5e1' : '#1e2433'
+    isDark ? '#e2e8f0' : '#1e2433'
   );
-  const doodleMint = readTokenColor(styles, '--cadence-doodle-mint', '#34d399');
-  const doodleSun = readTokenColor(styles, '--cadence-doodle-sun', '#fbbf24');
-  const doodleCoral = readTokenColor(styles, '--cadence-doodle-coral', '#fb7185');
+  const doodleMint = readTokenRgb(styles, '--cadence-doodle-mint', '#34d399');
+  const doodleSun = readTokenRgb(styles, '--cadence-doodle-sun', '#fbbf24');
+  const doodleCoral = readTokenRgb(styles, '--cadence-doodle-coral', '#fb7185');
 
-  // Sky / backdrop harmonizes cleanly with theme canvas & card tones
-  const skyTint = isDark
-    ? new THREE.Color('#0f1b2b')
-    : isDoodle
-      ? new THREE.Color('#fef7e2')
-      : new THREE.Color('#e8f1f8');
-  const bgColor = canvasColor.clone().lerp(cardColor, 0.35).lerp(skyTint, 0.25);
+  const skyTintTop = parseCssColor(
+    isDark ? '#0f1c2e' : isDoodle ? '#fdf4da' : '#dcebf7',
+    '#dcebf7'
+  );
+  const skyTintBottom = parseCssColor(
+    isDark ? '#162436' : isDoodle ? '#f8ecd0' : '#edf4f9',
+    '#edf4f9'
+  );
 
-  // Ground meadow mixes theme canvas with green life-area token for natural harmony
-  const lushBase = isDark ? new THREE.Color('#1d382c') : new THREE.Color('#74b47a');
-  const meadowMix = lushBase.clone().lerp(bodyToken, 0.22);
-  const groundTopColor = isDark
-    ? meadowMix.clone().lerp(canvasColor, 0.28)
-    : meadowMix.clone().lerp(canvasColor, 0.14);
-  const soilBase = isDark ? new THREE.Color('#2b241d') : new THREE.Color('#8a7158');
-  const groundRimColor = soilBase.clone().lerp(canvasColor, isDark ? 0.25 : 0.1);
+  const skyTopHex = rgbToHex(mixRgb(mixRgb(canvasRgb, cardRgb, 0.3), skyTintTop, 0.42));
+  const skyBottomHex = rgbToHex(mixRgb(mixRgb(canvasRgb, cardRgb, 0.45), skyTintBottom, 0.36));
 
-  const woodWarm = new THREE.Color(isDark ? '#6f4e37' : '#7c553a');
-  const woodDeep = new THREE.Color(isDark ? '#543b29' : '#5e402c');
-  const birchBark = new THREE.Color(isDark ? '#d8d4ca' : '#ece7dc');
-  const palmBark = new THREE.Color(isDark ? '#8a6845' : '#9c7853');
+  const lushBase = parseCssColor(isDark ? '#234535' : '#7bbd7e', '#7bbd7e');
+  const meadowMix = mixRgb(lushBase, bodyToken, 0.2);
+  const groundTopRgb = mixRgb(
+    mixRgb(meadowMix, parseCssColor('#f4f9d8', '#f4f9d8'), isDark ? 0.06 : 0.14),
+    canvasRgb,
+    isDark ? 0.24 : 0.1
+  );
+  const groundMidRgb = mixRgb(meadowMix, canvasRgb, isDark ? 0.3 : 0.12);
+  const soilBase = parseCssColor(isDark ? '#322922' : '#94785d', '#94785d');
+  const groundRimRgb = mixRgb(soilBase, canvasRgb, isDark ? 0.22 : 0.08);
+  const groundRimDarkRgb = mixRgb(
+    groundRimRgb,
+    parseCssColor('#14100d', '#14100d'),
+    isDark ? 0.45 : 0.32
+  );
 
-  const oakGreen = new THREE.Color(isDark ? '#3a9b5d' : '#2f8c4e').lerp(bodyToken, 0.18);
-  const pineGreen = new THREE.Color(isDark ? '#256c4f' : '#1e5e44').lerp(skillsToken, 0.12);
-  const sakuraPink = new THREE.Color(isDark ? '#f49cbb' : '#f48fb1').lerp(projectsToken, 0.22);
-  const birchGreen = new THREE.Color(isDark ? '#84cc5c' : '#73be4c').lerp(peopleToken, 0.16);
-  const palmGreen = new THREE.Color(isDark ? '#40a85c' : '#339c52').lerp(bodyToken, 0.16);
-  const bambooGreen = new THREE.Color(isDark ? '#52b765' : '#43a857').lerp(doodleMint, isDoodle ? 0.28 : 0.1);
-  const cactusGreen = new THREE.Color(isDark ? '#4a9868' : '#3e8c5d').lerp(skillsToken, 0.12);
-  const bushGreen = new THREE.Color(isDark ? '#328550' : '#2c7d4a').lerp(bodyToken, 0.16);
-  const stemGreen = new THREE.Color(isDark ? '#469c5b' : '#3a8f4e');
+  const stoneRgb = mixRgb(
+    parseCssColor(isDark ? '#546173' : '#aeb8c2', '#aeb8c2'),
+    canvasRgb,
+    0.15
+  );
 
-  const wiltedBark = new THREE.Color(isDark ? '#4b443e' : '#5f564e');
-  const wiltedCanopy = new THREE.Color(isDark ? '#6b6257' : '#85796c');
-  const wiltedAccent = new THREE.Color(isDark ? '#7d7266' : '#9a8e7f');
+  const woodWarm = parseCssColor(isDark ? '#7d593f' : '#855c3e', '#855c3e');
+  const woodDeep = parseCssColor(isDark ? '#5e422e' : '#654530', '#654530');
+  const birchBark = parseCssColor(isDark ? '#dfdacf' : '#f1ece0', '#f1ece0');
+  const palmBark = parseCssColor(isDark ? '#96724c' : '#a67f58', '#a67f58');
+
+  const oakGreen = mixRgb(parseCssColor(isDark ? '#3da362' : '#359654', '#359654'), bodyToken, 0.18);
+  const pineGreen = mixRgb(parseCssColor(isDark ? '#287556' : '#20684b', '#20684b'), skillsToken, 0.12);
+  const sakuraPink = mixRgb(parseCssColor(isDark ? '#f59fc0' : '#f38db3', '#f38db3'), projectsToken, 0.22);
+  const birchGreen = mixRgb(parseCssColor(isDark ? '#8cd15c' : '#79c44b', '#79c44b'), peopleToken, 0.16);
+  const palmGreen = mixRgb(parseCssColor(isDark ? '#46b062' : '#39a358', '#39a358'), bodyToken, 0.16);
+  const bambooGreen = mixRgb(
+    parseCssColor(isDark ? '#58bd6b' : '#46ad5a', '#46ad5a'),
+    doodleMint,
+    isDoodle ? 0.26 : 0.1
+  );
+  const cactusGreen = mixRgb(parseCssColor(isDark ? '#4ea16f' : '#409461', '#409461'), skillsToken, 0.12);
+  const bushGreen = mixRgb(parseCssColor(isDark ? '#378f56' : '#2f854f', '#2f854f'), bodyToken, 0.16);
+  const stemGreen = parseCssColor(isDark ? '#4ca360' : '#3e9652', '#3e9652');
+
+  const wiltedBark = parseCssColor(isDark ? '#544b44' : '#685e55', '#685e55');
+  const wiltedCanopy = parseCssColor(isDark ? '#70665b' : '#8d8072', '#8d8072');
+  const wiltedAccent = parseCssColor(isDark ? '#877b6e' : '#a49686', '#a49686');
 
   const species: Record<ForestSpeciesId, SpeciesPalette> = {
-    oak: {
-      bark: `#${woodWarm.getHexString()}`,
-      canopy: `#${oakGreen.getHexString()}`,
-      accent: mixHex(oakGreen, peopleToken, 0.26),
-    },
-    pine: {
-      bark: `#${woodDeep.getHexString()}`,
-      canopy: `#${pineGreen.getHexString()}`,
-      accent: mixHex(pineGreen, studyToken, isDark ? 0.18 : 0.14),
-    },
-    'cherry-blossom': {
-      bark: mixHex(woodDeep, mindToken, 0.12),
-      canopy: `#${sakuraPink.getHexString()}`,
-      accent: mixHex(sakuraPink, new THREE.Color('#fff5f8'), 0.45),
-    },
-    birch: {
-      bark: `#${birchBark.getHexString()}`,
-      canopy: `#${birchGreen.getHexString()}`,
-      accent: isDark ? '#363a42' : '#2d3138',
-    },
-    palm: {
-      bark: `#${palmBark.getHexString()}`,
-      canopy: `#${palmGreen.getHexString()}`,
-      accent: mixHex(woodDeep, peopleToken, 0.2),
-    },
-    bamboo: {
-      bark: mixHex(bambooGreen, new THREE.Color('#d8e8a8'), 0.22),
-      canopy: `#${bambooGreen.getHexString()}`,
-      accent: mixHex(bambooGreen, doodleMint, 0.35),
-    },
-    cactus: {
-      bark: mixHex(soilBase, peopleToken, 0.12),
-      canopy: `#${cactusGreen.getHexString()}`,
-      accent: mixHex(doodleCoral, projectsToken, 0.5),
-    },
-    'flowering-bush': {
-      bark: `#${woodDeep.getHexString()}`,
-      canopy: `#${bushGreen.getHexString()}`,
-      accent: mixHex(projectsToken, mindToken, 0.35),
-    },
-    'tall-flower': {
-      bark: `#${stemGreen.getHexString()}`,
-      canopy: mixHex(doodleSun, peopleToken, 0.55),
-      accent: mixHex(doodleCoral, projectsToken, 0.38),
-    },
+    oak: makeRamp(woodWarm, oakGreen, mixRgb(oakGreen, peopleToken, 0.34), isDark),
+    pine: makeRamp(woodDeep, pineGreen, mixRgb(pineGreen, studyToken, 0.18), isDark),
+    'cherry-blossom': makeRamp(
+      mixRgb(woodDeep, mindToken, 0.12),
+      sakuraPink,
+      mixRgb(sakuraPink, parseCssColor('#fff4f8', '#fff4f8'), 0.55),
+      isDark
+    ),
+    birch: makeRamp(
+      birchBark,
+      birchGreen,
+      parseCssColor(isDark ? '#30343d' : '#292e36', '#292e36'),
+      isDark
+    ),
+    palm: makeRamp(palmBark, palmGreen, mixRgb(woodDeep, peopleToken, 0.24), isDark),
+    bamboo: makeRamp(
+      mixRgb(bambooGreen, parseCssColor('#dceba8', '#dceba8'), 0.24),
+      bambooGreen,
+      mixRgb(bambooGreen, doodleMint, 0.38),
+      isDark
+    ),
+    cactus: makeRamp(
+      mixRgb(soilBase, peopleToken, 0.14),
+      cactusGreen,
+      mixRgb(doodleCoral, projectsToken, 0.52),
+      isDark
+    ),
+    'flowering-bush': makeRamp(
+      woodDeep,
+      bushGreen,
+      mixRgb(projectsToken, mindToken, 0.35),
+      isDark
+    ),
+    'tall-flower': makeRamp(
+      stemGreen,
+      mixRgb(doodleSun, peopleToken, 0.52),
+      mixRgb(doodleCoral, projectsToken, 0.38),
+      isDark
+    ),
+  };
+
+  const wilted: SpeciesPalette = {
+    bark: rgbToHex(wiltedBark),
+    barkDark: shadeHex(rgbToHex(wiltedBark), -0.26),
+    canopy: rgbToHex(wiltedCanopy),
+    canopyLight: mixHex(rgbToHex(wiltedCanopy), '#d8d0c6', 0.22),
+    canopyDark: shadeHex(rgbToHex(wiltedCanopy), -0.25),
+    accent: rgbToHex(wiltedAccent),
   };
 
   return {
     isDoodle,
     isDark,
-    backgroundHex: `#${bgColor.getHexString()}`,
-    fogHex: `#${bgColor.getHexString()}`,
-    groundTopHex: `#${groundTopColor.getHexString()}`,
-    groundRimHex: `#${groundRimColor.getHexString()}`,
-    ringAccentHex: `#${studyToken.getHexString()}`,
+    skyTopHex,
+    skyBottomHex,
+    groundTopHex: rgbToHex(groundTopRgb),
+    groundMidHex: rgbToHex(groundMidRgb),
+    groundRimHex: rgbToHex(groundRimRgb),
+    groundRimDarkHex: rgbToHex(groundRimDarkRgb),
+    stoneHex: rgbToHex(stoneRgb),
+    stoneDarkHex: shadeHex(rgbToHex(stoneRgb), -0.25),
+    ringAccentHex: rgbToHex(studyToken),
     inkOutlineHex: isDoodle
-      ? `#${inkToken.getHexString()}`
+      ? rgbToHex(inkToken)
       : isDark
         ? '#0f172a'
         : '#1e293b',
-    keyLightHex: isDark ? '#ffe8cc' : '#fff7ea',
-    hemiSkyHex: isDark ? '#7da6d8' : '#d6ebff',
-    hemiGroundHex: `#${groundRimColor.getHexString()}`,
-    wilted: {
-      bark: `#${wiltedBark.getHexString()}`,
-      canopy: `#${wiltedCanopy.getHexString()}`,
-      accent: `#${wiltedAccent.getHexString()}`,
-    },
+    shadowRgba: isDark ? 'rgba(5, 8, 15, 0.38)' : 'rgba(20, 35, 24, 0.18)',
+    ambientShadowRgba: isDark ? 'rgba(4, 7, 12, 0.52)' : 'rgba(15, 23, 42, 0.12)',
+    moteColorRgba: isDark
+      ? 'rgba(253, 230, 138, 0.45)'
+      : 'rgba(255, 248, 220, 0.65)',
+    wilted,
     species,
   };
 }

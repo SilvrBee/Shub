@@ -4,7 +4,7 @@ import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import { AppStyleId, FocusSession } from '../types/dashboard';
 import { FOCUS_GIVE_UP_MIN_LOG_SECONDS, formatTimerClock } from '../utils/focusUtils';
 import { DoodleMascot } from './DoodleKit';
-import { ForestPlant3D } from './ForestPlant3D';
+import { FocusLivePlant } from './FocusLivePlant';
 
 interface FocusTimerCardProps {
   onCompleteSession: (
@@ -324,7 +324,7 @@ export function FocusTimerCard({
                   </div>
                 </div>
                 <div className="flex justify-center mt-2">
-                  <ForestPlant3D
+                  <FocusLivePlant
                     compact
                     sessionId={liveSessionId}
                     elapsedSeconds={elapsedSeconds}
@@ -353,7 +353,7 @@ export function FocusTimerCard({
                 </span>
               </div>
               <div className="flex items-center gap-3 shrink-0">
-                <ForestPlant3D
+                <FocusLivePlant
                   compact
                   sessionId={liveSessionId}
                   elapsedSeconds={elapsedSeconds}

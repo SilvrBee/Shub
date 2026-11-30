@@ -43,7 +43,7 @@ import {
 import { playFocusChime } from '../utils/notificationSound';
 import { DoodleHeaderScene, DoodleMascot } from './DoodleKit';
 import { EmptyStateIllustration } from './EmptyStateIllustration';
-import { ForestPlant3D } from './ForestPlant3D';
+import { FocusLivePlant } from './FocusLivePlant';
 
 export type FocusNotificationPermission = NotificationPermission | 'unsupported';
 
@@ -819,7 +819,7 @@ export function FocusView({
                       </div>
                       <div className="flex justify-center mt-2 mb-4">
                         {(effectivePhase === 'work' || recentWiltedPlant !== null) && (
-                          <ForestPlant3D
+                          <FocusLivePlant
                             sessionId={
                               activeSession?.id ??
                               recentWiltedPlant?.sessionId ??
@@ -902,7 +902,7 @@ export function FocusView({
 
                     <div className="flex items-center gap-3 shrink-0">
                       {(effectivePhase === 'work' || recentWiltedPlant !== null) && (
-                        <ForestPlant3D
+                        <FocusLivePlant
                           sessionId={
                             activeSession?.id ??
                             recentWiltedPlant?.sessionId ??

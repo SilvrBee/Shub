@@ -772,7 +772,7 @@ describe('doodle theme gating', () => {
           />
         );
         assertNoDoodleMarkup(html, `StatsView with forest sessions in ${style}`);
-        expect(html).toContain('3D Focus Forest');
+        expect(html).toContain('Focus Forest');
         expect(html).toContain('Trees grown');
         expect(html).toContain('Total focus minutes');
         expect(html).toContain('Wilted');
@@ -791,7 +791,7 @@ describe('doodle theme gating', () => {
           areaSettings={DEFAULT_AREA_SETTINGS}
         />
       );
-      expect(html).toContain('3D Focus Forest');
+      expect(html).toContain('Focus Forest');
       expect(html).toContain('doodle-scene-frame');
     });
   });
