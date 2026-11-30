@@ -507,7 +507,7 @@ export default function App() {
     }
     const themeColorMeta = document.querySelector('meta[name="theme-color"]');
     if (themeColorMeta) {
-      themeColorMeta.setAttribute('content', isDark ? '#090a0d' : '#fafafa');
+      themeColorMeta.setAttribute('content', isDark ? '#0B0F17' : '#2563eb');
     }
   }, [
     isDark,
@@ -3615,7 +3615,7 @@ export default function App() {
 
   return (
     <div
-      className={`cadence-shell min-h-screen flex bg-[#fafafa] text-[#111216] dark:bg-[#090a0d] dark:text-[#f4f4f6] relative ${
+      className={`cadence-shell min-h-screen flex bg-slate-50 text-slate-900 dark:bg-[#0B0F17] dark:text-slate-100 relative ${
         styleCrossFading ? 'style-crossfade' : ''
       }`}
     >

@@ -176,12 +176,14 @@ export function FocusView({
   const [noteDraft, setNoteDraft] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  // Sync draft intention from quick-start prefill when idle
   useEffect(() => {
     if (!isRunning && defaultFocusLabel) {
       setIntentionDraft(defaultFocusLabel);
     }
   }, [defaultFocusLabel, isRunning]);
 
+  // Reflect active session mode/phase & clear give-up confirmation when session ends
   useEffect(() => {
     if (activeSession) {
       setSelectedMode(activeSession.mode);
@@ -195,6 +197,7 @@ export function FocusView({
     }
   }, [activeSession?.id]);
 
+  // Suggest next Pomodoro phase automatically when the previous phase finishes (manual next mode)
   useEffect(() => {
     if (isRunning || !lastOutcome || lastOutcome.dismissed) return;
     if (lastOutcome.mode === 'pomodoro' && !focusSettings.pomodoroAutoStartNext) {
@@ -240,6 +243,7 @@ export function FocusView({
 
   const progress = activeSnapshot ? activeSnapshot.progress : 0;
 
+  // Metrics (breaks NEVER count in focus totals; cancelled work counts minutes but NOT completed sessions)
   const todayMinutes = useMemo(
     () => getFocusTotalMinutes(focusSessions.filter((s) => s.dateKey === todayKey)),
     [focusSessions, todayKey]
@@ -436,21 +440,17 @@ export function FocusView({
       {/* Quiet Whisper Header */}
       <header className="editorial-rise editorial-rise-1 flex flex-wrap items-baseline justify-between gap-3 px-0.5">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h1
-            className="font-display text-2xl sm:text-[28px] font-semibold tracking-[-0.02em]"
-            style={{ color: 'var(--cadence-text-primary)' }}
-          >
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Focus
           </h1>
           <p
             aria-label="Focus summary"
-            className="text-xs font-mono tabular-nums"
-            style={{ color: 'var(--cadence-text-muted)' }}
+            className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400"
           >
             <span>{todayMinutes}m today</span>
-            <span aria-hidden="true" className="mx-1.5 opacity-45">·</span>
+            <span aria-hidden="true" className="mx-1.5 opacity-50">·</span>
             <span>{(weeklyMinutes / 60).toFixed(1)}h past 7d</span>
-            <span aria-hidden="true" className="mx-1.5 opacity-45">·</span>
+            <span aria-hidden="true" className="mx-1.5 opacity-50">·</span>
             <span>{completedCount} completed</span>
           </p>
         </div>
@@ -468,14 +468,14 @@ export function FocusView({
       {/* Hero Chronometer Sanctuary */}
       <section
         aria-label="Focus Timer"
-        className="editorial-rise editorial-rise-2 cadence-card p-5 sm:p-7 space-y-6"
+        className="editorial-rise editorial-rise-2 cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-7 space-y-5"
       >
         {/* Mode Switcher + Contextual Presets */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div
             role="tablist"
             aria-label="Focus Timer Modes"
-            className="cadence-segmented inline-flex flex-wrap items-center gap-0.5"
+            className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/80 rounded-lg"
           >
             {MODE_OPTIONS.map((mode) => {
               const selected = effectiveMode === mode.id;
@@ -491,7 +491,11 @@ export function FocusView({
                     if (mode.id !== 'pomodoro') setSelectedPhase('work');
                     setGiveUpMessage(null);
                   }}
-                  className="cadence-segmented-item px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 disabled:opacity-55"
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 ${
+                    selected
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
                 >
                   {mode.label}
                 </button>
@@ -500,7 +504,7 @@ export function FocusView({
           </div>
 
           {!isRunning && effectiveMode === 'pomodoro' && (
-            <div className="flex flex-wrap items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
                   { id: 'work' as const, label: `Work ${focusSettings.pomodoroWorkMinutes}m` },
@@ -513,35 +517,25 @@ export function FocusView({
                     label: `Long ${focusSettings.pomodoroLongBreakMinutes}m`,
                   },
                 ]
-              ).map((ph) => {
-                const active = selectedPhase === ph.id;
-                return (
-                  <button
-                    key={ph.id}
-                    type="button"
-                    onClick={() => setSelectedPhase(ph.id)}
-                    className="px-2.5 py-1 text-xs font-mono tabular-nums rounded-[var(--cadence-radius-sm)] transition-colors duration-150 whitespace-nowrap"
-                    style={
-                      active
-                        ? {
-                            backgroundColor: 'var(--cadence-accent-soft)',
-                            color: 'var(--cadence-accent-text)',
-                            fontWeight: 600,
-                          }
-                        : {
-                            color: 'var(--cadence-text-muted)',
-                          }
-                    }
-                  >
-                    {ph.label}
-                  </button>
-                );
-              })}
+              ).map((ph) => (
+                <button
+                  key={ph.id}
+                  type="button"
+                  onClick={() => setSelectedPhase(ph.id)}
+                  className={`px-2.5 py-1 text-xs font-mono tabular-nums rounded-md transition-colors whitespace-nowrap ${
+                    selectedPhase === ph.id
+                      ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-semibold'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  {ph.label}
+                </button>
+              ))}
               <button
                 type="button"
                 onClick={() => setShowPomodoroConfig((v) => !v)}
                 aria-expanded={showPomodoroConfig}
-                className="cadence-btn-ghost inline-flex items-center gap-1 px-2 py-1 text-xs font-medium whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 rounded-md transition-colors whitespace-nowrap"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Intervals</span>
@@ -550,35 +544,22 @@ export function FocusView({
           )}
 
           {!isRunning && effectiveMode === 'custom' && (
-            <div className="flex flex-wrap items-center gap-1">
-              {CUSTOM_PRESETS.map((mins) => {
-                const active = focusSettings.customMinutes === mins;
-                return (
-                  <button
-                    key={mins}
-                    type="button"
-                    onClick={() => handlePatchSettings({ customMinutes: mins })}
-                    className="px-2.5 py-1 text-xs font-mono tabular-nums rounded-[var(--cadence-radius-sm)] transition-colors duration-150 whitespace-nowrap"
-                    style={
-                      active
-                        ? {
-                            backgroundColor: 'var(--cadence-accent-soft)',
-                            color: 'var(--cadence-accent-text)',
-                            fontWeight: 600,
-                          }
-                        : {
-                            color: 'var(--cadence-text-muted)',
-                          }
-                    }
-                  >
-                    {mins}m
-                  </button>
-                );
-              })}
-              <label
-                className="inline-flex items-center gap-1 text-xs ml-1"
-                style={{ color: 'var(--cadence-text-muted)' }}
-              >
+            <div className="flex flex-wrap items-center gap-1.5">
+              {CUSTOM_PRESETS.map((mins) => (
+                <button
+                  key={mins}
+                  type="button"
+                  onClick={() => handlePatchSettings({ customMinutes: mins })}
+                  className={`px-2.5 py-1 text-xs font-mono tabular-nums rounded-md transition-colors whitespace-nowrap ${
+                    focusSettings.customMinutes === mins
+                      ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-semibold'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  {mins}m
+                </button>
+              ))}
+              <label className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 ml-1">
                 <input
                   type="number"
                   min={1}
@@ -590,7 +571,7 @@ export function FocusView({
                       customMinutes: Number(e.target.value) || 25,
                     })
                   }
-                  className="cadence-input w-14 px-2 py-1 text-xs font-mono tabular-nums"
+                  className="w-14 px-2 py-1 rounded-md text-xs font-mono tabular-nums bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
                 />
                 <span>min</span>
               </label>
@@ -599,20 +580,17 @@ export function FocusView({
 
           {isRunning && effectiveMode === 'pomodoro' && (
             <div
-              className="flex items-center gap-1.5 text-xs font-mono tabular-nums"
-              style={{ color: 'var(--cadence-text-muted)' }}
+              className="flex items-center gap-1.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400"
               aria-label="Pomodoro cycle progress"
             >
               {Array.from({ length: cycleInterval }).map((_, idx) => (
                 <span
                   key={idx}
-                  className="h-1 w-3 rounded-full transition-colors duration-150"
-                  style={{
-                    backgroundColor:
-                      idx < cycleCountMod
-                        ? 'var(--cadence-accent)'
-                        : 'var(--cadence-bg-input)',
-                  }}
+                  className={`h-1.5 w-3 rounded-sm transition-colors ${
+                    idx < cycleCountMod
+                      ? 'bg-blue-600 dark:bg-blue-400'
+                      : 'bg-slate-200 dark:bg-slate-800'
+                  }`}
                 />
               ))}
               <span className="ml-1">
@@ -622,15 +600,12 @@ export function FocusView({
           )}
         </div>
 
-        {/* Collapsible Pomodoro Intervals Config — Hairline section, no nested box */}
+        {/* Collapsible Pomodoro Intervals Config */}
         {!isRunning && effectiveMode === 'pomodoro' && showPomodoroConfig && (
-          <div className="pt-4 pb-1 cadence-hairline-t cadence-hairline-b space-y-3">
+          <div className="p-4 rounded-lg bg-slate-50/80 dark:bg-[#0B0F17]/80 border border-slate-200 dark:border-slate-800 space-y-3">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <label className="block">
-                <span
-                  className="block text-[11px] font-medium mb-1"
-                  style={{ color: 'var(--cadence-text-muted)' }}
-                >
+                <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Work (min)
                 </span>
                 <input
@@ -643,14 +618,11 @@ export function FocusView({
                       pomodoroWorkMinutes: Number(e.target.value) || 25,
                     })
                   }
-                  className="cadence-input w-full px-2.5 py-1.5 text-xs font-mono tabular-nums"
+                  className="w-full px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
                 />
               </label>
               <label className="block">
-                <span
-                  className="block text-[11px] font-medium mb-1"
-                  style={{ color: 'var(--cadence-text-muted)' }}
-                >
+                <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Short break
                 </span>
                 <input
@@ -663,14 +635,11 @@ export function FocusView({
                       pomodoroShortBreakMinutes: Number(e.target.value) || 5,
                     })
                   }
-                  className="cadence-input w-full px-2.5 py-1.5 text-xs font-mono tabular-nums"
+                  className="w-full px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
                 />
               </label>
               <label className="block">
-                <span
-                  className="block text-[11px] font-medium mb-1"
-                  style={{ color: 'var(--cadence-text-muted)' }}
-                >
+                <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Long break
                 </span>
                 <input
@@ -683,14 +652,11 @@ export function FocusView({
                       pomodoroLongBreakMinutes: Number(e.target.value) || 15,
                     })
                   }
-                  className="cadence-input w-full px-2.5 py-1.5 text-xs font-mono tabular-nums"
+                  className="w-full px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
                 />
               </label>
               <label className="block">
-                <span
-                  className="block text-[11px] font-medium mb-1"
-                  style={{ color: 'var(--cadence-text-muted)' }}
-                >
+                <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Every N work
                 </span>
                 <input
@@ -703,22 +669,16 @@ export function FocusView({
                       pomodoroLongBreakInterval: Number(e.target.value) || 4,
                     })
                   }
-                  className="cadence-input w-full px-2.5 py-1.5 text-xs font-mono tabular-nums"
+                  className="w-full px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
                 />
               </label>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
-              <span
-                className="text-[11px] font-mono tabular-nums"
-                style={{ color: 'var(--cadence-text-muted)' }}
-              >
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
                 Cycle {cycleCountMod}/{cycleInterval} before long break
               </span>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <span
-                  className="text-xs"
-                  style={{ color: 'var(--cadence-text-secondary)' }}
-                >
+              <label className="flex items-center gap-2.5 cursor-pointer">
+                <span className="text-xs text-slate-600 dark:text-slate-300">
                   Auto-start next phase
                 </span>
                 <input
@@ -727,8 +687,7 @@ export function FocusView({
                   onChange={(e) =>
                     handlePatchSettings({ pomodoroAutoStartNext: e.target.checked })
                   }
-                  className="h-4 w-4 rounded"
-                  style={{ accentColor: 'var(--cadence-accent)' }}
+                  className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-blue-600 focus:ring-blue-500"
                 />
               </label>
             </div>
@@ -872,17 +831,11 @@ export function FocusView({
             );
           })()
         ) : (
-          <div className="space-y-5 py-1">
+          <div className="space-y-4 py-1">
             <div className="flex items-center justify-between gap-6">
               <div className="min-w-0 flex-1">
-                <div
-                  className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs mb-2"
-                  style={{ color: 'var(--cadence-text-muted)' }}
-                >
-                  <span
-                    className="font-medium"
-                    style={{ color: 'var(--cadence-text-secondary)' }}
-                  >
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 dark:text-slate-400 mb-1.5">
+                  <span className="font-medium text-slate-700 dark:text-slate-300">
                     {formatPhaseTitle(effectiveMode, effectivePhase)}
                   </span>
                   <span aria-hidden="true" className="opacity-40">·</span>
@@ -903,10 +856,7 @@ export function FocusView({
                   {effectivePhase !== 'work' && (
                     <>
                       <span aria-hidden="true" className="opacity-40">·</span>
-                      <span
-                        className="inline-flex items-center gap-1 font-medium"
-                        style={{ color: 'var(--cadence-status-success)' }}
-                      >
+                      <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-medium">
                         <Coffee className="w-3 h-3" aria-hidden="true" />
                         <span>Excluded from focus totals</span>
                       </span>
@@ -915,10 +865,7 @@ export function FocusView({
                   {activeSession?.extendSessionId && (
                     <>
                       <span aria-hidden="true" className="opacity-40">·</span>
-                      <span
-                        className="font-mono"
-                        style={{ color: 'var(--cadence-accent-text)' }}
-                      >
+                      <span className="font-mono text-blue-600 dark:text-blue-400">
                         +{FOCUS_EXTEND_MINUTES}m extension
                       </span>
                     </>
@@ -927,8 +874,7 @@ export function FocusView({
 
                 <div
                   data-testid="focus-clock-display"
-                  className="editorial-timer-display font-mono tabular-nums font-medium tracking-[-0.03em] text-6xl sm:text-[72px] leading-none"
-                  style={{ color: 'var(--cadence-text-primary)' }}
+                  className="editorial-timer-display font-mono tabular-nums font-semibold tracking-tight text-slate-900 dark:text-slate-100 text-6xl sm:text-7xl leading-none"
                 >
                   {displayClock}
                 </div>
@@ -963,19 +909,16 @@ export function FocusView({
               </div>
             </div>
 
-            {/* Precision Hairline Progress Track */}
-            <div
-              className="w-full h-[3px] rounded-full overflow-hidden"
-              style={{ backgroundColor: 'var(--cadence-bg-input)' }}
-            >
+            {/* Subtle Hairline Progress Track */}
+            <div className="w-full h-1 bg-slate-100 dark:bg-slate-800/90 rounded-full overflow-hidden">
               <div
-                className="h-full rounded-full transition-[width] duration-200 ease-out"
+                className={`h-full transition-[width] duration-300 ${
+                  effectivePhase === 'work'
+                    ? 'bg-blue-600 dark:bg-blue-500'
+                    : 'bg-emerald-600 dark:bg-emerald-500'
+                }`}
                 style={{
                   width: `${Math.min(100, Math.max(isRunning ? 2 : 0, progress * 100))}%`,
-                  backgroundColor:
-                    effectivePhase === 'work'
-                      ? 'var(--cadence-accent)'
-                      : 'var(--cadence-status-success)',
                 }}
               />
             </div>
@@ -1005,17 +948,17 @@ export function FocusView({
                   ? 'What are you focusing on?'
                   : 'Optional break intention (stretch, water, walk)...'
               }
-              className="cadence-input w-full px-3.5 py-2.5 text-sm placeholder:text-slate-400"
+              className="w-full px-3.5 py-2.5 rounded-lg text-sm bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 dark:focus:border-blue-400"
             />
           </div>
 
           {!isRunning ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => handleStartCurrent()}
-                  className="cadence-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 transition-colors whitespace-nowrap shrink-0"
                 >
                   <Play className="w-4 h-4" aria-hidden="true" />
                   <span>
@@ -1035,7 +978,7 @@ export function FocusView({
                   <button
                     type="button"
                     onClick={() => handleStartCurrent('just-5', 'work')}
-                    className="cadence-btn-ghost inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors whitespace-nowrap shrink-0"
                   >
                     <Zap className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Just 5 minutes</span>
@@ -1047,8 +990,7 @@ export function FocusView({
                 <button
                   type="button"
                   onClick={() => setSelectedPhase('work')}
-                  className="text-xs font-medium underline-offset-2 hover:underline"
-                  style={{ color: 'var(--cadence-text-muted)' }}
+                  className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 underline-offset-2 hover:underline"
                 >
                   Back to Work ({focusSettings.pomodoroWorkMinutes}m)
                 </button>
@@ -1061,7 +1003,7 @@ export function FocusView({
                   <button
                     type="button"
                     onClick={() => onStopStopwatchComplete?.()}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[var(--cadence-radius-control)] text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600 transition-colors whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600 transition-colors whitespace-nowrap shrink-0"
                   >
                     <Square className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Stop & Complete</span>
@@ -1072,13 +1014,13 @@ export function FocusView({
                   <button
                     type="button"
                     onClick={() => setConfirmingGiveUp(true)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[var(--cadence-radius-control)] text-sm font-medium text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-colors whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-medium text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-colors whitespace-nowrap shrink-0"
                   >
                     <Flag className="w-4 h-4" aria-hidden="true" />
                     <span>Give up</span>
                   </button>
                 ) : (
-                  <div className="w-full p-3.5 rounded-[var(--cadence-radius-control)] border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30 space-y-2">
+                  <div className="w-full p-3.5 rounded-lg border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-medium text-rose-900 dark:text-rose-200">
                         Give up this running session?
@@ -1087,14 +1029,14 @@ export function FocusView({
                         <button
                           type="button"
                           onClick={handleConfirmGiveUp}
-                          className="px-3 py-1.5 rounded-[var(--cadence-radius-sm)] text-xs font-medium text-white bg-rose-600 hover:bg-rose-700 transition-colors"
+                          className="px-3 py-1.5 rounded-md text-xs font-medium text-white bg-rose-600 hover:bg-rose-700 transition-colors"
                         >
                           Confirm Give Up
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmingGiveUp(false)}
-                          className="cadence-control px-3 py-1.5 text-xs font-medium"
+                          className="px-3 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                         >
                           Keep Focusing
                         </button>
@@ -1117,8 +1059,7 @@ export function FocusView({
           {giveUpMessage && !isRunning && (
             <p
               role="status"
-              className="text-xs font-medium"
-              style={{ color: 'var(--cadence-text-secondary)' }}
+              className="text-xs text-slate-600 dark:text-slate-300 font-medium"
             >
               {giveUpMessage}
             </p>
@@ -1127,7 +1068,7 @@ export function FocusView({
           {showEndBanner && lastOutcome && (
             <div
               role="status"
-              className="p-4 rounded-[var(--cadence-radius-control)] border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/25 space-y-3"
+              className="p-4 rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/25 space-y-3"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -1162,7 +1103,7 @@ export function FocusView({
                   <button
                     type="button"
                     onClick={onExtendLastOutcome}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--cadence-radius-sm)] text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 transition-colors"
                   >
                     <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>+5 min extend</span>
@@ -1174,7 +1115,7 @@ export function FocusView({
                     <button
                       type="button"
                       onClick={() => onContinueFromJustFive('work-20')}
-                      className="cadence-control inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-900 dark:text-emerald-100"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-emerald-900 dark:text-emerald-100 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
                     >
                       <Timer className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Continue 20 min</span>
@@ -1182,7 +1123,7 @@ export function FocusView({
                     <button
                       type="button"
                       onClick={() => onContinueFromJustFive('stopwatch')}
-                      className="cadence-control inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-900 dark:text-emerald-100"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-emerald-900 dark:text-emerald-100 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
                     >
                       <span>Keep going (Stopwatch)</span>
                     </button>
@@ -1195,7 +1136,7 @@ export function FocusView({
                     onClick={() =>
                       handleStartCurrent('pomodoro', nextPomodoroSuggestion.phase)
                     }
-                    className="cadence-control inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-900 dark:text-emerald-100"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-emerald-900 dark:text-emerald-100 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
                   >
                     <Play className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{nextPomodoroSuggestion.label}</span>
@@ -1207,17 +1148,16 @@ export function FocusView({
         </div>
 
         {/* Quiet Chime & Alert Footer */}
-        <div className="pt-4 cadence-hairline-t flex flex-wrap items-center justify-between gap-4">
+        <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             {focusSettings.chimeVolume > 0 ? (
-              <Volume2 className="w-3.5 h-3.5" style={{ color: 'var(--cadence-text-muted)' }} aria-hidden="true" />
+              <Volume2 className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
             ) : (
-              <VolumeX className="w-3.5 h-3.5" style={{ color: 'var(--cadence-text-muted)' }} aria-hidden="true" />
+              <VolumeX className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
             )}
             <label
               htmlFor="focus-chime-volume"
-              className="text-xs"
-              style={{ color: 'var(--cadence-text-muted)' }}
+              className="text-xs text-slate-500 dark:text-slate-400"
             >
               Chime
             </label>
@@ -1231,19 +1171,15 @@ export function FocusView({
               onChange={(e) =>
                 handlePatchSettings({ chimeVolume: Number(e.target.value) / 100 })
               }
-              className="w-20 cursor-pointer"
-              style={{ accentColor: 'var(--cadence-accent)' }}
+              className="w-20 accent-blue-600 dark:accent-blue-400 cursor-pointer"
             />
-            <span
-              className="font-mono tabular-nums text-[11px] w-8"
-              style={{ color: 'var(--cadence-text-muted)' }}
-            >
+            <span className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400 w-8">
               {Math.round(focusSettings.chimeVolume * 100)}%
             </span>
             <button
               type="button"
               onClick={() => playFocusChime(focusSettings.chimeVolume, effectivePhase)}
-              className="cadence-btn-ghost px-2 py-0.5 text-[11px] font-medium"
+              className="px-2 py-0.5 rounded text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               Test
             </button>
@@ -1251,26 +1187,17 @@ export function FocusView({
 
           <div className="flex items-center gap-2">
             {notificationPermission === 'granted' ? (
-              <span
-                className="inline-flex items-center gap-1.5 text-xs"
-                style={{ color: 'var(--cadence-status-success)' }}
-              >
+              <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
                 <Bell className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Desktop alerts on</span>
               </span>
             ) : notificationPermission === 'denied' ? (
-              <span
-                className="inline-flex items-center gap-1.5 text-xs"
-                style={{ color: 'var(--cadence-text-muted)' }}
-              >
+              <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                 <BellOff className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Alerts blocked in browser</span>
               </span>
             ) : notificationPermission === 'unsupported' ? (
-              <span
-                className="inline-flex items-center gap-1.5 text-xs"
-                style={{ color: 'var(--cadence-text-muted)' }}
-              >
+              <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
                 <BellOff className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Notifications unsupported</span>
               </span>
@@ -1278,7 +1205,7 @@ export function FocusView({
               <button
                 type="button"
                 onClick={() => onRequestNotificationPermission?.()}
-                className="cadence-btn-ghost inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors"
               >
                 <Bell className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Enable desktop alerts</span>
@@ -1291,12 +1218,9 @@ export function FocusView({
       {/* Secondary Discoverable Shelf (Log · 7-Day Stats · Forest) */}
       <section
         aria-label="Focus activity shelf"
-        className="editorial-rise editorial-rise-3 cadence-card overflow-hidden"
+        className="editorial-rise editorial-rise-3 cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden"
       >
-        <div
-          className="px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2"
-          style={{ backgroundColor: 'var(--cadence-bg-hover-subtle)' }}
-        >
+        <div className="px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60 dark:bg-[#0B0F17]/40">
           <div
             role="tablist"
             aria-label="Secondary focus views"
@@ -1329,18 +1253,11 @@ export function FocusView({
                   role="tab"
                   aria-selected={active}
                   onClick={() => toggleDrawerTab(tab.id)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--cadence-radius-sm)] text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0"
-                  style={
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                     active
-                      ? {
-                          backgroundColor: 'var(--cadence-bg-card)',
-                          color: 'var(--cadence-text-primary)',
-                          border: 'var(--cadence-border-width) solid var(--cadence-border-color)',
-                        }
-                      : {
-                          color: 'var(--cadence-text-muted)',
-                        }
-                  }
+                      ? 'bg-white dark:bg-[#121927] text-slate-900 dark:text-slate-100 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
                 >
                   <span>{tab.label}</span>
                   <span className="font-mono tabular-nums text-[11px] opacity-70">
@@ -1355,7 +1272,7 @@ export function FocusView({
             type="button"
             onClick={() => setDrawerTab((prev) => (prev ? null : 'log'))}
             aria-expanded={drawerTab !== null}
-            className="cadence-btn-ghost inline-flex items-center gap-1 px-2 py-1 text-xs whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors whitespace-nowrap shrink-0"
           >
             <span>{drawerTab ? 'Hide' : 'Open'}</span>
             {drawerTab ? (
@@ -1368,12 +1285,9 @@ export function FocusView({
 
         {/* Drawer Panel 1: Session Log */}
         {drawerTab === 'log' && (
-          <div className="cadence-hairline-t">
-            <div className="px-5 py-3 flex flex-wrap items-center justify-between gap-3 cadence-hairline-b">
-              <p
-                className="text-xs font-mono tabular-nums"
-                style={{ color: 'var(--cadence-text-muted)' }}
-              >
+          <div className="border-t border-slate-200 dark:border-slate-800">
+            <div className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800/80">
+              <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                 {completedCount} completed ·{' '}
                 {focusSessions.filter((s) => s.type === 'break').length} breaks ·{' '}
                 {
@@ -1384,7 +1298,7 @@ export function FocusView({
                 cancelled
               </p>
 
-              <div className="cadence-segmented inline-flex items-center gap-0.5">
+              <div className="inline-flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-slate-800/80 rounded-lg">
                 {(
                   [
                     { id: 'all', label: 'All' },
@@ -1396,9 +1310,12 @@ export function FocusView({
                   <button
                     key={tab.id}
                     type="button"
-                    data-active={logFilter === tab.id ? 'true' : 'false'}
                     onClick={() => setLogFilter(tab.id)}
-                    className="cadence-segmented-item px-2.5 py-1 text-xs font-medium whitespace-nowrap"
+                    className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                      logFilter === tab.id
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    }`}
                   >
                     {tab.label}
                   </button>
@@ -1417,7 +1334,7 @@ export function FocusView({
                 description="Start a Pomodoro, custom block, stopwatch, or 5-minute sprint above to begin tracking."
               />
             ) : (
-              <ul className="cadence-hairline-divide max-h-[360px] overflow-y-auto">
+              <ul className="divide-y divide-slate-100 dark:divide-slate-800/80 max-h-[360px] overflow-y-auto">
                 {filteredSessions.map((session) => {
                   const isBreak = session.type === 'break';
                   const isCancelled = session.status === 'cancelled';
@@ -1427,48 +1344,33 @@ export function FocusView({
                   return (
                     <li
                       key={session.id}
-                      className="cadence-interactive-row px-5 py-3"
+                      className="px-5 py-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
                     >
                       <div className="flex items-start justify-between gap-4">
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2 text-[13px]">
-                            <p
-                              className="font-medium truncate"
-                              style={{ color: 'var(--cadence-text-primary)' }}
-                            >
+                          <div className="flex flex-wrap items-center gap-2 text-sm">
+                            <p className="font-medium text-slate-900 dark:text-slate-100 truncate">
                               {session.label}
                             </p>
                             {isBreak && (
-                              <span
-                                className="text-[11px] font-medium"
-                                style={{ color: 'var(--cadence-status-success)' }}
-                              >
+                              <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
                                 · Break
                               </span>
                             )}
                             {isCancelled && (
-                              <span
-                                className="text-[11px] font-medium"
-                                style={{ color: 'var(--cadence-status-warning)' }}
-                              >
+                              <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
                                 · Cancelled
                               </span>
                             )}
                           </div>
-                          <p
-                            className="text-xs font-mono tabular-nums mt-0.5"
-                            style={{ color: 'var(--cadence-text-muted)' }}
-                          >
+                          <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
                             {session.dateKey}
                             {session.completedAt ? ` · ${formatClockTime(session.completedAt)}` : ''}
                             {session.mode ? ` · ${formatModeBadge(session.mode)}` : ''}
                           </p>
 
                           {!isEditingNote && session.note && (
-                            <p
-                              className="text-xs mt-1"
-                              style={{ color: 'var(--cadence-text-secondary)' }}
-                            >
+                            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
                               {session.note}
                             </p>
                           )}
@@ -1481,7 +1383,7 @@ export function FocusView({
                                 value={noteDraft}
                                 onChange={(e) => setNoteDraft(e.target.value)}
                                 placeholder="Optional session note..."
-                                className="cadence-input flex-1 px-2.5 py-1 text-xs"
+                                className="flex-1 px-2.5 py-1 rounded text-xs bg-white dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
                               />
                               <button
                                 type="button"
@@ -1489,7 +1391,7 @@ export function FocusView({
                                   onUpdateSessionNote?.(session.id, noteDraft);
                                   setEditingNoteId(null);
                                 }}
-                                className="cadence-btn-primary inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium text-white bg-blue-600 hover:bg-blue-700"
                               >
                                 <Check className="w-3 h-3" />
                                 Save
@@ -1497,7 +1399,7 @@ export function FocusView({
                               <button
                                 type="button"
                                 onClick={() => setEditingNoteId(null)}
-                                className="cadence-btn-ghost px-2 py-1 text-xs"
+                                className="px-2 py-1 rounded text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
                               >
                                 Cancel
                               </button>
@@ -1507,14 +1409,13 @@ export function FocusView({
 
                         <div className="flex items-center gap-2 shrink-0">
                           <span
-                            className="font-mono tabular-nums text-xs font-semibold"
-                            style={{
-                              color: isBreak
-                                ? 'var(--cadence-status-success)'
+                            className={`font-mono tabular-nums text-xs font-semibold ${
+                              isBreak
+                                ? 'text-emerald-700 dark:text-emerald-400'
                                 : isCancelled
-                                  ? 'var(--cadence-status-warning)'
-                                  : 'var(--cadence-text-secondary)',
-                            }}
+                                  ? 'text-amber-700 dark:text-amber-300'
+                                  : 'text-slate-700 dark:text-slate-300'
+                            }`}
                           >
                             {session.minutes} min
                           </span>
@@ -1527,7 +1428,7 @@ export function FocusView({
                                 setNoteDraft(session.note ?? '');
                                 setConfirmDeleteId(null);
                               }}
-                              className="cadence-btn-ghost text-[11px] px-1.5 py-0.5"
+                              className="text-[11px] text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 px-1.5 py-0.5 rounded"
                             >
                               {session.note ? 'Edit' : 'Note'}
                             </button>
@@ -1539,7 +1440,7 @@ export function FocusView({
                                 type="button"
                                 aria-label={`Delete ${session.label}`}
                                 onClick={() => setConfirmDeleteId(session.id)}
-                                className="p-1 rounded text-slate-400 hover:text-rose-500 transition-colors"
+                                className="p-1 rounded text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
                               >
                                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                               </button>
@@ -1558,7 +1459,7 @@ export function FocusView({
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteId(null)}
-                                  className="cadence-btn-ghost px-1.5 py-0.5 text-[11px]"
+                                  className="px-1.5 py-0.5 rounded text-[11px] text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
                                 >
                                   Keep
                                 </button>
@@ -1576,38 +1477,23 @@ export function FocusView({
 
         {/* Drawer Panel 2: 7-Day Focus Output */}
         {drawerTab === 'stats' && (
-          <div className="cadence-hairline-t p-5 sm:p-6 space-y-5">
-            <div className="grid grid-cols-3 gap-4 pb-4 cadence-hairline-b">
+          <div className="border-t border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-5">
+            <div className="grid grid-cols-3 gap-4 pb-4 border-b border-slate-100 dark:border-slate-800/80">
               <div>
-                <p className="text-xs" style={{ color: 'var(--cadence-text-muted)' }}>
-                  Focused Today
-                </p>
-                <p
-                  className="mt-1 font-mono tabular-nums text-lg font-semibold"
-                  style={{ color: 'var(--cadence-text-primary)' }}
-                >
+                <p className="text-xs text-slate-500 dark:text-slate-400">Focused Today</p>
+                <p className="mt-1 font-mono tabular-nums text-lg font-semibold text-slate-900 dark:text-slate-100">
                   {todayMinutes} min
                 </p>
               </div>
               <div>
-                <p className="text-xs" style={{ color: 'var(--cadence-text-muted)' }}>
-                  Past 7 Days
-                </p>
-                <p
-                  className="mt-1 font-mono tabular-nums text-lg font-semibold"
-                  style={{ color: 'var(--cadence-text-primary)' }}
-                >
+                <p className="text-xs text-slate-500 dark:text-slate-400">Past 7 Days</p>
+                <p className="mt-1 font-mono tabular-nums text-lg font-semibold text-slate-900 dark:text-slate-100">
                   {(weeklyMinutes / 60).toFixed(1)}h ({weeklyMinutes}m)
                 </p>
               </div>
               <div>
-                <p className="text-xs" style={{ color: 'var(--cadence-text-muted)' }}>
-                  Completed Sessions
-                </p>
-                <p
-                  className="mt-1 font-mono tabular-nums text-lg font-semibold"
-                  style={{ color: 'var(--cadence-text-primary)' }}
-                >
+                <p className="text-xs text-slate-500 dark:text-slate-400">Completed Sessions</p>
+                <p className="mt-1 font-mono tabular-nums text-lg font-semibold text-slate-900 dark:text-slate-100">
                   {completedCount}
                 </p>
               </div>
@@ -1615,13 +1501,10 @@ export function FocusView({
 
             <div>
               <div className="flex items-center justify-between gap-2 mb-3">
-                <p
-                  className="text-xs font-medium"
-                  style={{ color: 'var(--cadence-text-secondary)' }}
-                >
+                <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
                   7-Day Focus Output
                 </p>
-                <p className="text-[11px]" style={{ color: 'var(--cadence-text-muted)' }}>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   Work minutes logged (breaks excluded)
                 </p>
               </div>
@@ -1637,32 +1520,26 @@ export function FocusView({
                       key={day.dateKey}
                       className="flex flex-col items-center h-full justify-end gap-1.5"
                     >
-                      <span
-                        className="font-mono tabular-nums text-[10px]"
-                        style={{ color: 'var(--cadence-text-muted)' }}
-                      >
+                      <span className="font-mono tabular-nums text-[10px] text-slate-500 dark:text-slate-400">
                         {day.minutes}m
                       </span>
                       <div className="w-full max-w-[32px] flex-1 flex items-end">
                         <div
-                          className="w-full rounded-t-[var(--cadence-radius-sm)] transition-[height] duration-200"
-                          style={{
-                            height: `${heightPct}%`,
-                            backgroundColor: isToday
-                              ? 'var(--cadence-accent)'
-                              : 'var(--cadence-bg-input)',
-                          }}
+                          className={`w-full rounded-t-md ${
+                            isToday
+                              ? 'bg-blue-600 dark:bg-blue-500'
+                              : 'bg-slate-200 dark:bg-slate-700'
+                          }`}
+                          style={{ height: `${heightPct}%` }}
                           title={`${day.label}: ${day.minutes} min`}
                         />
                       </div>
                       <span
-                        className="text-[11px]"
-                        style={{
-                          color: isToday
-                            ? 'var(--cadence-accent-text)'
-                            : 'var(--cadence-text-muted)',
-                          fontWeight: isToday ? 600 : 400,
-                        }}
+                        className={`text-[11px] ${
+                          isToday
+                            ? 'font-semibold text-blue-600 dark:text-blue-400'
+                            : 'text-slate-500 dark:text-slate-400'
+                        }`}
                       >
                         {day.label}
                       </span>
@@ -1676,7 +1553,7 @@ export function FocusView({
 
         {/* Drawer Panel 3: Focus Forest (Lazy-mounted when selected) */}
         {drawerTab === 'forest' && (
-          <div className="cadence-hairline-t p-5 sm:p-6">
+          <div className="border-t border-slate-200 dark:border-slate-800 p-5 sm:p-6">
             <StatsForest
               embedded
               focusSessions={focusSessions}

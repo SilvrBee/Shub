@@ -6,7 +6,6 @@ import { LifeAreaIcon, PulseTrendBadge } from './LifeAreaIcon';
 interface LifeWheelProps {
   pulses: AreaPulseResult[];
   onSelectArea: (areaId: LifeAreaId) => void;
-  embedded?: boolean;
 }
 
 const CENTER = 140;
@@ -50,7 +49,7 @@ function buildSectorPath(
   ].join(' ');
 }
 
-export function LifeWheel({ pulses, onSelectArea, embedded = false }: LifeWheelProps) {
+export function LifeWheel({ pulses, onSelectArea }: LifeWheelProps) {
   const [hoveredId, setHoveredId] = useState<LifeAreaId | null>(null);
 
   const count = Math.max(1, pulses.length);
@@ -66,46 +65,32 @@ export function LifeWheel({ pulses, onSelectArea, embedded = false }: LifeWheelP
 
   const hoveredPulse = hoveredId ? pulses.find((p) => p.id === hoveredId) ?? null : null;
 
-  const innerContent = (
-    <>
-      <div
-        className="px-5 py-3.5 flex items-center justify-between gap-3"
-        style={{
-          borderBottom: 'var(--cadence-border-width) solid var(--cadence-border-subtle)',
-        }}
-      >
+  return (
+    <section
+      aria-label="Life Wheel"
+      className="editorial-rise editorial-rise-4 cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden flex flex-col justify-between h-full"
+    >
+      <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
         <div>
           <span className="editorial-kicker">
             <span className="editorial-marker" aria-hidden="true">AREAS</span>
             <span className="editorial-kicker-text">7-Day Pulse</span>
           </span>
-          <h2
-            className="font-display text-[15px] font-semibold tracking-tight"
-            style={{ color: 'var(--cadence-text-primary)' }}
-          >
+          <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
             Life Wheel
           </h2>
-          <p
-            className="text-xs mt-0.5"
-            style={{ color: 'var(--cadence-text-muted)' }}
-          >
-            7-day radial balance · Click a segment to inspect
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Hover for exact score · Click a segment to inspect
           </p>
         </div>
 
         <div className="text-right shrink-0">
           {hoveredPulse ? (
             <div className="flex flex-col items-end">
-              <span
-                className="text-xs font-medium"
-                style={{ color: 'var(--cadence-text-primary)' }}
-              >
+              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                 {hoveredPulse.label}
               </span>
-              <span
-                className="font-mono text-xs tabular-nums"
-                style={{ color: 'var(--cadence-text-secondary)' }}
-              >
+              <span className="font-mono text-xs tabular-nums text-slate-600 dark:text-slate-300">
                 {hoveredPulse.hasData && hoveredPulse.score !== null
                   ? `${hoveredPulse.score} / 100`
                   : hoveredPulse.summaryLabel}
@@ -113,13 +98,10 @@ export function LifeWheel({ pulses, onSelectArea, embedded = false }: LifeWheelP
             </div>
           ) : (
             <div className="flex flex-col items-end">
-              <span className="cadence-kicker-label text-[10px]">
+              <span className="text-[11px] uppercase tracking-wider text-slate-400 dark:text-slate-500">
                 Avg Pulse
               </span>
-              <span
-                className="font-mono text-xs font-semibold tabular-nums mt-0.5"
-                style={{ color: 'var(--cadence-text-primary)' }}
-              >
+              <span className="font-mono text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-200">
                 {averageScore !== null ? `${averageScore} / 100` : '—'}
               </span>
             </div>
@@ -127,8 +109,8 @@ export function LifeWheel({ pulses, onSelectArea, embedded = false }: LifeWheelP
         </div>
       </div>
 
-      <div className="px-5 pt-4 pb-3 flex-1 flex flex-col items-center justify-center relative">
-        <div className="relative w-full max-w-[224px] aspect-square flex items-center justify-center">
+      <div className="p-4 flex-1 flex flex-col items-center justify-center relative">
+        <div className="relative w-full max-w-[236px] aspect-square flex items-center justify-center">
           <svg
             viewBox="0 0 280 280"
             className="w-full h-full overflow-visible select-none"
@@ -143,9 +125,10 @@ export function LifeWheel({ pulses, onSelectArea, embedded = false }: LifeWheelP
                 cy={CENTER}
                 r={INNER_RADIUS + (MAX_RADIUS - INNER_RADIUS) * ratio}
                 fill="none"
-                stroke="var(--cadence-border-subtle)"
+                stroke="currentColor"
                 strokeWidth="1"
                 strokeDasharray={ratio < 1 ? '2 3' : undefined}
+                className="text-slate-200 dark:text-slate-800"
               />
             ))}
 
@@ -204,38 +187,42 @@ export function LifeWheel({ pulses, onSelectArea, embedded = false }: LifeWheelP
                   }}
                   className="cursor-pointer focus:outline-none group"
                 >
+                  {/* Full-sector hit & track wedge */}
                   <path
                     d={trackPath}
-                    fill={isHovered ? 'rgba(161, 161, 170, 0.14)' : 'rgba(161, 161, 170, 0.06)'}
-                    stroke={isHovered ? 'var(--cadence-border-strong)' : 'var(--cadence-border-subtle)'}
-                    strokeWidth={isHovered ? 1.25 : 1}
-                    style={{ transition: 'fill 150ms ease, stroke 150ms ease' }}
+                    fill={isHovered ? 'rgba(148, 163, 184, 0.18)' : 'rgba(148, 163, 184, 0.09)'}
+                    stroke="currentColor"
+                    strokeWidth={isHovered ? 1.5 : 1}
+                    className={
+                      isHovered
+                        ? 'text-slate-400 dark:text-slate-500 transition-colors duration-150'
+                        : 'text-slate-200 dark:text-slate-800 transition-colors duration-150'
+                    }
                   />
 
+                  {/* Sized pulse fill */}
                   {valuePath && (
                     <path
                       d={valuePath}
                       fill={pulse.colorVar}
-                      fillOpacity={isHovered ? 0.94 : 0.8}
+                      fillOpacity={isHovered ? 0.92 : 0.78}
                       stroke={pulse.colorVar}
-                      strokeWidth={isHovered ? 1.5 : 0.75}
-                      style={{ transition: 'fill-opacity 150ms ease' }}
+                      strokeWidth={isHovered ? 1.8 : 1}
+                      className="transition-[fill-opacity,stroke-width] duration-150"
                     />
                   )}
 
+                  {/* Outer radial text label */}
                   <text
                     x={labelPos.x}
                     y={labelPos.y}
                     textAnchor="middle"
                     dominantBaseline="central"
-                    className="text-[11px] font-medium"
-                    style={{
-                      fill: isHovered
-                        ? 'var(--cadence-text-primary)'
-                        : 'var(--cadence-text-muted)',
-                      fontWeight: isHovered ? 600 : 500,
-                      transition: 'fill 150ms ease',
-                    }}
+                    className={`text-[11px] font-medium transition-colors duration-150 ${
+                      isHovered
+                        ? 'fill-slate-900 dark:fill-slate-100 font-semibold'
+                        : 'fill-slate-500 dark:fill-slate-400'
+                    }`}
                   >
                     {pulse.label}
                   </text>
@@ -248,10 +235,7 @@ export function LifeWheel({ pulses, onSelectArea, embedded = false }: LifeWheelP
               cx={CENTER}
               cy={CENTER}
               r={INNER_RADIUS - 3}
-              style={{
-                fill: 'var(--cadence-bg-card)',
-                stroke: 'var(--cadence-border-color)',
-              }}
+              className="fill-white dark:fill-[#121927] stroke-slate-200 dark:stroke-slate-800"
               strokeWidth="1"
             />
           </svg>
@@ -271,33 +255,21 @@ export function LifeWheel({ pulses, onSelectArea, embedded = false }: LifeWheelP
                   >
                     <LifeAreaIcon areaId={hoveredPulse.id} className="w-3.5 h-3.5" />
                   </span>
-                  <span
-                    className="font-mono text-sm font-semibold tabular-nums leading-tight mt-0.5"
-                    style={{ color: 'var(--cadence-text-primary)' }}
-                  >
+                  <span className="font-mono text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100 leading-tight mt-0.5">
                     {hoveredPulse.hasData && hoveredPulse.score !== null
                       ? hoveredPulse.score
                       : '—'}
                   </span>
-                  <span
-                    className="text-[9px] truncate max-w-full leading-tight"
-                    style={{ color: 'var(--cadence-text-muted)' }}
-                  >
+                  <span className="text-[9px] text-slate-500 dark:text-slate-400 truncate max-w-full leading-tight">
                     {hoveredPulse.hasData ? hoveredPulse.label : 'No data'}
                   </span>
                 </>
               ) : (
                 <>
-                  <span
-                    className="font-mono text-base font-semibold tabular-nums leading-tight"
-                    style={{ color: 'var(--cadence-text-primary)' }}
-                  >
+                  <span className="font-mono text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100 leading-tight">
                     {averageScore !== null ? averageScore : '—'}
                   </span>
-                  <span
-                    className="text-[9px] uppercase tracking-wider leading-tight mt-0.5"
-                    style={{ color: 'var(--cadence-text-muted)' }}
-                  >
+                  <span className="text-[9px] uppercase tracking-wider text-slate-400 dark:text-slate-500 leading-tight mt-0.5">
                     Pulse
                   </span>
                 </>
@@ -306,10 +278,10 @@ export function LifeWheel({ pulses, onSelectArea, embedded = false }: LifeWheelP
           </div>
         </div>
 
-        {/* Quiet Hover Readout Line */}
+        {/* Exact Hover Readout Bar */}
         <div
           aria-live="polite"
-          className="mt-2 w-full min-h-[28px] pt-2 cadence-hairline-t flex items-center justify-between gap-2 text-xs"
+          className="mt-2 w-full min-h-[32px] px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 text-xs"
         >
           {hoveredPulse ? (
             <>
@@ -324,27 +296,18 @@ export function LifeWheel({ pulses, onSelectArea, embedded = false }: LifeWheelP
                 >
                   <LifeAreaIcon areaId={hoveredPulse.id} className="w-3.5 h-3.5" />
                 </span>
-                <span
-                  className="font-medium truncate"
-                  style={{ color: 'var(--cadence-text-primary)' }}
-                >
+                <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
                   {hoveredPulse.label}
                 </span>
-                <span style={{ color: 'var(--cadence-text-muted)' }} aria-hidden="true">
+                <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">
                   ·
                 </span>
-                <span
-                  className="truncate"
-                  style={{ color: 'var(--cadence-text-secondary)' }}
-                >
+                <span className="text-slate-500 dark:text-slate-400 truncate">
                   {hoveredPulse.summaryLabel}
                 </span>
               </span>
               <span className="flex items-center gap-2 shrink-0">
-                <span
-                  className="font-mono font-semibold tabular-nums"
-                  style={{ color: 'var(--cadence-text-primary)' }}
-                >
+                <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                   {hoveredPulse.hasData && hoveredPulse.score !== null
                     ? `${hoveredPulse.score}/100`
                     : 'No data'}
@@ -357,28 +320,12 @@ export function LifeWheel({ pulses, onSelectArea, embedded = false }: LifeWheelP
               </span>
             </>
           ) : (
-            <span
-              className="w-full text-center text-[11px]"
-              style={{ color: 'var(--cadence-text-muted)' }}
-            >
+            <span className="text-slate-500 dark:text-slate-400 w-full text-center">
               Hover a wedge to inspect its 7-day score
             </span>
           )}
         </div>
       </div>
-    </>
-  );
-
-  if (embedded) {
-    return <div aria-label="Life Wheel">{innerContent}</div>;
-  }
-
-  return (
-    <section
-      aria-label="Life Wheel"
-      className="editorial-rise editorial-rise-4 cadence-card overflow-hidden flex flex-col justify-between h-full"
-    >
-      {innerContent}
     </section>
   );
 }
