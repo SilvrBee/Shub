@@ -278,114 +278,133 @@ export function HomeView({
     : 'var(--cadence-area-study)';
 
   return (
-    <div className="space-y-5 max-w-6xl">
-      {/* Top Row: Quiet Welcome + Doodle Scene */}
+    <div className="space-y-6 max-w-6xl">
+      {/* Top Row: Quiet Welcome & Date */}
       <div className="editorial-rise editorial-rise-1 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <span className="editorial-kicker">
             <span className="editorial-marker" aria-hidden="true">HOME</span>
             <span className="editorial-kicker-text">Dashboard of Life</span>
           </span>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 text-balance">
+          <h1
+            className="font-display text-2xl sm:text-[28px] font-semibold tracking-[-0.02em] leading-tight text-balance"
+            style={{ color: 'var(--cadence-text-primary)' }}
+          >
             {userFirstName ? `Welcome back, ${userFirstName}` : 'Home'}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            {formattedToday}
-          </p>
+          <div
+            className="flex flex-wrap items-center gap-2 text-[13px] mt-1"
+            style={{ color: 'var(--cadence-text-muted)' }}
+          >
+            <span>{formattedToday}</span>
+            <span aria-hidden="true" style={{ opacity: 0.45 }}>
+              ·
+            </span>
+            <span className="font-mono tabular-nums text-xs">
+              {yearBar.detailLabel}
+            </span>
+          </div>
         </div>
 
         {isDoodle && <DoodleHeaderScene tab={DashboardView.Home} />}
       </div>
 
-      {/* Main 2-Column Layout (~60% Left, ~40% Right on Desktop; Today -> Chapter -> Wheel -> Next up on Mobile) */}
+      {/* Main 2-Column Layout (~60% Left, ~40% Right on Desktop) */}
       <div className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
         {/* Left Column (~60% -> 7 of 12 cols) */}
         <div className="contents lg:flex lg:flex-col lg:gap-5 lg:col-span-7">
-          {/* 1) Today Card */}
+          {/* 1) Today Workspace — Grouped by hairline dividers, zero nested card boxes */}
           <section
             aria-label="Today"
-            className="order-1 lg:order-none editorial-rise editorial-rise-2 cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden flex flex-col"
+            className="order-1 lg:order-none editorial-rise editorial-rise-2 cadence-card overflow-hidden flex flex-col"
           >
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <span className="editorial-kicker">
-                  <span className="editorial-marker" aria-hidden="true">TODAY</span>
-                  <span className="editorial-kicker-text">Daily Focus</span>
-                </span>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
-                    Today
-                  </h2>
-                  {todayJournalStat && (
-                    <span
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border"
-                      style={{
-                        color: 'var(--cadence-area-mind)',
-                        borderColor:
-                          'color-mix(in oklab, var(--cadence-area-mind) 35%, transparent)',
-                        backgroundColor:
-                          'color-mix(in oklab, var(--cadence-area-mind) 10%, transparent)',
-                      }}
+            {/* Header + Day Progress */}
+            <div
+              className="px-5 pt-4 pb-4 space-y-3.5"
+              style={{
+                borderBottom: 'var(--cadence-border-width) solid var(--cadence-border-subtle)',
+              }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="editorial-kicker">
+                    <span className="editorial-marker" aria-hidden="true">TODAY</span>
+                    <span className="editorial-kicker-text">Daily Focus</span>
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h2
+                      className="font-display text-[15px] font-semibold tracking-tight"
+                      style={{ color: 'var(--cadence-text-primary)' }}
                     >
-                      <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-                      <span>Journal written · {todayJournalStat.words}w</span>
-                    </span>
-                  )}
+                      Today
+                    </h2>
+                    {todayJournalStat && (
+                      <span
+                        className="inline-flex items-center gap-1 text-[11px] font-medium"
+                        style={{ color: 'var(--cadence-area-mind)' }}
+                      >
+                        <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                        <span className="font-mono tabular-nums">
+                          Journal · {todayJournalStat.words}w
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                  <p
+                    className="text-xs mt-0.5"
+                    style={{ color: 'var(--cadence-text-muted)' }}
+                  >
+                    Sorted by {SORT_MODE_LABELS[settings.smartSortMode]} · Tasks, habits &amp; mood
+                  </p>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Sorted by {SORT_MODE_LABELS[settings.smartSortMode]} · Tasks, habits &amp; mood
-                </p>
+
+                {todayJournalUrl ? (
+                  <a
+                    href={todayJournalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="cadence-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium shrink-0"
+                  >
+                    {todayJournalStat ? (
+                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    ) : (
+                      <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                    <span>Write journal</span>
+                    <ExternalLink className="w-3 h-3 opacity-80" aria-hidden="true" />
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(DashboardView.Journal)}
+                    className="cadence-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium shrink-0"
+                  >
+                    {todayJournalStat ? (
+                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    ) : (
+                      <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                    <span>Write journal</span>
+                  </button>
+                )}
               </div>
 
-              {todayJournalUrl ? (
-                <a
-                  href={todayJournalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 transition-colors shrink-0"
-                >
-                  {todayJournalStat ? (
-                    <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  ) : (
-                    <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                  )}
-                  <span>Write journal</span>
-                  <ExternalLink className="w-3 h-3 opacity-85" aria-hidden="true" />
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onNavigate(DashboardView.Journal)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 transition-colors shrink-0"
-                >
-                  {todayJournalStat ? (
-                    <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  ) : (
-                    <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                  )}
-                  <span>Write journal</span>
-                </button>
-              )}
-            </div>
-
-            <div className="p-5 space-y-5">
-              {/* Thin Today Progress Bar inside Today Card */}
-              <div className="pb-4 border-b border-slate-100 dark:border-slate-800/80 space-y-1.5">
-                <div className="flex items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-medium text-slate-700 dark:text-slate-300">
-                      Today
-                    </span>
-                    <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                      {todayBar.percent.toFixed(1)}%
-                    </span>
-                  </div>
-                  <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
-                    {yearBar.detailLabel}
+              {/* Precision Day Elapsed Track */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-3 text-[11px]">
+                  <span style={{ color: 'var(--cadence-text-muted)' }}>
+                    Day elapsed
+                  </span>
+                  <span
+                    className="font-mono font-medium tabular-nums"
+                    style={{ color: 'var(--cadence-text-secondary)' }}
+                  >
+                    {todayBar.percent.toFixed(1)}%
                   </span>
                 </div>
                 <div
-                  className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
+                  className="h-1 w-full rounded-full overflow-hidden"
+                  style={{ backgroundColor: 'var(--cadence-bg-input)' }}
                   role="progressbar"
                   aria-label="Today progress"
                   aria-valuenow={Math.round(todayBar.percent)}
@@ -393,25 +412,30 @@ export function HomeView({
                   aria-valuemax={100}
                 >
                   <div
-                    className="h-full rounded-full bg-blue-600 dark:bg-blue-500 transition-[width] duration-500 ease-out"
+                    className="h-full rounded-full transition-[width] duration-300 ease-out"
                     style={{
                       width: `${Math.max(todayBar.percent > 0 ? 1.5 : 0, Math.min(100, todayBar.percent))}%`,
+                      backgroundColor: 'var(--cadence-accent)',
                     }}
                   />
                 </div>
               </div>
+            </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+            {/* Tasks & Habits Stream — Separated cleanly with vertical spacing and hairlines */}
+            <div className="px-5 py-4 space-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
                 {/* Top 3-5 Tasks for Today */}
-                <div className="md:col-span-7 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <div className="md:col-span-7 space-y-2">
+                  <div className="flex items-center justify-between gap-2 pb-1">
+                    <h3 className="cadence-kicker-label">
                       Tasks for today
                     </h3>
                     <button
                       type="button"
                       onClick={() => onNavigate(DashboardView.Tasks)}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-medium hover:underline"
+                      style={{ color: 'var(--cadence-accent-text)' }}
                     >
                       <span>All tasks</span>
                       <ArrowRight className="w-3 h-3" aria-hidden="true" />
@@ -419,20 +443,21 @@ export function HomeView({
                   </div>
 
                   {todayTasks.length === 0 ? (
-                    <div className="editorial-subtle-box rounded-lg border border-dashed border-slate-200 dark:border-slate-800 px-4 py-5 text-center">
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        No tasks scheduled for today.
-                      </p>
-                    </div>
+                    <p
+                      className="py-4 text-xs cadence-hairline-t"
+                      style={{ color: 'var(--cadence-text-muted)' }}
+                    >
+                      No tasks scheduled for today.
+                    </p>
                   ) : (
-                    <ul className="divide-y divide-slate-100 dark:divide-slate-800/80 rounded-lg border border-slate-200 dark:border-slate-800">
+                    <ul className="cadence-hairline-divide cadence-hairline-t">
                       {todayTasks.map((task) => {
                         const isOverdue =
                           !task.completed && Boolean(task.dueDate && task.dueDate < todayKey);
                         return (
                           <li
                             key={task.id}
-                            className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                            className="cadence-interactive-row flex items-center justify-between gap-3 px-1.5 py-2.5 rounded-[var(--cadence-radius-sm)]"
                           >
                             <div className="flex items-center gap-3 min-w-0">
                               <TaskCheckButton
@@ -444,33 +469,44 @@ export function HomeView({
                               />
                               <div className="min-w-0">
                                 <p
-                                  className={`text-sm font-medium truncate ${
-                                    task.completed
-                                      ? 'line-through text-slate-400 dark:text-slate-500'
-                                      : 'text-slate-900 dark:text-slate-100'
+                                  className={`text-[13px] font-medium truncate ${
+                                    task.completed ? 'line-through' : ''
                                   }`}
+                                  style={{
+                                    color: task.completed
+                                      ? 'var(--cadence-text-muted)'
+                                      : 'var(--cadence-text-primary)',
+                                  }}
                                 >
                                   {task.title}
                                 </p>
-                                <div className="flex flex-wrap items-center gap-2 mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                                  {task.category && (
-                                    <CategoryBadge
-                                      name={task.category}
-                                      categories={settings.categories}
-                                      compact
-                                    />
-                                  )}
-                                  {task.dueTime && (
-                                    <span className="font-mono tabular-nums">
-                                      {formatTimeShort(task.dueTime, settings.timeFormat)}
-                                    </span>
-                                  )}
-                                  {isOverdue && task.dueDate && (
-                                    <span className="text-rose-600 dark:text-rose-400 font-medium">
-                                      Overdue · {formatShortDateLabel(task.dueDate)}
-                                    </span>
-                                  )}
-                                </div>
+                                {(task.category || task.dueTime || (isOverdue && task.dueDate)) && (
+                                  <div
+                                    className="flex flex-wrap items-center gap-2 mt-0.5 text-[11px]"
+                                    style={{ color: 'var(--cadence-text-muted)' }}
+                                  >
+                                    {task.category && (
+                                      <CategoryBadge
+                                        name={task.category}
+                                        categories={settings.categories}
+                                        compact
+                                      />
+                                    )}
+                                    {task.dueTime && (
+                                      <span className="font-mono tabular-nums">
+                                        {formatTimeShort(task.dueTime, settings.timeFormat)}
+                                      </span>
+                                    )}
+                                    {isOverdue && task.dueDate && (
+                                      <span
+                                        className="font-medium"
+                                        style={{ color: 'var(--cadence-status-danger)' }}
+                                      >
+                                        Overdue · {formatShortDateLabel(task.dueDate)}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
                               </div>
                             </div>
 
@@ -483,15 +519,16 @@ export function HomeView({
                 </div>
 
                 {/* Habits Due Today */}
-                <div className="md:col-span-5 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <div className="md:col-span-5 space-y-2">
+                  <div className="flex items-center justify-between gap-2 pb-1">
+                    <h3 className="cadence-kicker-label">
                       Habits due today
                     </h3>
                     <button
                       type="button"
                       onClick={() => onNavigate(DashboardView.Habits)}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-medium hover:underline"
+                      style={{ color: 'var(--cadence-accent-text)' }}
                     >
                       <span>Habits</span>
                       <ArrowRight className="w-3 h-3" aria-hidden="true" />
@@ -499,50 +536,65 @@ export function HomeView({
                   </div>
 
                   {todayHabits.length === 0 ? (
-                    <div className="editorial-subtle-box rounded-lg border border-dashed border-slate-200 dark:border-slate-800 px-4 py-5 text-center">
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        All weekly habit targets met or none scheduled.
-                      </p>
-                    </div>
+                    <p
+                      className="py-4 text-xs cadence-hairline-t"
+                      style={{ color: 'var(--cadence-text-muted)' }}
+                    >
+                      All weekly habit targets met or none scheduled.
+                    </p>
                   ) : (
-                    <ul className="space-y-2">
+                    <ul className="cadence-hairline-divide cadence-hairline-t">
                       {todayHabits.map((entry) => (
                         <li key={entry.habit.id}>
                           <button
                             type="button"
                             onClick={() => onToggleHabitDay(entry.habit.id, entry.todayIndex)}
                             aria-pressed={entry.completedToday}
-                            className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg border text-left transition-colors ${
-                              entry.completedToday
-                                ? 'border-blue-200 dark:border-blue-800/60 bg-blue-50/50 dark:bg-blue-950/20'
-                                : 'editorial-subtle-box border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-                            }`}
+                            className="cadence-interactive-row w-full flex items-center justify-between gap-2.5 px-1.5 py-2.5 text-left rounded-[var(--cadence-radius-sm)]"
                           >
                             <span className="flex items-center gap-2.5 min-w-0">
                               <span
-                                className={`w-4.5 h-4.5 rounded-md flex items-center justify-center border shrink-0 transition-colors ${
+                                className="w-4 h-4 rounded-[var(--cadence-radius-sm)] flex items-center justify-center shrink-0 transition-colors duration-150"
+                                style={
                                   entry.completedToday
-                                    ? 'bg-blue-600 border-blue-600 text-white dark:bg-blue-500 dark:border-blue-500'
-                                    : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900'
-                                }`}
+                                    ? {
+                                        backgroundColor: 'var(--cadence-accent)',
+                                        border: '1px solid var(--cadence-accent)',
+                                        color: '#ffffff',
+                                      }
+                                    : {
+                                        backgroundColor: 'var(--cadence-bg-input)',
+                                        border: '1px solid var(--cadence-border-strong)',
+                                      }
+                                }
                               >
                                 {entry.completedToday && (
-                                  <Check className="w-3 h-3" aria-hidden="true" />
+                                  <Check className="w-2.5 h-2.5" aria-hidden="true" />
                                 )}
                               </span>
                               <span
-                                className={`text-sm font-medium truncate ${
-                                  entry.completedToday
-                                    ? 'text-slate-500 dark:text-slate-400 line-through'
-                                    : 'text-slate-900 dark:text-slate-100'
+                                className={`text-[13px] font-medium truncate ${
+                                  entry.completedToday ? 'line-through' : ''
                                 }`}
+                                style={{
+                                  color: entry.completedToday
+                                    ? 'var(--cadence-text-muted)'
+                                    : 'var(--cadence-text-primary)',
+                                }}
                               >
                                 {entry.habit.name}
                               </span>
                             </span>
 
-                            <span className="inline-flex items-center gap-1 font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
-                              <Flame className="w-3 h-3 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                            <span
+                              className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums shrink-0"
+                              style={{ color: 'var(--cadence-text-muted)' }}
+                            >
+                              <Flame
+                                className="w-3 h-3"
+                                style={{ color: 'var(--cadence-accent-text)' }}
+                                aria-hidden="true"
+                              />
                               <span>
                                 {entry.doneThisWeek}/{entry.targetDaysPerWeek}
                               </span>
@@ -555,27 +607,33 @@ export function HomeView({
                 </div>
               </div>
 
-              {/* Mood Row: 1..10 in 0.5 steps with slider, +/- stepper, and clear/unset */}
-              <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              {/* Mood Row: 1..10 in 0.5 steps */}
+              <div className="pt-4 cadence-hairline-t flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2.5">
                     <label
                       htmlFor="home-mood-slider"
-                      className="text-sm font-medium text-slate-900 dark:text-slate-100"
+                      className="text-[13px] font-medium"
+                      style={{ color: 'var(--cadence-text-primary)' }}
                     >
                       Mood today
                     </label>
                     <span
-                      className={`font-mono text-xs font-semibold tabular-nums px-2 py-0.5 rounded-md ${
-                        todayMood !== null
-                          ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-                      }`}
+                      className="font-mono text-xs font-medium tabular-nums"
+                      style={{
+                        color:
+                          todayMood !== null
+                            ? 'var(--cadence-accent-text)'
+                            : 'var(--cadence-text-muted)',
+                      }}
                     >
                       {todayMood !== null ? `${formatMoodValue(todayMood)} / 10` : 'Unset'}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p
+                    className="text-xs mt-0.5"
+                    style={{ color: 'var(--cadence-text-muted)' }}
+                  >
                     {todayMood !== null
                       ? 'Adjustable in 0.5 steps anytime today'
                       : 'Optional · Slide or step from 1 to 10'}
@@ -588,7 +646,8 @@ export function HomeView({
                     onClick={() => stepMood(-0.5)}
                     disabled={todayMood !== null && todayMood <= 1}
                     aria-label="Decrease mood rating by 0.5"
-                    className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-200 hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors"
+                    className="cadence-control w-7 h-7 flex items-center justify-center hover:border-[var(--cadence-accent)] disabled:opacity-40 disabled:cursor-not-allowed"
+                    style={{ color: 'var(--cadence-text-secondary)' }}
                   >
                     <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -605,7 +664,8 @@ export function HomeView({
                       todayMood !== null ? `${formatMoodValue(todayMood)} out of 10` : 'Not set'
                     }
                     onChange={(e) => onSetMoodRating(todayKey, Number(e.target.value))}
-                    className="w-28 sm:w-32 accent-blue-600 dark:accent-blue-500 cursor-pointer"
+                    className="w-28 sm:w-32 cursor-pointer"
+                    style={{ accentColor: 'var(--cadence-accent)' }}
                   />
 
                   <button
@@ -613,7 +673,8 @@ export function HomeView({
                     onClick={() => stepMood(0.5)}
                     disabled={todayMood !== null && todayMood >= 10}
                     aria-label="Increase mood rating by 0.5"
-                    className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-200 hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors"
+                    className="cadence-control w-7 h-7 flex items-center justify-center hover:border-[var(--cadence-accent)] disabled:opacity-40 disabled:cursor-not-allowed"
+                    style={{ color: 'var(--cadence-text-secondary)' }}
                   >
                     <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -624,7 +685,7 @@ export function HomeView({
                       onClick={() => onSetMoodRating(todayKey, null)}
                       title="Clear today's mood rating"
                       aria-label="Clear today's mood rating"
-                      className="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-300 dark:hover:border-rose-800/70 transition-colors"
+                      className="cadence-btn-ghost inline-flex items-center gap-1 px-2 h-7 text-xs font-medium hover:text-rose-500"
                     >
                       <RotateCcw className="w-3 h-3" aria-hidden="true" />
                       <span>Clear</span>
@@ -632,16 +693,18 @@ export function HomeView({
                   )}
                 </div>
               </div>
-              {/* Planner Up Next: current block + next 2 blocks with times only */}
-              <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+
+              {/* Planner Up Next: current block + next 2 blocks, hairline rows */}
+              <div className="pt-4 cadence-hairline-t space-y-2">
+                <div className="flex items-center justify-between gap-2 pb-0.5">
+                  <h3 className="cadence-kicker-label">
                     Planner · Now &amp; Next
                   </h3>
                   <button
                     type="button"
                     onClick={() => onNavigate(DashboardView.Planner)}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-medium hover:underline"
+                    style={{ color: 'var(--cadence-accent-text)' }}
                   >
                     <span>Planner</span>
                     <ArrowRight className="w-3 h-3" aria-hidden="true" />
@@ -649,14 +712,20 @@ export function HomeView({
                 </div>
 
                 {!plannerNowAndNext.current && plannerNowAndNext.next.length === 0 ? (
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p
+                    className="text-xs py-1"
+                    style={{ color: 'var(--cadence-text-muted)' }}
+                  >
                     No active or upcoming blocks on today&apos;s planner.
                   </p>
                 ) : (
-                  <ul className="space-y-1.5">
+                  <ul className="cadence-hairline-divide">
                     {plannerNowAndNext.current && (
-                      <li className="editorial-subtle-box flex items-center justify-between gap-3 px-3 py-2 rounded-lg border border-blue-200 dark:border-blue-800/60 bg-blue-50/40 dark:bg-blue-950/20">
-                        <div className="flex items-center gap-2 min-w-0">
+                      <li
+                        className="flex items-center justify-between gap-3 px-2 py-2 rounded-[var(--cadence-radius-sm)]"
+                        style={{ backgroundColor: 'var(--cadence-accent-soft)' }}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
                           <span
                             className="w-2 h-2 rounded-full shrink-0"
                             style={{
@@ -665,14 +734,23 @@ export function HomeView({
                                 'var(--cadence-area-muted)',
                             }}
                           />
-                          <span className="text-[10px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300 shrink-0">
+                          <span
+                            className="text-[10px] font-semibold uppercase tracking-wider shrink-0"
+                            style={{ color: 'var(--cadence-accent-text)' }}
+                          >
                             Now
                           </span>
-                          <span className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                          <span
+                            className="text-[13px] font-medium truncate"
+                            style={{ color: 'var(--cadence-text-primary)' }}
+                          >
                             {plannerNowAndNext.current.title}
                           </span>
                         </div>
-                        <span className="font-mono text-xs tabular-nums text-slate-600 dark:text-slate-300 shrink-0">
+                        <span
+                          className="font-mono text-xs tabular-nums shrink-0"
+                          style={{ color: 'var(--cadence-text-secondary)' }}
+                        >
                           {formatPlannerTimeLabel(
                             plannerNowAndNext.current.startTime,
                             settings.timeFormat
@@ -689,9 +767,9 @@ export function HomeView({
                     {plannerNowAndNext.next.map((block) => (
                       <li
                         key={block.id}
-                        className="editorial-subtle-box flex items-center justify-between gap-3 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800"
+                        className="flex items-center justify-between gap-3 px-2 py-2"
                       >
-                        <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex items-center gap-2.5 min-w-0">
                           <span
                             className="w-2 h-2 rounded-full shrink-0"
                             style={{
@@ -700,14 +778,23 @@ export function HomeView({
                                 'var(--cadence-area-muted)',
                             }}
                           />
-                          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 shrink-0">
+                          <span
+                            className="text-[10px] font-semibold uppercase tracking-wider shrink-0"
+                            style={{ color: 'var(--cadence-text-muted)' }}
+                          >
                             Next
                           </span>
-                          <span className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                          <span
+                            className="text-[13px] font-medium truncate"
+                            style={{ color: 'var(--cadence-text-primary)' }}
+                          >
                             {block.title}
                           </span>
                         </div>
-                        <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                        <span
+                          className="font-mono text-xs tabular-nums shrink-0"
+                          style={{ color: 'var(--cadence-text-muted)' }}
+                        >
                           {formatPlannerTimeLabel(block.startTime, settings.timeFormat)} –{' '}
                           {formatPlannerTimeLabel(block.endTime, settings.timeFormat)}
                         </span>
@@ -719,24 +806,28 @@ export function HomeView({
             </div>
           </section>
 
-          {/* 4) Next Up Card (below Today in left column; 4th on mobile) */}
+          {/* 4) Next Up Countdowns */}
           <section
             aria-label="Next up countdowns"
-            className="order-4 lg:order-none editorial-rise editorial-rise-4 cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden"
+            className="order-4 lg:order-none editorial-rise editorial-rise-4 cadence-card overflow-hidden"
           >
-            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-              <div>
-                <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  Next up
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Nearest upcoming countdowns
-                </p>
-              </div>
+            <div
+              className="px-5 py-3 flex items-center justify-between gap-3"
+              style={{
+                borderBottom: 'var(--cadence-border-width) solid var(--cadence-border-subtle)',
+              }}
+            >
+              <h2
+                className="font-display text-sm font-semibold tracking-tight"
+                style={{ color: 'var(--cadence-text-primary)' }}
+              >
+                Next up
+              </h2>
               <button
                 type="button"
                 onClick={() => onNavigate(DashboardView.Life)}
-                className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline shrink-0"
+                className="inline-flex items-center gap-1 text-xs font-medium hover:underline shrink-0"
+                style={{ color: 'var(--cadence-accent-text)' }}
               >
                 <span>Manage countdowns</span>
                 <ArrowRight className="w-3 h-3" aria-hidden="true" />
@@ -744,7 +835,10 @@ export function HomeView({
             </div>
 
             {nextUpCountdowns.length === 0 ? (
-              <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <div
+                className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                style={{ color: 'var(--cadence-text-muted)' }}
+              >
                 <span>
                   {pinnedCountdown
                     ? 'No other upcoming countdowns scheduled.'
@@ -753,34 +847,58 @@ export function HomeView({
                 <button
                   type="button"
                   onClick={() => onNavigate(DashboardView.Life)}
-                  className="font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                  className="font-medium hover:underline"
+                  style={{ color: 'var(--cadence-accent-text)' }}
                 >
                   Add in Life
                 </button>
               </div>
             ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800/80 sm:divide-y-0 sm:divide-x sm:grid sm:grid-cols-2">
-                {nextUpCountdowns.map((item) => {
+              <div className="cadence-hairline-divide sm:divide-y-0 sm:grid sm:grid-cols-2">
+                {nextUpCountdowns.map((item, idx) => {
                   const display = getCountdownDisplay(item.targetDate, now);
                   return (
                     <div
                       key={item.id}
                       className="px-5 py-3.5 flex items-center justify-between gap-3"
+                      style={
+                        idx > 0
+                          ? {
+                              borderLeft:
+                                'var(--cadence-border-width) solid var(--cadence-border-subtle)',
+                            }
+                          : undefined
+                      }
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="w-8 h-8 rounded-lg bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
-                          <CountdownIcon icon={item.icon} className="w-4 h-4" />
+                        <span
+                          className="w-7 h-7 rounded-[var(--cadence-radius-sm)] flex items-center justify-center shrink-0"
+                          style={{
+                            backgroundColor: 'var(--cadence-bg-input)',
+                            color: 'var(--cadence-text-secondary)',
+                          }}
+                        >
+                          <CountdownIcon icon={item.icon} className="w-3.5 h-3.5" />
                         </span>
                         <div className="min-w-0">
-                          <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                          <p
+                            className="text-[13px] font-medium truncate"
+                            style={{ color: 'var(--cadence-text-primary)' }}
+                          >
                             {item.title}
                           </p>
-                          <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                          <p
+                            className="text-[11px] font-mono tabular-nums"
+                            style={{ color: 'var(--cadence-text-muted)' }}
+                          >
                             {formatShortDateLabel(item.targetDate)}
                           </p>
                         </div>
                       </div>
-                      <span className="font-mono text-xs font-semibold tabular-nums px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 shrink-0">
+                      <span
+                        className="font-mono text-xs font-semibold tabular-nums shrink-0"
+                        style={{ color: 'var(--cadence-text-secondary)' }}
+                      >
                         {display.shortBadge}
                       </span>
                     </div>
@@ -794,22 +912,37 @@ export function HomeView({
           {lastMonthShortcut && onOpenMonthlyReport && (
             <section
               aria-label="Last month report"
-              className="order-5 lg:order-none editorial-rise editorial-rise-4 cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-3"
+              className="order-5 lg:order-none editorial-rise editorial-rise-4 cadence-card px-5 py-3.5 flex flex-wrap items-center justify-between gap-3"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <span className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <span
+                  className="w-8 h-8 rounded-[var(--cadence-radius-sm)] flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'var(--cadence-accent-soft)',
+                    color: 'var(--cadence-accent-text)',
+                  }}
+                >
                   <FileText className="w-4 h-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                    <span
+                      className="text-[11px] font-semibold uppercase tracking-wider"
+                      style={{ color: 'var(--cadence-accent-text)' }}
+                    >
                       Last month
                     </span>
-                    <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    <span
+                      className="text-xs font-semibold truncate"
+                      style={{ color: 'var(--cadence-text-primary)' }}
+                    >
                       {lastMonthShortcut.monthLabel}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  <p
+                    className="text-xs truncate mt-0.5"
+                    style={{ color: 'var(--cadence-text-muted)' }}
+                  >
                     {lastMonthShortcut.summaryLine}
                   </p>
                 </div>
@@ -818,7 +951,11 @@ export function HomeView({
               <button
                 type="button"
                 onClick={() => onOpenMonthlyReport(lastMonthShortcut.monthKey)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/60 hover:bg-blue-100 dark:hover:bg-blue-950/60 transition-colors shrink-0"
+                className="cadence-btn-ghost inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium shrink-0"
+                style={{
+                  backgroundColor: 'var(--cadence-accent-soft)',
+                  color: 'var(--cadence-accent-text)',
+                }}
               >
                 <span>Open report</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -829,107 +966,137 @@ export function HomeView({
 
         {/* Right Column (~40% -> 5 of 12 cols) */}
         <div className="contents lg:flex lg:flex-col lg:gap-5 lg:col-span-5">
-          {/* 2) Compact Chapter Card (2nd on mobile, top-right on desktop) */}
+          {/* 2) Compact Chapter Card */}
           <section
             aria-label="Current life chapter"
-            className="order-2 lg:order-none editorial-rise editorial-rise-2 cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl p-5"
+            className="order-2 lg:order-none editorial-rise editorial-rise-2 cadence-card overflow-hidden"
           >
             {activeChapter && activeChapterStatus ? (
-              <div className="space-y-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: chapterColorVar }}
-                        aria-hidden="true"
-                      />
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <>
+                <div
+                  className="h-[2px] w-full"
+                  style={{ backgroundColor: chapterColorVar }}
+                  aria-hidden="true"
+                />
+                <div className="p-5 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 space-y-0.5">
+                      <span className="cadence-kicker-label">
                         Chapter
                       </span>
+                      <h2
+                        className="font-display text-lg font-semibold tracking-tight truncate"
+                        style={{ color: 'var(--cadence-text-primary)' }}
+                      >
+                        {activeChapter.name}
+                      </h2>
                     </div>
-                    <h2 className="font-display text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100 truncate">
-                      {activeChapter.name}
-                    </h2>
+
+                    <span
+                      className="font-mono text-xs font-medium tabular-nums shrink-0"
+                      style={{ color: 'var(--cadence-text-secondary)' }}
+                    >
+                      {activeChapterStatus.dayLabel}
+                    </span>
                   </div>
 
-                  <span className="font-mono text-xs font-semibold tabular-nums px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 shrink-0">
-                    {activeChapterStatus.dayLabel}
-                  </span>
-                </div>
-
-                {/* Single thin progress bar for active chapter */}
-                <div
-                  className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
-                  role="progressbar"
-                  aria-label={`${activeChapter.name} progress`}
-                  aria-valuenow={Math.round(activeChapterStatus.progressPercent ?? 0)}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
+                  {/* Single thin progress bar for active chapter */}
                   <div
-                    className="h-full rounded-full transition-[width] duration-500 ease-out"
-                    style={{
-                      width: `${Math.max(
-                        (activeChapterStatus.progressPercent ?? 0) > 0 ? 2 : 0,
-                        Math.min(100, activeChapterStatus.progressPercent ?? 0)
-                      )}%`,
-                      backgroundColor: chapterColorVar,
-                    }}
-                  />
-                </div>
-
-                {activeChapter.theme && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                    {activeChapter.theme}
-                  </p>
-                )}
-
-                {(activeChapter.goals.length > 0 || pinnedCountdown) && (
-                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                    {activeChapter.goals.map((goal, idx) => (
-                      <span
-                        key={`${goal}-${idx}`}
-                        className="editorial-subtle-box inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/80"
-                      >
-                        {goal}
-                      </span>
-                    ))}
-
-                    {pinnedCountdown && (
-                      <button
-                        type="button"
-                        onClick={() => onNavigate(DashboardView.Life)}
-                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 hover:bg-blue-100 dark:hover:bg-blue-950/60 transition-colors"
-                      >
-                        <Pin className="w-3 h-3 shrink-0" aria-hidden="true" />
-                        <span className="font-mono tabular-nums">
-                          {formatPinnedChapterChip(
-                            pinnedCountdown.title,
-                            pinnedCountdown.targetDate,
-                            now
-                          )}
-                        </span>
-                      </button>
-                    )}
+                    className="h-1 w-full rounded-full overflow-hidden"
+                    style={{ backgroundColor: 'var(--cadence-bg-input)' }}
+                    role="progressbar"
+                    aria-label={`${activeChapter.name} progress`}
+                    aria-valuenow={Math.round(activeChapterStatus.progressPercent ?? 0)}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                  >
+                    <div
+                      className="h-full rounded-full transition-[width] duration-300 ease-out"
+                      style={{
+                        width: `${Math.max(
+                          (activeChapterStatus.progressPercent ?? 0) > 0 ? 2 : 0,
+                          Math.min(100, activeChapterStatus.progressPercent ?? 0)
+                        )}%`,
+                        backgroundColor: chapterColorVar,
+                      }}
+                    />
                   </div>
-                )}
-              </div>
+
+                  {activeChapter.theme && (
+                    <p
+                      className="text-xs leading-relaxed"
+                      style={{ color: 'var(--cadence-text-secondary)' }}
+                    >
+                      {activeChapter.theme}
+                    </p>
+                  )}
+
+                  {(activeChapter.goals.length > 0 || pinnedCountdown) && (
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pt-1 cadence-hairline-t">
+                      {activeChapter.goals.map((goal, idx) => (
+                        <span
+                          key={`${goal}-${idx}`}
+                          className="inline-flex items-center gap-1.5 text-[11px] font-medium"
+                          style={{ color: 'var(--cadence-text-secondary)' }}
+                        >
+                          {idx > 0 && (
+                            <span aria-hidden="true" style={{ color: 'var(--cadence-text-muted)' }}>
+                              ·
+                            </span>
+                          )}
+                          <span>{goal}</span>
+                        </span>
+                      ))}
+
+                      {pinnedCountdown && (
+                        <button
+                          type="button"
+                          onClick={() => onNavigate(DashboardView.Life)}
+                          className="ml-auto inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--cadence-radius-sm)] text-[11px] font-medium transition-colors"
+                          style={{
+                            backgroundColor: 'var(--cadence-accent-soft)',
+                            color: 'var(--cadence-accent-text)',
+                          }}
+                        >
+                          <Pin className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span className="font-mono tabular-nums">
+                            {formatPinnedChapterChip(
+                              pinnedCountdown.title,
+                              pinnedCountdown.targetDate,
+                              now
+                            )}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </>
             ) : (
-              <div className="flex items-start justify-between gap-3">
+              <div className="p-5 flex items-start justify-between gap-3">
                 <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <div
+                    className="flex items-center gap-1.5 text-xs font-semibold"
+                    style={{ color: 'var(--cadence-text-secondary)' }}
+                  >
                     <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>No active chapter</span>
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p
+                    className="text-xs"
+                    style={{ color: 'var(--cadence-text-muted)' }}
+                  >
                     No chapter covers today&apos;s date yet.
                   </p>
                   {pinnedCountdown && (
                     <button
                       type="button"
                       onClick={() => onNavigate(DashboardView.Life)}
-                      className="mt-1.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60"
+                      className="mt-1.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--cadence-radius-sm)] text-[11px] font-medium"
+                      style={{
+                        backgroundColor: 'var(--cadence-accent-soft)',
+                        color: 'var(--cadence-accent-text)',
+                      }}
                     >
                       <Pin className="w-3 h-3 shrink-0" aria-hidden="true" />
                       <span className="font-mono tabular-nums">
@@ -946,7 +1113,8 @@ export function HomeView({
                 <button
                   type="button"
                   onClick={onOpenLifeChapters}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline shrink-0"
+                  className="inline-flex items-center gap-1 text-xs font-medium hover:underline shrink-0"
+                  style={{ color: 'var(--cadence-accent-text)' }}
                 >
                   <span>Chapters</span>
                   <ArrowRight className="w-3 h-3" aria-hidden="true" />
@@ -955,25 +1123,29 @@ export function HomeView({
             )}
           </section>
 
-          {/* 3) Life Wheel + Compact Area Cards below it (3rd on mobile) */}
-          <div className="order-3 lg:order-none space-y-4">
-            <LifeWheel pulses={areaPulses} onSelectArea={onSelectArea} />
+          {/* 3) Unified Life Harmony Card (Life Wheel + 6 Areas Pulse in ONE card, zero redundant mini-cards) */}
+          <section
+            aria-label="Life areas pulse"
+            className="order-3 lg:order-none editorial-rise editorial-rise-4 cadence-card overflow-hidden"
+          >
+            <LifeWheel pulses={areaPulses} onSelectArea={onSelectArea} embedded />
 
-            <section aria-label="Life areas pulse" className="space-y-2.5">
+            <div className="px-5 pt-3 pb-4 cadence-hairline-t space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <h2 className="cadence-kicker-label">
                   Life Areas · Last 7 Days
                 </h2>
                 <button
                   type="button"
                   onClick={() => onNavigate(DashboardView.Settings)}
-                  className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                  className="text-xs font-medium hover:underline"
+                  style={{ color: 'var(--cadence-accent-text)' }}
                 >
                   Map categories
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 cadence-hairline-divide sm:divide-y-0">
                 {areaPulses.map((pulse) => {
                   const hasScore = pulse.hasData && pulse.score !== null;
                   return (
@@ -981,7 +1153,7 @@ export function HomeView({
                       key={pulse.id}
                       type="button"
                       onClick={() => onSelectArea(pulse.id)}
-                      className="cadence-card text-left bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-xl p-3 space-y-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                      className="cadence-interactive-row text-left px-2 py-2.5 rounded-[var(--cadence-radius-sm)] space-y-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cadence-accent)]"
                     >
                       <div className="flex items-center justify-between gap-1.5">
                         <span className="inline-flex items-center gap-1.5 min-w-0">
@@ -995,48 +1167,57 @@ export function HomeView({
                           >
                             <LifeAreaIcon areaId={pulse.id} className="w-3.5 h-3.5" />
                           </span>
-                          <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                          <span
+                            className="text-xs font-medium truncate"
+                            style={{ color: 'var(--cadence-text-primary)' }}
+                          >
                             {pulse.label}
                           </span>
                         </span>
-                        <PulseTrendBadge trend={pulse.trend} delta={pulse.delta} compact />
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <PulseTrendBadge trend={pulse.trend} delta={pulse.delta} compact />
+                          <span
+                            className="font-mono text-xs font-semibold tabular-nums"
+                            style={{
+                              color: hasScore
+                                ? 'var(--cadence-text-primary)'
+                                : 'var(--cadence-text-muted)',
+                            }}
+                          >
+                            {hasScore ? pulse.score : '—'}
+                          </span>
+                        </div>
                       </div>
 
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span
-                          className={`font-mono text-base font-semibold tabular-nums leading-none ${
-                            hasScore
-                              ? 'text-slate-900 dark:text-slate-100'
-                              : 'text-slate-400 dark:text-slate-500'
-                          }`}
+                      <div className="flex items-center gap-2">
+                        <div
+                          className="h-1 flex-1 rounded-full overflow-hidden"
+                          style={{ backgroundColor: 'var(--cadence-bg-input)' }}
+                          aria-hidden="true"
                         >
-                          {hasScore ? pulse.score : '—'}
-                        </span>
-                        <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+                          <div
+                            className="h-full rounded-full transition-[width] duration-200"
+                            style={{
+                              width: `${hasScore && pulse.score !== null ? Math.max(4, pulse.score) : 0}%`,
+                              backgroundColor: hasScore
+                                ? pulse.colorVar
+                                : 'var(--cadence-area-muted)',
+                            }}
+                          />
+                        </div>
+                        <span
+                          className="text-[10px] font-mono tabular-nums shrink-0"
+                          style={{ color: 'var(--cadence-text-muted)' }}
+                        >
                           {pulse.summaryLabel}
                         </span>
-                      </div>
-
-                      <div
-                        className="h-1 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
-                        aria-hidden="true"
-                      >
-                        <div
-                          className="h-full rounded-full transition-[width] duration-300"
-                          style={{
-                            width: `${hasScore && pulse.score !== null ? Math.max(4, pulse.score) : 0}%`,
-                            backgroundColor: hasScore
-                              ? pulse.colorVar
-                              : 'var(--cadence-area-muted)',
-                          }}
-                        />
                       </div>
                     </button>
                   );
                 })}
               </div>
-            </section>
-          </div>
+            </div>
+          </section>
         </div>
       </div>
     </div>

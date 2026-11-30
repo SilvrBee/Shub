@@ -254,7 +254,7 @@ export interface AppSettings {
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
-  colorMode: 'light',
+  colorMode: 'dark',
   style: 'classic',
   theme: 'cobalt',
   highContrast: false,

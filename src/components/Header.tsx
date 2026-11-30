@@ -58,23 +58,35 @@ export function Header({
   });
 
   return (
-    <header className="cadence-header sticky top-0 z-30 h-16 bg-white/95 dark:bg-[#0F1521]/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800 px-4 sm:px-8 flex items-center justify-between gap-8">
+    <header
+      className="cadence-header sticky top-0 z-30 h-13 px-4 sm:px-8 flex items-center justify-between gap-6"
+      style={{
+        backgroundColor: 'var(--cadence-bg-header)',
+        borderBottom: 'var(--cadence-border-width) solid var(--cadence-border-subtle)',
+      }}
+    >
       <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
           onClick={onOpenMobileNav}
           aria-label="Open navigation menu"
-          className="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+          className="cadence-btn-ghost lg:hidden p-1.5 -ml-1.5 shrink-0"
         >
-          <Menu className="w-5 h-5" />
+          <Menu className="w-4 h-4" />
         </button>
 
-        <div className="flex items-center gap-2 text-sm min-w-0 whitespace-nowrap">
-          <span className="text-slate-400 dark:text-slate-500">Workspace</span>
-          <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+        <div className="flex items-center gap-2 text-[13px] min-w-0 whitespace-nowrap">
+          <span style={{ color: 'var(--cadence-text-muted)' }}>Workspace</span>
+          <span
+            aria-hidden="true"
+            style={{ color: 'var(--cadence-border-strong)' }}
+          >
             /
           </span>
-          <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
+          <span
+            className="font-medium truncate"
+            style={{ color: 'var(--cadence-text-primary)' }}
+          >
             {VIEW_LABELS[activeView]}
           </span>
         </div>
@@ -92,11 +104,14 @@ export function Header({
               ? `Reminders (${unreadCount} unread${missedCount > 0 ? `, ${missedCount} missed` : ''})`
               : 'Reminders'
           }
-          className="relative p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          className="cadence-btn-ghost relative p-1.5"
         >
           <Bell className="w-4 h-4" />
           {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-mono font-semibold flex items-center justify-center leading-none">
+            <span
+              className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full text-white text-[10px] font-mono font-semibold flex items-center justify-center leading-none"
+              style={{ backgroundColor: 'var(--cadence-status-danger)' }}
+            >
               {unreadCount > 99 ? '99+' : unreadCount}
             </span>
           )}
@@ -115,8 +130,8 @@ export function Header({
         >
           <div className="flex flex-col max-h-[400px]">
             <div
-              className="px-3.5 py-2.5 border-b flex items-center justify-between gap-2 shrink-0"
-              style={{ borderColor: 'var(--cadence-border-subtle)' }}
+              className="px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0"
+              style={{ borderBottom: 'var(--cadence-border-width) solid var(--cadence-border-subtle)' }}
             >
               <div>
                 <h2 className="text-xs font-semibold">
@@ -138,7 +153,8 @@ export function Header({
                     onClick={onMarkAllRemindersRead}
                     title="Mark all read"
                     aria-label="Mark all reminders read"
-                    className="cadence-popover-item p-1.5 rounded text-blue-600 dark:text-blue-400"
+                    className="cadence-popover-item p-1.5 rounded"
+                    style={{ color: 'var(--cadence-accent-text)' }}
                   >
                     <CheckCheck className="w-3.5 h-3.5" />
                   </button>
@@ -149,7 +165,7 @@ export function Header({
                     onClick={onClearAllReminders}
                     title="Clear all reminders"
                     aria-label="Clear all reminders"
-                    className="cadence-popover-item p-1.5 rounded text-slate-500 hover:text-rose-600"
+                    className="cadence-popover-item p-1.5 rounded text-slate-500 hover:text-rose-500"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -165,7 +181,7 @@ export function Header({
                 No missed or recent task reminders.
               </div>
             ) : (
-              <ul className="overflow-y-auto divide-y divide-slate-200/50 dark:divide-slate-700/50">
+              <ul className="overflow-y-auto cadence-hairline-divide">
                 {sortedReminders.map((rem) => {
                   const whenLabel = rem.targetDate
                     ? `${formatShortDateLabel(rem.targetDate)}${
@@ -175,9 +191,8 @@ export function Header({
                   return (
                     <li
                       key={rem.triggerKey}
-                      className={`px-3.5 py-2.5 flex items-start gap-2.5 ${
-                        !rem.read ? 'bg-blue-500/5' : ''
-                      }`}
+                      className="px-3.5 py-2.5 flex items-start gap-2.5"
+                      style={!rem.read ? { backgroundColor: 'var(--cadence-accent-soft)' } : undefined}
                     >
                       <button
                         type="button"
@@ -190,12 +205,16 @@ export function Header({
                         <div className="flex items-center gap-1.5">
                           {!rem.read && (
                             <span
-                              className="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0"
+                              className="w-1.5 h-1.5 rounded-full shrink-0"
+                              style={{ backgroundColor: 'var(--cadence-accent)' }}
                               aria-label="Unread"
                             />
                           )}
                           {rem.status === 'missed' && (
-                            <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                            <span
+                              className="text-[10px] font-semibold uppercase tracking-wider"
+                              style={{ color: 'var(--cadence-status-warning)' }}
+                            >
                               Missed
                             </span>
                           )}
