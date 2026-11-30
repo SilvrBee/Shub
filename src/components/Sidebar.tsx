@@ -166,19 +166,15 @@ export function Sidebar({
 
     return (
       <div
-        className={`cadence-sidebar flex h-full flex-col justify-between select-none transition-[width] duration-200 ease-out overflow-x-hidden ${
-          isCollapsed ? 'w-[64px]' : 'w-[236px]'
+        className={`cadence-sidebar flex h-full flex-col justify-between bg-white dark:bg-[#0F1521] border-r border-slate-200 dark:border-slate-800 select-none transition-[width] duration-200 ease-out overflow-x-hidden ${
+          isCollapsed ? 'w-[68px]' : 'w-[248px]'
         }`}
       >
         <div className="flex-1 min-h-0 flex flex-col">
-          {/* Quiet Workspace Identity */}
           <div
-            className={`flex h-13 items-center shrink-0 transition-[padding] duration-200 ${
-              isCollapsed ? 'justify-center px-2' : 'justify-between px-4'
+            className={`flex h-16 items-center border-b border-slate-200 dark:border-slate-800 shrink-0 transition-[padding] duration-200 ${
+              isCollapsed ? 'justify-center px-2' : 'justify-between px-6'
             }`}
-            style={{
-              borderBottom: 'var(--cadence-border-width) solid var(--cadence-border-subtle)',
-            }}
           >
             <button
               type="button"
@@ -188,69 +184,44 @@ export function Sidebar({
               }}
               aria-label={isCollapsed ? 'Cadence Home' : undefined}
               {...bindCollapsedTooltip('Cadence · Home', isCollapsed)}
-              className={`group flex items-center gap-2.5 whitespace-nowrap shrink-0 rounded-[var(--cadence-radius-control)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cadence-accent)] ${
-                isCollapsed ? 'justify-center p-1' : 'px-1.5 py-1'
+              className={`font-display font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 rounded ${
+                isCollapsed
+                  ? 'w-9 h-9 rounded-lg bg-blue-600/10 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 flex items-center justify-center text-base'
+                  : 'text-lg'
               }`}
             >
-              <span
-                aria-hidden="true"
-                className="w-6 h-6 rounded-[var(--cadence-radius-sm)] flex items-center justify-center text-[11px] font-semibold tracking-tight shrink-0 transition-colors"
-                style={{
-                  backgroundColor: 'var(--cadence-bg-input)',
-                  border: 'var(--cadence-border-width) solid var(--cadence-border-color)',
-                  color: 'var(--cadence-text-primary)',
-                }}
-              >
-                <span
-                  className="w-2 h-2 rounded-full"
-                  style={{ backgroundColor: 'var(--cadence-accent)' }}
-                />
-              </span>
-              {!isCollapsed && (
-                <span
-                  className="font-display text-[15px] font-semibold tracking-[-0.015em]"
-                  style={{ color: 'var(--cadence-text-primary)' }}
-                >
-                  Cadence
-                </span>
-              )}
+              {isCollapsed ? 'C' : 'Cadence'}
             </button>
-
             {!isCollapsed && (
               <button
                 type="button"
                 onClick={onCloseMobile}
                 aria-label="Close navigation"
-                className="cadence-btn-ghost lg:hidden p-1.5"
+                className="lg:hidden p-2 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             )}
           </div>
 
-          {/* Primary Navigation */}
           <nav
             aria-label="Primary Navigation"
             onScroll={hideTooltip}
-            className={`cadence-sidebar-nav py-3.5 overflow-y-auto overflow-x-hidden flex-1 ${
-              isCollapsed ? 'px-2 space-y-2.5' : 'px-3 space-y-5'
+            className={`cadence-sidebar-nav py-4 overflow-y-auto overflow-x-hidden flex-1 ${
+              isCollapsed ? 'px-2 space-y-2' : 'px-3 space-y-4'
             }`}
           >
             {NAV_GROUPS.map((group, groupIdx) => (
               <div
                 key={group.label}
-                className="space-y-0.5"
-                style={
+                className={`space-y-0.5 ${
                   isCollapsed && groupIdx > 0
-                    ? {
-                        paddingTop: '0.5rem',
-                        borderTop: 'var(--cadence-border-width) solid var(--cadence-border-subtle)',
-                      }
-                    : undefined
-                }
+                    ? 'pt-2 border-t border-slate-100 dark:border-slate-800/70'
+                    : ''
+                }`}
               >
                 {!isCollapsed && (
-                  <p className="cadence-kicker-label px-2.5 pb-1.5 text-[10px]">
+                  <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                     {group.label}
                   </p>
                 )}
@@ -269,70 +240,42 @@ export function Sidebar({
                         onCloseMobile();
                       }}
                       aria-label={isCollapsed ? tooltipLabel : undefined}
-                      aria-current={isActive ? 'page' : undefined}
                       {...bindCollapsedTooltip(tooltipLabel, isCollapsed)}
-                      className={`group relative w-full flex items-center rounded-[var(--cadence-radius-control)] text-[13px] transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cadence-accent)] ${
+                      className={`relative w-full flex items-center rounded-lg text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                         isCollapsed
-                          ? 'justify-center px-2 py-2'
-                          : 'justify-between px-2.5 py-1.5'
-                      }`}
-                      style={
+                          ? 'justify-center px-2 py-2.5'
+                          : 'justify-between px-3 py-2'
+                      } ${
                         isActive
-                          ? {
-                              backgroundColor: 'var(--cadence-bg-hover)',
-                              color: 'var(--cadence-text-primary)',
-                              fontWeight: 500,
-                            }
-                          : {
-                              color: 'var(--cadence-text-secondary)',
-                              fontWeight: 450,
-                            }
-                      }
+                          ? 'bg-slate-100 dark:bg-slate-800/80 text-slate-900 dark:text-white'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                      }`}
                     >
-                      {isActive && !isCollapsed && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-full"
-                          style={{ backgroundColor: 'var(--cadence-accent)' }}
-                        />
-                      )}
-
                       <span
                         className={`flex items-center min-w-0 ${
-                          isCollapsed ? 'justify-center' : 'gap-2.5'
+                          isCollapsed ? 'justify-center' : 'gap-3'
                         }`}
                       >
                         <Icon
-                          className="w-4 h-4 shrink-0 transition-colors duration-150"
-                          style={{
-                            color: isActive
-                              ? 'var(--cadence-accent-text)'
-                              : 'var(--cadence-text-muted)',
-                          }}
+                          className={`w-4 h-4 shrink-0 ${
+                            isActive
+                              ? 'text-blue-600 dark:text-blue-400'
+                              : 'text-slate-400 dark:text-slate-500'
+                          }`}
                         />
                         {!isCollapsed && (
                           <span className="editorial-link truncate">{item.label}</span>
                         )}
                       </span>
-
                       {!isCollapsed && count > 0 && (
-                        <span
-                          className="font-mono text-[11px] tabular-nums ml-2"
-                          style={{
-                            color: isActive
-                              ? 'var(--cadence-text-secondary)'
-                              : 'var(--cadence-text-muted)',
-                          }}
-                        >
+                        <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 ml-2">
                           {count}
                         </span>
                       )}
-
                       {isCollapsed && count > 0 && (
                         <span
                           aria-hidden="true"
-                          className="absolute top-1.5 right-2 w-1.5 h-1.5 rounded-full"
-                          style={{ backgroundColor: 'var(--cadence-accent)' }}
+                          className="absolute top-1.5 right-2.5 w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400"
                         />
                       )}
                     </button>
@@ -343,19 +286,15 @@ export function Sidebar({
           </nav>
         </div>
 
-        {/* Quiet Utility & Account Footer */}
         <div
-          className={`shrink-0 ${
-            isCollapsed ? 'p-2 space-y-2' : 'p-3 space-y-2.5'
+          className={`border-t border-slate-200 dark:border-slate-800 space-y-2.5 shrink-0 ${
+            isCollapsed ? 'p-2.5' : 'p-4 space-y-3'
           }`}
-          style={{
-            borderTop: 'var(--cadence-border-width) solid var(--cadence-border-subtle)',
-          }}
         >
           <PWAInstallButton variant="sidebar" compact={isCollapsed} />
 
           <div
-            className={`flex items-center gap-1.5 ${
+            className={`flex items-center gap-2 ${
               isCollapsed ? 'flex-col' : ''
             }`}
           >
@@ -374,15 +313,13 @@ export function Sidebar({
               {...bindCollapsedTooltip(themeTooltipText, isCollapsed)}
               className={`${
                 isCollapsed ? 'w-full' : 'flex-1'
-              } flex items-center justify-center p-2 rounded-[var(--cadence-radius-control)] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cadence-accent)] ${
-                isModeLocked ? 'cursor-not-allowed opacity-55' : 'hover:bg-[var(--cadence-bg-hover)]'
+              } flex items-center justify-center p-2 rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
+                isModeLocked
+                  ? 'text-slate-400 dark:text-slate-500 bg-slate-100/60 dark:bg-slate-800/40 cursor-not-allowed opacity-70'
+                  : 'text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/70 hover:bg-slate-200/70 dark:hover:bg-slate-800'
               }`}
-              style={{
-                backgroundColor: 'var(--cadence-bg-input)',
-                color: 'var(--cadence-text-secondary)',
-              }}
             >
-              {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
 
             <button
@@ -396,20 +333,13 @@ export function Sidebar({
               {...bindCollapsedTooltip('Settings', isCollapsed)}
               className={`${
                 isCollapsed ? 'w-full' : 'flex-1'
-              } flex items-center justify-center p-2 rounded-[var(--cadence-radius-control)] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cadence-accent)]`}
-              style={
+              } flex items-center justify-center p-2 rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                 activeView === DashboardView.Settings
-                  ? {
-                      backgroundColor: 'var(--cadence-accent)',
-                      color: '#ffffff',
-                    }
-                  : {
-                      backgroundColor: 'var(--cadence-bg-input)',
-                      color: 'var(--cadence-text-secondary)',
-                    }
-              }
+                  ? 'bg-blue-600 text-white dark:bg-blue-500'
+                  : 'text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/70 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+              }`}
             >
-              <Settings className="w-3.5 h-3.5" />
+              <Settings className="w-4 h-4" />
             </button>
 
             {!isMobileDrawer && (
@@ -425,16 +355,12 @@ export function Sidebar({
                 )}
                 className={`${
                   isCollapsed ? 'w-full' : ''
-                } flex items-center justify-center p-2 rounded-[var(--cadence-radius-control)] transition-colors duration-150 hover:bg-[var(--cadence-bg-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cadence-accent)]`}
-                style={{
-                  backgroundColor: 'var(--cadence-bg-input)',
-                  color: 'var(--cadence-text-secondary)',
-                }}
+                } flex items-center justify-center p-2 rounded-lg text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/70 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600`}
               >
                 {isCollapsed ? (
-                  <PanelLeftOpen className="w-3.5 h-3.5" />
+                  <PanelLeftOpen className="w-4 h-4" />
                 ) : (
-                  <PanelLeftClose className="w-3.5 h-3.5" />
+                  <PanelLeftClose className="w-4 h-4" />
                 )}
               </button>
             )}
@@ -447,7 +373,7 @@ export function Sidebar({
                   tabIndex={0}
                   aria-label={displayName}
                   {...bindCollapsedTooltip(displayName, true)}
-                  className="rounded-[var(--cadence-radius-control)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cadence-accent)]"
+                  className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                 >
                   {user.photoURL && !avatarFailed ? (
                     <img
@@ -455,20 +381,10 @@ export function Sidebar({
                       alt={`${displayName} avatar`}
                       referrerPolicy="no-referrer"
                       onError={() => setAvatarFailed(true)}
-                      className="w-8 h-8 rounded-[var(--cadence-radius-control)] object-cover"
-                      style={{
-                        border: 'var(--cadence-border-width) solid var(--cadence-border-color)',
-                      }}
+                      className="w-9 h-9 rounded-lg object-cover border border-slate-200 dark:border-slate-700"
                     />
                   ) : (
-                    <div
-                      className="w-8 h-8 rounded-[var(--cadence-radius-control)] flex items-center justify-center font-display text-[11px] font-semibold"
-                      style={{
-                        backgroundColor: 'var(--cadence-accent-soft)',
-                        color: 'var(--cadence-accent-text)',
-                        border: 'var(--cadence-border-width) solid var(--cadence-accent-ring)',
-                      }}
-                    >
+                    <div className="w-9 h-9 rounded-lg bg-blue-600/10 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900 flex items-center justify-center font-display text-xs font-semibold">
                       {getInitials(displayName)}
                     </div>
                   )}
@@ -479,67 +395,48 @@ export function Sidebar({
                   onClick={onSignOut}
                   aria-label="Sign out of Google"
                   {...bindCollapsedTooltip('Sign out', true)}
-                  className="cadence-btn-ghost w-full flex items-center justify-center p-1.5"
+                  className="w-full flex items-center justify-center p-2 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                 </button>
               </div>
             ) : (
-              <div
-                className="flex items-center justify-between gap-2 pt-1.5"
-                style={{
-                  borderTop: 'var(--cadence-border-width) solid var(--cadence-border-subtle)',
-                }}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  {user.photoURL && !avatarFailed ? (
-                    <img
-                      src={user.photoURL}
-                      alt={`${displayName} avatar`}
-                      referrerPolicy="no-referrer"
-                      onError={() => setAvatarFailed(true)}
-                      className="w-7 h-7 rounded-[var(--cadence-radius-sm)] object-cover shrink-0"
-                      style={{
-                        border: 'var(--cadence-border-width) solid var(--cadence-border-color)',
-                      }}
-                    />
-                  ) : (
-                    <div
-                      className="w-7 h-7 rounded-[var(--cadence-radius-sm)] flex items-center justify-center font-display text-[11px] font-semibold shrink-0"
-                      style={{
-                        backgroundColor: 'var(--cadence-accent-soft)',
-                        color: 'var(--cadence-accent-text)',
-                        border: 'var(--cadence-border-width) solid var(--cadence-accent-ring)',
-                      }}
-                    >
-                      {getInitials(displayName)}
+              <div className="space-y-2.5 pt-1">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {user.photoURL && !avatarFailed ? (
+                      <img
+                        src={user.photoURL}
+                        alt={`${displayName} avatar`}
+                        referrerPolicy="no-referrer"
+                        onError={() => setAvatarFailed(true)}
+                        className="w-9 h-9 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-9 h-9 rounded-lg bg-blue-600/10 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900 flex items-center justify-center font-display text-xs font-semibold shrink-0">
+                        {getInitials(displayName)}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                        {displayName}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                        {displaySubtext}
+                      </p>
                     </div>
-                  )}
-                  <div className="min-w-0">
-                    <p
-                      className="text-[12px] font-medium truncate"
-                      style={{ color: 'var(--cadence-text-primary)' }}
-                    >
-                      {displayName}
-                    </p>
-                    <p
-                      className="text-[11px] truncate"
-                      style={{ color: 'var(--cadence-text-muted)' }}
-                    >
-                      {displaySubtext}
-                    </p>
                   </div>
-                </div>
 
-                <button
-                  type="button"
-                  onClick={onSignOut}
-                  title="Sign out"
-                  aria-label="Sign out of Google"
-                  className="cadence-btn-ghost p-1.5 shrink-0"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                </button>
+                  <button
+                    type="button"
+                    onClick={onSignOut}
+                    title="Sign out"
+                    aria-label="Sign out of Google"
+                    className="p-2 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             )
           ) : isCollapsed ? (
@@ -553,17 +450,13 @@ export function Sidebar({
                   isSigningIn ? 'Signing in...' : 'Sign in with Google',
                   true
                 )}
-                className="w-full flex items-center justify-center p-2 rounded-[var(--cadence-radius-control)] transition-colors duration-150 disabled:opacity-50 hover:bg-[var(--cadence-bg-hover)]"
-                style={{
-                  border: 'var(--cadence-border-width) solid var(--cadence-border-color)',
-                  color: 'var(--cadence-text-primary)',
-                }}
+                className="w-full flex items-center justify-center p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors"
               >
-                <LogIn className="w-3.5 h-3.5" />
+                <LogIn className="w-4 h-4" />
               </button>
             </div>
           ) : (
-            <div className="pt-0.5">
+            <div className="pt-1">
               <GoogleSignInButton
                 fullWidth
                 disabled={isSigningIn}
@@ -596,7 +489,7 @@ export function Sidebar({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-black/55"
+            className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px]"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
