@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   BellOff,
@@ -196,6 +196,7 @@ export function FocusView({
 
   const [studioTab, setStudioTab] = useState<StudioPanelTab>('stats');
   const [zenMode, setZenMode] = useState(false);
+  const enteredFullscreenRef = useRef(false);
   const [dailyGoalMinutes, setDailyGoalMinutes] = useState<number>(() => readSavedDailyGoal());
   const [editingGoal, setEditingGoal] = useState(false);
 
@@ -208,10 +209,70 @@ export function FocusView({
   const [noteDraft, setNoteDraft] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  // Clean up ambient sound when leaving Focus tab
+  const enterZenMode = () => {
+    setZenMode(true);
+    if (typeof document !== 'undefined' && !document.fullscreenElement) {
+      const rootEl = document.documentElement;
+      if (typeof rootEl.requestFullscreen === 'function') {
+        void rootEl
+          .requestFullscreen()
+          .then(() => {
+            enteredFullscreenRef.current = true;
+          })
+          .catch(() => {
+            // Iframe or browser policy may block OS fullscreen; full-window fixed overlay remains active
+          });
+      }
+    }
+  };
+
+  const exitZenMode = () => {
+    setZenMode(false);
+    enteredFullscreenRef.current = false;
+    if (
+      typeof document !== 'undefined' &&
+      document.fullscreenElement &&
+      typeof document.exitFullscreen === 'function'
+    ) {
+      void document.exitFullscreen().catch(() => {});
+    }
+  };
+
+  useEffect(() => {
+    if (!zenMode || typeof document === 'undefined' || typeof window === 'undefined') return;
+    const onFullscreenChange = () => {
+      if (document.fullscreenElement) {
+        enteredFullscreenRef.current = true;
+      } else if (enteredFullscreenRef.current) {
+        enteredFullscreenRef.current = false;
+        setZenMode(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        exitZenMode();
+      }
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [zenMode]);
+
+  // Clean up ambient sound & fullscreen when leaving Focus tab
   useEffect(() => {
     return () => {
       stopAmbientSound();
+      if (
+        typeof document !== 'undefined' &&
+        enteredFullscreenRef.current &&
+        document.fullscreenElement &&
+        typeof document.exitFullscreen === 'function'
+      ) {
+        void document.exitFullscreen().catch(() => {});
+      }
     };
   }, []);
 
@@ -578,10 +639,192 @@ export function FocusView({
     Boolean(lastOutcome && !lastOutcome.dismissed && lastOutcome.session.type !== 'break');
   const livePlantWilted = Boolean(recentWiltedPlant) && !activeSession;
 
-  const containerMaxClass = zenMode ? 'max-w-3xl mx-auto' : 'max-w-6xl mx-auto';
+  if (zenMode) {
+    return (
+      <div
+        role="region"
+        aria-label="Zen Focus Sanctuary"
+        className="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 sm:p-10 overflow-y-auto bg-slate-50 dark:bg-[#0B0F17]"
+        style={{
+          backgroundColor: 'var(--cadence-bg-canvas)',
+          backgroundImage: 'var(--cadence-bg-layer)',
+        }}
+      >
+        <button
+          type="button"
+          onClick={exitZenMode}
+          className="fixed top-5 right-5 z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white/85 dark:bg-[#121927]/85 backdrop-blur-md border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700 transition-colors whitespace-nowrap"
+        >
+          <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Exit Zen</span>
+        </button>
+
+        <div className="w-full max-w-lg mx-auto flex flex-col items-center gap-7">
+          <FocusChronometerDial
+            style={style}
+            mode={effectiveMode}
+            phase={effectivePhase}
+            displayClock={displayClock}
+            progress={progress}
+            isRunning={isRunning}
+            isBreak={effectivePhase !== 'work'}
+            isDoodle={isDoodle}
+            showEndCelebration={showEndBanner}
+            reducedMotion={reducedMotion}
+            zenMode={true}
+            idleDurationMinutes={idleDurationMinutes}
+            startTimeFormatted={startTimeFormatted}
+            endTimeFormatted={endTimeFormatted}
+            isExtendSession={Boolean(activeSession?.extendSessionId)}
+            livePlantSessionId={livePlantSessionId}
+            livePlantElapsedSeconds={livePlantElapsedSeconds}
+            livePlantTargetSeconds={livePlantTargetSeconds}
+            livePlantRunning={livePlantRunning}
+            livePlantWilted={livePlantWilted}
+            recentWiltedPlant={recentWiltedPlant !== null}
+          />
+
+          {/* Minimal Intention Line */}
+          <div className="w-full max-w-sm text-center">
+            <label htmlFor="focus-zen-intention" className="sr-only">
+              Session intention
+            </label>
+            <input
+              id="focus-zen-intention"
+              type="text"
+              maxLength={200}
+              value={isRunning ? activeSession?.intention ?? intentionDraft : intentionDraft}
+              onChange={(e) => {
+                const nextVal = e.target.value;
+                setIntentionDraft(nextVal);
+                if (isRunning) {
+                  onUpdateActiveIntention?.(nextVal);
+                }
+              }}
+              placeholder={
+                effectivePhase === 'work'
+                  ? 'What are you focusing on?'
+                  : 'Break intention...'
+              }
+              className="w-full px-3 py-2 rounded-lg text-center text-sm bg-transparent border border-transparent hover:border-slate-200/80 dark:hover:border-slate-800/80 focus:bg-white/70 dark:focus:bg-[#121927]/70 focus:border-blue-600 dark:focus:border-blue-400 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none transition-colors"
+            />
+          </div>
+
+          {/* Minimal Action Controls — STRICTLY NO PAUSE */}
+          {!isRunning ? (
+            <button
+              type="button"
+              onClick={() => handleStartCurrent()}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 transition-colors whitespace-nowrap"
+            >
+              <Play className="w-4 h-4" aria-hidden="true" />
+              <span>
+                {effectiveMode === 'stopwatch'
+                  ? 'Start Stopwatch'
+                  : effectiveMode === 'just-5'
+                    ? 'Start 5m Quick Focus'
+                    : effectivePhase === 'short-break'
+                      ? `Start Short Break (${idleDurationMinutes}m)`
+                      : effectivePhase === 'long-break'
+                        ? `Start Long Break (${idleDurationMinutes}m)`
+                        : `Start Focus (${idleDurationMinutes}m)`}
+              </span>
+            </button>
+          ) : (
+            <div className="flex flex-col items-center gap-3 w-full">
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                {activeSession?.mode === 'stopwatch' && (
+                  <button
+                    type="button"
+                    onClick={() => onStopStopwatchComplete?.()}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600 transition-colors whitespace-nowrap"
+                  >
+                    <Square className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Stop &amp; Complete</span>
+                  </button>
+                )}
+
+                {!confirmingGiveUp && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingGiveUp(true)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-medium text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-colors whitespace-nowrap"
+                  >
+                    <Flag className="w-4 h-4" aria-hidden="true" />
+                    <span>Give up</span>
+                  </button>
+                )}
+              </div>
+
+              {confirmingGiveUp && (
+                <div className="w-full max-w-sm p-3.5 rounded-lg border border-rose-200 dark:border-rose-900/70 bg-rose-50/80 dark:bg-rose-950/40 space-y-2.5 text-center">
+                  <p className="text-xs font-medium text-rose-900 dark:text-rose-200">
+                    Give up this running session?
+                  </p>
+                  <div className="flex items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleConfirmGiveUp}
+                      className="px-3 py-1.5 rounded-md text-xs font-medium text-white bg-rose-600 hover:bg-rose-700 transition-colors"
+                    >
+                      Confirm Give Up
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmingGiveUp(false)}
+                      className="px-3 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                    >
+                      Keep Focusing
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {showEndBanner && lastOutcome && (
+            <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+              <span className="text-emerald-700 dark:text-emerald-300 font-medium">
+                {lastOutcome.session.minutes}m logged
+              </span>
+              {lastOutcome.mode !== 'stopwatch' && onExtendLastOutcome && (
+                <button
+                  type="button"
+                  onClick={onExtendLastOutcome}
+                  className="px-2.5 py-1 rounded-md text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 transition-colors"
+                >
+                  +5 min extend
+                </button>
+              )}
+              {nextPomodoroSuggestion && !focusSettings.pomodoroAutoStartNext && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleStartCurrent('pomodoro', nextPomodoroSuggestion.phase)
+                  }
+                  className="px-2.5 py-1 rounded-md text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                >
+                  {nextPomodoroSuggestion.label}
+                </button>
+              )}
+              {onDismissLastOutcome && (
+                <button
+                  type="button"
+                  onClick={onDismissLastOutcome}
+                  className="text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 px-1.5 py-1"
+                >
+                  Dismiss
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className={`${containerMaxClass} space-y-6`}>
+    <div className="max-w-6xl mx-auto space-y-6">
       {/* Studio Header Bar */}
       <header className="editorial-rise editorial-rise-1 flex flex-wrap items-center justify-between gap-4 px-0.5">
         <div className="min-w-0">
@@ -689,25 +932,12 @@ export function FocusView({
           {/* Zen Sanctuary Toggle */}
           <button
             type="button"
-            onClick={() => setZenMode((v) => !v)}
+            onClick={enterZenMode}
             aria-pressed={zenMode}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
-              zenMode
-                ? 'bg-blue-600 text-white border-blue-600 dark:bg-blue-500 dark:border-blue-500'
-                : 'bg-white dark:bg-[#121927] border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700'
-            }`}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 bg-white dark:bg-[#121927] border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700"
           >
-            {zenMode ? (
-              <>
-                <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Exit Zen</span>
-              </>
-            ) : (
-              <>
-                <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Zen View</span>
-              </>
-            )}
+            <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Zen View</span>
           </button>
 
           {isDoodle && (
@@ -722,19 +952,11 @@ export function FocusView({
       </header>
 
       {/* Main Studio Grid */}
-      <div
-        className={
-          zenMode
-            ? 'space-y-6'
-            : 'grid grid-cols-1 lg:grid-cols-12 gap-6 items-start'
-        }
-      >
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* LEFT: Primary Focal Chronometer Sanctuary */}
         <section
           aria-label="Focus Timer"
-          className={`${
-            zenMode ? '' : 'lg:col-span-7'
-          } editorial-rise editorial-rise-2 cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-7 space-y-6`}
+          className="lg:col-span-7 editorial-rise editorial-rise-2 cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-7 space-y-6"
         >
           {/* Mode Switcher & Contextual Controls */}
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -973,7 +1195,7 @@ export function FocusView({
               isDoodle={isDoodle}
               showEndCelebration={showEndBanner}
               reducedMotion={reducedMotion}
-              zenMode={zenMode}
+              zenMode={false}
               idleDurationMinutes={idleDurationMinutes}
               startTimeFormatted={startTimeFormatted}
               endTimeFormatted={endTimeFormatted}
@@ -1366,11 +1588,10 @@ export function FocusView({
         </section>
 
         {/* RIGHT: Studio Companion Panel (7-Day Stats · Session Log · Forest) */}
-        {!zenMode && (
-          <section
-            aria-label="Focus activity shelf"
-            className="lg:col-span-5 editorial-rise editorial-rise-3 cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden"
-          >
+        <section
+          aria-label="Focus activity shelf"
+          className="lg:col-span-5 editorial-rise editorial-rise-3 cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden"
+        >
             {/* Segmented Studio Panel Switcher */}
             <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/60 dark:bg-[#0B0F17]/40">
               <div
@@ -1866,8 +2087,7 @@ export function FocusView({
                 />
               </div>
             )}
-          </section>
-        )}
+        </section>
       </div>
     </div>
   );
