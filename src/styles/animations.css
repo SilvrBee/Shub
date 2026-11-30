@@ -109,6 +109,21 @@ html.style-transitioning .cadence-input {
   animation: popoverFadeIn 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes toastSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.cadence-toast-enter {
+  animation: toastSlideUp 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 /* Habit Target Celebration (Pulse + Micro Confetti) */
 @keyframes habitTargetPulse {
   0% {

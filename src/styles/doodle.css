@@ -180,6 +180,13 @@ html[data-style="doodle"]:not(.high-contrast) .cadence-popover {
   border-radius: 15px 13px 16px 14px;
 }
 
+html[data-style="doodle"]:not(.high-contrast) .cadence-toast,
+html[data-style="doodle"]:not(.high-contrast) .cadence-toast[data-variant="error"] {
+  border-width: 2px;
+  border-color: var(--doodle-stroke);
+  border-radius: 17px 14px 18px 15px;
+}
+
 html[data-style="doodle"]:not(.high-contrast) main input[type="text"].bg-transparent,
 html[data-style="doodle"]:not(.high-contrast) main textarea.bg-transparent {
   border-color: transparent;

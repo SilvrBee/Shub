@@ -237,6 +237,50 @@ html[data-density="compact"] main {
   background-color: var(--cadence-bg-popover-hover);
 }
 
+.cadence-toast {
+  font-family: var(--cadence-font-sans);
+  background-color: var(--cadence-bg-popover);
+  color: var(--cadence-popover-text);
+  border-width: var(--cadence-border-width);
+  border-style: solid;
+  border-color: var(--cadence-border-color);
+  border-radius: var(--cadence-radius-card);
+  box-shadow: var(--cadence-popover-shadow);
+  backdrop-filter: blur(var(--cadence-blur-popover));
+  -webkit-backdrop-filter: blur(var(--cadence-blur-popover));
+}
+
+.cadence-toast[data-variant="error"] {
+  border-color: color-mix(in srgb, #dc2626 52%, var(--cadence-border-color));
+}
+
+html.dark .cadence-toast[data-variant="error"] {
+  border-color: color-mix(in srgb, #f87171 52%, var(--cadence-border-color));
+}
+
+.cadence-toast-action {
+  color: var(--cadence-popover-text);
+  background-color: var(--cadence-bg-popover-hover);
+  border: 1px solid var(--cadence-border-color);
+}
+
+.cadence-toast-action:hover {
+  border-color: var(--color-blue-600);
+}
+
+html.dark .cadence-toast-action:hover {
+  border-color: var(--color-blue-400);
+}
+
+.cadence-toast-close {
+  color: var(--cadence-popover-muted);
+}
+
+.cadence-toast-close:hover {
+  color: var(--cadence-popover-text);
+  background-color: var(--cadence-bg-popover-hover);
+}
+
 .cadence-checkbox-box {
   border-radius: var(--cadence-radius-sm);
   border-width: var(--cadence-border-width);

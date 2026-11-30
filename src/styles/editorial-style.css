@@ -247,9 +247,11 @@ html[data-style="editorial-style"] .cadence-card.editorial-split-pane {
   border-bottom: 1px solid var(--cadence-border-color);
 }
 
-/* Modals stay solid archival paper with sharp ink frame */
+/* Modals and toasts stay solid archival paper with sharp ink frame */
 html[data-style="editorial-style"] [role="dialog"] .cadence-card,
-html[data-style="editorial-style"] .cadence-card.editorial-modal {
+html[data-style="editorial-style"] .cadence-card.editorial-modal,
+html[data-style="editorial-style"]:not(.high-contrast) .cadence-toast,
+html[data-style="editorial-style"]:not(.high-contrast) .cadence-toast[data-variant="error"] {
   background-color: var(--cadence-bg-modal);
   border: 1px solid var(--editorial-ink-rule);
   border-radius: 2px;

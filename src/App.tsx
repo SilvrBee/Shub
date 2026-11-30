@@ -235,6 +235,15 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { CategoryManagerModal } from './components/ui/CategoryManagerModal';
 import { CelestialBackdrop } from './components/CelestialBackdrop';
 import { Motion3DBackdrop } from './components/Motion3DBackdrop';
+import { executeCloudWrite } from './utils/cloudWrite';
+import {
+  DEFAULT_TOAST_DURATION_MS,
+  MAX_VISIBLE_TOASTS,
+  ToastAction,
+  ToastData,
+  ToastVariant,
+  ToastViewport,
+} from './components/ui/Toast';
 
 const CADENCE_FIRED_REMINDERS_KEY = 'cadence_fired_reminders';
 const CADENCE_REMINDER_RECORDS_KEY = 'cadence_reminder_records';
@@ -718,6 +727,70 @@ export default function App() {
   const lastJournalAutoSyncMsRef = useRef<number>(0);
   const journalRefreshingRef = useRef<boolean>(false);
 
+  const [appToasts, setAppToasts] = useState<ToastData[]>([]);
+
+  const showToast = useCallback(
+    (input: {
+      message: string;
+      variant?: ToastVariant;
+      action?: ToastAction;
+      durationMs?: number;
+      dedupeKey?: string;
+    }): string => {
+      const now = Date.now();
+      const id = makeId('toast');
+      setAppToasts((prev) => {
+        if (input.dedupeKey) {
+          const existingIdx = prev.findIndex((t) => t.dedupeKey === input.dedupeKey);
+          if (existingIdx !== -1) {
+            const updated = [...prev];
+            updated[existingIdx] = {
+              ...updated[existingIdx],
+              message: input.message,
+              variant: input.variant ?? updated[existingIdx].variant,
+              action: input.action,
+              durationMs: input.durationMs ?? updated[existingIdx].durationMs,
+              updatedAt: now,
+            };
+            return updated;
+          }
+        }
+        const nextItem: ToastData = {
+          id,
+          message: input.message,
+          variant: input.variant ?? 'default',
+          action: input.action,
+          durationMs: input.durationMs ?? DEFAULT_TOAST_DURATION_MS,
+          dedupeKey: input.dedupeKey,
+          updatedAt: now,
+        };
+        return [...prev, nextItem].slice(-MAX_VISIBLE_TOASTS);
+      });
+      return id;
+    },
+    []
+  );
+
+  const dismissToast = useCallback((id: string) => {
+    setAppToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const runCloudWrite = useCallback(
+    (operation: () => Promise<unknown>, itemLabel?: string): Promise<boolean> =>
+      executeCloudWrite(operation, {
+        itemLabel,
+        onErrorToast: (message, dedupeKey) => {
+          showToast({
+            message,
+            variant: 'error',
+            dedupeKey,
+            durationMs: DEFAULT_TOAST_DURATION_MS,
+          });
+        },
+      }),
+    [showToast]
+  );
+
   useEffect(() => {
     if (!uid || !user) {
       setCloudTasks([]);
@@ -911,7 +984,9 @@ export default function App() {
       const legacy = raw as unknown as Record<string, unknown>;
       if ('durationSource' in legacy || legacy.prioritySource === 'ai') {
         migratedCloudIdsRef.current.add(raw.id);
-        void clearLegacyTaskAiFields(uid, raw.id);
+        void clearLegacyTaskAiFields(uid, raw.id).catch((err) => {
+          console.error('Failed to clear legacy task AI fields in Firestore:', err);
+        });
       }
     }
   }, [uid, cloudTasks]);
@@ -1117,12 +1192,16 @@ export default function App() {
         const updatedTask = escalated.find((t) => t.id === ch.taskId);
         if (!updatedTask) continue;
         autoUpdatingRef.current.add(lockKey);
-        void fsTasks.update(uid, ch.taskId, {
-          priority: updatedTask.priority,
-          prioritySource: 'auto',
-          priorityAutoPrev: updatedTask.priorityAutoPrev,
-          priorityAutoReason: updatedTask.priorityAutoReason,
-        });
+        void runCloudWrite(
+          () =>
+            fsTasks.update(uid, ch.taskId, {
+              priority: updatedTask.priority,
+              prioritySource: 'auto',
+              priorityAutoPrev: updatedTask.priorityAutoPrev,
+              priorityAutoReason: updatedTask.priorityAutoReason,
+            }),
+          'task'
+        );
       }
     } else {
       setLocalTasks(escalated);
@@ -1134,6 +1213,7 @@ export default function App() {
     appSettings.autoRaiseMediumDays,
     uid,
     setLocalTasks,
+    runCloudWrite,
   ]);
 
   // Task Reminders State & Reliability Loop (30s timestamp checks + focus/visibility catch-up + cross-tab sync)
@@ -1464,7 +1544,7 @@ export default function App() {
         window.clearTimeout(scratchpadTimerRef.current);
       }
       scratchpadTimerRef.current = window.setTimeout(() => {
-        void updateUserScratchpad(uid, value);
+        void runCloudWrite(() => updateUserScratchpad(uid, value), 'scratchpad');
       }, 450);
     } else {
       setLocalScratchpad(value);
@@ -1487,9 +1567,12 @@ export default function App() {
         ...(outcome.nextOccurrence ? { recurrenceChildId: outcome.nextOccurrence.id } : {}),
       };
 
-      const ops: Promise<unknown>[] = [fsTasks.update(uid, id, patch)];
-      if (outcome.nextOccurrence) {
-        ops.push(fsTasks.create(uid, outcome.nextOccurrence));
+      const ops: Promise<unknown>[] = [
+        runCloudWrite(() => fsTasks.update(uid, id, patch), 'task'),
+      ];
+      const nextOccurrence = outcome.nextOccurrence;
+      if (nextOccurrence) {
+        ops.push(runCloudWrite(() => fsTasks.create(uid, nextOccurrence), 'task'));
       }
       void Promise.allSettled(ops).finally(() => {
         window.setTimeout(() => completingLockRef.current.delete(id), 250);
@@ -1501,7 +1584,7 @@ export default function App() {
 
   const handleUpdateTask = (id: string, patch: Partial<TaskItem>) => {
     if (uid) {
-      void fsTasks.update(uid, id, patch);
+      void runCloudWrite(() => fsTasks.update(uid, id, patch), 'task');
     } else {
       setLocalTasks((prev) =>
         prev.map((t) => (t.id === id ? migrateTask({ ...t, ...patch }) : t))
@@ -1514,12 +1597,15 @@ export default function App() {
     if (uid) {
       for (const t of tasks) {
         if (t.category === fromName) {
-          void fsTasks.update(uid, t.id, { category: toName });
+          void runCloudWrite(() => fsTasks.update(uid, t.id, { category: toName }), 'task');
         }
       }
       for (const b of schedule) {
         if (b.category === fromName) {
-          void fsSchedule.update(uid, b.id, { category: toName });
+          void runCloudWrite(
+            () => fsSchedule.update(uid, b.id, { category: toName }),
+            'schedule block'
+          );
         }
       }
     } else {
@@ -1622,7 +1708,7 @@ export default function App() {
       createdAt: new Date().toISOString(),
     };
     if (uid) {
-      void fsTasks.create(uid, newTask);
+      void runCloudWrite(() => fsTasks.create(uid, newTask), 'task');
     } else {
       setLocalTasks((prev) => [newTask, ...prev]);
     }
@@ -1634,10 +1720,14 @@ export default function App() {
   ) => {
     if (existingId) {
       if (uid) {
-        void fsTasks.update(uid, existingId, {
-          ...data,
-          notes: undefined,
-        });
+        void runCloudWrite(
+          () =>
+            fsTasks.update(uid, existingId, {
+              ...data,
+              notes: undefined,
+            }),
+          'task'
+        );
       } else {
         setLocalTasks((prev) =>
           prev.map((t) =>
@@ -1653,7 +1743,7 @@ export default function App() {
         createdAt: new Date().toISOString(),
       };
       if (uid) {
-        void fsTasks.create(uid, newTask);
+        void runCloudWrite(() => fsTasks.create(uid, newTask), 'task');
       } else {
         setLocalTasks((prev) => [newTask, ...prev]);
       }
@@ -1686,7 +1776,7 @@ export default function App() {
 
     if (uid) {
       for (const task of created) {
-        void fsTasks.create(uid, task);
+        void runCloudWrite(() => fsTasks.create(uid, task), 'task');
       }
     } else {
       setLocalTasks((prev) => [...created, ...prev]);
@@ -1695,7 +1785,7 @@ export default function App() {
 
   const handleDeleteTask = (id: string) => {
     if (uid) {
-      void fsTasks.remove(uid, id);
+      void runCloudWrite(() => fsTasks.remove(uid, id), 'task');
     } else {
       setLocalTasks((prev) => prev.filter((t) => t.id !== id));
     }
@@ -1705,7 +1795,7 @@ export default function App() {
   const handleAddScheduleBlock = (block: Omit<ScheduleBlock, 'id'>) => {
     const newBlock: ScheduleBlock = { id: makeId('sched'), ...block };
     if (uid) {
-      void fsSchedule.create(uid, newBlock);
+      void runCloudWrite(() => fsSchedule.create(uid, newBlock), 'schedule block');
     } else {
       setLocalSchedule((prev) => [...prev, newBlock]);
     }
@@ -1713,7 +1803,7 @@ export default function App() {
 
   const handleDeleteScheduleBlock = (id: string) => {
     if (uid) {
-      void fsSchedule.remove(uid, id);
+      void runCloudWrite(() => fsSchedule.remove(uid, id), 'schedule block');
     } else {
       setLocalSchedule((prev) => prev.filter((b) => b.id !== id));
     }
@@ -1723,7 +1813,7 @@ export default function App() {
   const handleCreatePlannerBlock = (block: Omit<PlannerBlock, 'id'>): PlannerBlock => {
     const newBlock: PlannerBlock = { id: makeId('pblock'), ...block };
     if (uid) {
-      void fsPlannerBlocks.create(uid, newBlock);
+      void runCloudWrite(() => fsPlannerBlocks.create(uid, newBlock), 'planner block');
     } else {
       setLocalPlannerBlocks((prev) => [...prev, newBlock]);
     }
@@ -1732,7 +1822,7 @@ export default function App() {
 
   const handleUpdatePlannerBlock = (id: string, patch: Partial<PlannerBlock>) => {
     if (uid) {
-      void fsPlannerBlocks.update(uid, id, patch);
+      void runCloudWrite(() => fsPlannerBlocks.update(uid, id, patch), 'planner block');
     } else {
       setLocalPlannerBlocks((prev) =>
         prev.map((b) => (b.id === id ? { ...b, ...patch } : b))
@@ -1742,7 +1832,7 @@ export default function App() {
 
   const handleDeletePlannerBlock = (id: string) => {
     if (uid) {
-      void fsPlannerBlocks.remove(uid, id);
+      void runCloudWrite(() => fsPlannerBlocks.remove(uid, id), 'planner block');
     } else {
       setLocalPlannerBlocks((prev) => prev.filter((b) => b.id !== id));
     }
@@ -1757,7 +1847,10 @@ export default function App() {
       id: sanitizeId(b.id),
     }));
     if (uid) {
-      await fsPlannerBlocks.applyBatchOperations(uid, removeIds, cleanCreate);
+      await runCloudWrite(
+        () => fsPlannerBlocks.applyBatchOperations(uid, removeIds, cleanCreate),
+        'planner blocks'
+      );
     } else {
       const removeSet = new Set(removeIds);
       setLocalPlannerBlocks((prev) => [
@@ -1774,7 +1867,7 @@ export default function App() {
       blocks: blocks.slice(0, 48),
     };
     if (uid) {
-      void fsPlannerTemplates.create(uid, newTemplate);
+      void runCloudWrite(() => fsPlannerTemplates.create(uid, newTemplate), 'planner template');
     } else {
       setLocalPlannerTemplates((prev) => [newTemplate, ...prev]);
     }
@@ -1782,7 +1875,7 @@ export default function App() {
 
   const handleUpdatePlannerTemplate = (id: string, patch: Partial<PlannerTemplate>) => {
     if (uid) {
-      void fsPlannerTemplates.update(uid, id, patch);
+      void runCloudWrite(() => fsPlannerTemplates.update(uid, id, patch), 'planner template');
     } else {
       setLocalPlannerTemplates((prev) =>
         prev.map((tpl) => (tpl.id === id ? { ...tpl, ...patch } : tpl))
@@ -1792,7 +1885,7 @@ export default function App() {
 
   const handleDeletePlannerTemplate = (id: string) => {
     if (uid) {
-      void fsPlannerTemplates.remove(uid, id);
+      void runCloudWrite(() => fsPlannerTemplates.remove(uid, id), 'planner template');
     } else {
       setLocalPlannerTemplates((prev) => prev.filter((tpl) => tpl.id !== id));
     }
@@ -1822,10 +1915,14 @@ export default function App() {
     const nextDates = Array.from(dateSet).sort().slice(-400);
 
     if (uid) {
-      void fsHabits.update(uid, habitId, {
-        completedDays: nextDays,
-        completedDates: nextDates,
-      });
+      void runCloudWrite(
+        () =>
+          fsHabits.update(uid, habitId, {
+            completedDays: nextDays,
+            completedDates: nextDates,
+          }),
+        'habit'
+      );
     } else {
       setLocalHabits((prev) =>
         prev.map((h) =>
@@ -1857,10 +1954,14 @@ export default function App() {
     }
 
     if (uid) {
-      void fsHabits.update(uid, habitId, {
-        completedDays: nextDays,
-        completedDates: nextDates,
-      });
+      void runCloudWrite(
+        () =>
+          fsHabits.update(uid, habitId, {
+            completedDays: nextDays,
+            completedDates: nextDates,
+          }),
+        'habit'
+      );
     } else {
       setLocalHabits((prev) =>
         prev.map((h) =>
@@ -1880,7 +1981,7 @@ export default function App() {
       completedDates: [],
     };
     if (uid) {
-      void fsHabits.create(uid, newHabit);
+      void runCloudWrite(() => fsHabits.create(uid, newHabit), 'habit');
     } else {
       setLocalHabits((prev) => [...prev, newHabit]);
     }
@@ -1888,7 +1989,7 @@ export default function App() {
 
   const handleDeleteHabit = (habitId: string) => {
     if (uid) {
-      void fsHabits.remove(uid, habitId);
+      void runCloudWrite(() => fsHabits.remove(uid, habitId), 'habit');
     } else {
       setLocalHabits((prev) => prev.filter((h) => h.id !== habitId));
     }
@@ -1919,7 +2020,7 @@ export default function App() {
       ...(meta?.note ? { note: meta.note } : {}),
     };
     if (uid) {
-      void fsFocus.create(uid, newSession);
+      void runCloudWrite(() => fsFocus.create(uid, newSession), 'focus session');
     } else {
       setLocalFocusSessions((prev) => [newSession, ...prev]);
     }
@@ -1932,10 +2033,10 @@ export default function App() {
       const clean = validateFocusSettings(next);
       setLocalFocusSettings(clean);
       if (uid) {
-        void fsFocusSettings.saveDefault(uid, clean);
+        void runCloudWrite(() => fsFocusSettings.saveDefault(uid, clean), 'focus settings');
       }
     },
-    [setLocalFocusSettings, uid]
+    [setLocalFocusSettings, uid, runCloudWrite]
   );
 
   const handleUpdateFocusSettings = useCallback(
@@ -1953,11 +2054,15 @@ export default function App() {
         const newCompletedAt = new Date(endTimestampMs).toISOString();
         if (existing) {
           if (uid) {
-            void fsFocus.update(uid, existing.id, {
-              minutes: newMinutes,
-              plannedMinutes: newMinutes,
-              completedAt: newCompletedAt,
-            });
+            void runCloudWrite(
+              () =>
+                fsFocus.update(uid, existing.id, {
+                  minutes: newMinutes,
+                  plannedMinutes: newMinutes,
+                  completedAt: newCompletedAt,
+                }),
+              'focus session'
+            );
           } else {
             setLocalFocusSessions((prev) =>
               prev.map((s) =>
@@ -1985,14 +2090,14 @@ export default function App() {
       const alreadyExists = focusSessions.some((s) => s.id === session.id);
       if (!alreadyExists) {
         if (uid) {
-          void fsFocus.create(uid, session);
+          void runCloudWrite(() => fsFocus.create(uid, session), 'focus session');
         } else {
           setLocalFocusSessions((prev) => [session, ...prev]);
         }
       }
       return session;
     },
-    [focusSessions, uid, setLocalFocusSessions]
+    [focusSessions, uid, setLocalFocusSessions, runCloudWrite]
   );
 
   const finishCountdownSession = useCallback(
@@ -2192,11 +2297,14 @@ export default function App() {
           window.clearTimeout(intentionSyncTimerRef.current);
         }
         intentionSyncTimerRef.current = window.setTimeout(() => {
-          void fsFocusSettings.saveDefault(uid, nextSettings);
+          void runCloudWrite(
+            () => fsFocusSettings.saveDefault(uid, nextSettings),
+            'focus settings'
+          );
         }, 450);
       }
     },
-    [focusSettings, setLocalFocusSettings, uid]
+    [focusSettings, setLocalFocusSettings, uid, runCloudWrite]
   );
 
   const handleStopStopwatchComplete = useCallback(() => {
@@ -2205,7 +2313,7 @@ export default function App() {
     const now = Date.now();
     const session = buildCompletedFocusSession(active, now);
     if (uid) {
-      void fsFocus.create(uid, session);
+      void runCloudWrite(() => fsFocus.create(uid, session), 'focus session');
     } else {
       setLocalFocusSessions((prev) => [session, ...prev]);
     }
@@ -2222,7 +2330,7 @@ export default function App() {
       caughtUpOffline: false,
       dismissed: false,
     });
-  }, [focusSettings, saveFocusSettings, setLocalFocusSessions, uid]);
+  }, [focusSettings, saveFocusSettings, setLocalFocusSessions, uid, runCloudWrite]);
 
   const handleGiveUpActiveSession = useCallback(() => {
     const active = focusSettings.activeSession;
@@ -2238,11 +2346,15 @@ export default function App() {
         if (existing) {
           const updatedCompletedAt = new Date(now).toISOString();
           if (uid) {
-            void fsFocus.update(uid, existing.id, {
-              minutes: newMinutes,
-              plannedMinutes: newMinutes,
-              completedAt: updatedCompletedAt,
-            });
+            void runCloudWrite(
+              () =>
+                fsFocus.update(uid, existing.id, {
+                  minutes: newMinutes,
+                  plannedMinutes: newMinutes,
+                  completedAt: updatedCompletedAt,
+                }),
+              'focus session'
+            );
           } else {
             setLocalFocusSessions((prev) =>
               prev.map((s) =>
@@ -2260,7 +2372,7 @@ export default function App() {
         }
       } else {
         if (uid) {
-          void fsFocus.create(uid, outcome.session);
+          void runCloudWrite(() => fsFocus.create(uid, outcome.session), 'focus session');
         } else {
           setLocalFocusSessions((prev) => [outcome.session, ...prev]);
         }
@@ -2271,7 +2383,7 @@ export default function App() {
       ...focusSettings,
       activeSession: null,
     });
-  }, [focusSessions, focusSettings, saveFocusSettings, setLocalFocusSessions, uid]);
+  }, [focusSessions, focusSettings, saveFocusSettings, setLocalFocusSessions, uid, runCloudWrite]);
 
   const handleExtendLastOutcome = useCallback(() => {
     if (!lastFocusOutcome || focusSettings.activeSession) return;
@@ -2315,7 +2427,7 @@ export default function App() {
     (sessionId: string, note: string) => {
       const cleanNote = note.trim().slice(0, 1000);
       if (uid) {
-        void fsFocus.update(uid, sessionId, { note: cleanNote });
+        void runCloudWrite(() => fsFocus.update(uid, sessionId, { note: cleanNote }), 'focus session');
       } else {
         setLocalFocusSessions((prev) =>
           prev.map((s) =>
@@ -2324,13 +2436,13 @@ export default function App() {
         );
       }
     },
-    [setLocalFocusSessions, uid]
+    [setLocalFocusSessions, uid, runCloudWrite]
   );
 
   const handleDeleteFocusSession = useCallback(
     (sessionId: string) => {
       if (uid) {
-        void fsFocus.remove(uid, sessionId);
+        void runCloudWrite(() => fsFocus.remove(uid, sessionId), 'focus session');
       } else {
         setLocalFocusSessions((prev) => prev.filter((s) => s.id !== sessionId));
       }
@@ -2338,7 +2450,7 @@ export default function App() {
         prev && prev.session.id === sessionId ? { ...prev, dismissed: true } : prev
       );
     },
-    [setLocalFocusSessions, uid]
+    [setLocalFocusSessions, uid, runCloudWrite]
   );
 
   // Notes handlers
@@ -2352,7 +2464,7 @@ export default function App() {
       updatedAt: new Date().toISOString(),
     };
     if (uid) {
-      void fsNotes.create(uid, newNote);
+      void runCloudWrite(() => fsNotes.create(uid, newNote), 'note');
     } else {
       setLocalNotes((prev) => [newNote, ...prev]);
     }
@@ -2364,7 +2476,7 @@ export default function App() {
     patch: Partial<Pick<NoteItem, 'title' | 'category' | 'content'>>
   ) => {
     if (uid) {
-      void fsNotes.update(uid, id, patch);
+      void runCloudWrite(() => fsNotes.update(uid, id, patch), 'note');
     } else {
       setLocalNotes((prev) =>
         prev.map((n) =>
@@ -2376,7 +2488,7 @@ export default function App() {
 
   const handleDeleteNote = (id: string) => {
     if (uid) {
-      void fsNotes.remove(uid, id);
+      void runCloudWrite(() => fsNotes.remove(uid, id), 'note');
     } else {
       setLocalNotes((prev) => prev.filter((n) => n.id !== id));
     }
@@ -2387,11 +2499,11 @@ export default function App() {
     if (uid) {
       setCloudSidebarCollapsed(next);
       writeCachedUserSidebarCollapsed(uid, next);
-      void updateUserSidebarCollapsed(uid, next);
+      void runCloudWrite(() => updateUserSidebarCollapsed(uid, next), 'sidebar preference');
     } else {
       setLocalSidebarCollapsed(next);
     }
-  }, [sidebarCollapsed, uid, setLocalSidebarCollapsed]);
+  }, [sidebarCollapsed, uid, setLocalSidebarCollapsed, runCloudWrite]);
 
   const handleAddChapter = (input: ChapterInput): { error?: string } => {
     const name = input.name.trim().slice(0, 120);
@@ -2428,7 +2540,7 @@ export default function App() {
     };
 
     if (uid) {
-      void fsChapters.create(uid, newChapter);
+      void runCloudWrite(() => fsChapters.create(uid, newChapter), 'chapter');
     } else {
       setLocalChapters((prev) => validateChapters([...prev, newChapter]));
     }
@@ -2469,7 +2581,7 @@ export default function App() {
     };
 
     if (uid) {
-      void fsChapters.update(uid, id, nextFields);
+      void runCloudWrite(() => fsChapters.update(uid, id, nextFields), 'chapter');
     } else {
       setLocalChapters((prev) =>
         validateChapters(
@@ -2484,7 +2596,7 @@ export default function App() {
 
   const handleDeleteChapter = (id: string) => {
     if (uid) {
-      void fsChapters.remove(uid, id);
+      void runCloudWrite(() => fsChapters.remove(uid, id), 'chapter');
     } else {
       setLocalChapters((prev) => prev.filter((c) => c.id !== id));
     }
@@ -2493,7 +2605,7 @@ export default function App() {
   const handleUpdateLifeProfile = (nextProfile: LifeProfileSettings) => {
     const validated = validateLifeProfile(nextProfile);
     if (uid) {
-      void fsLifeProfile.saveDefault(uid, validated);
+      void runCloudWrite(() => fsLifeProfile.saveDefault(uid, validated), 'life profile');
     } else {
       setLocalLifeProfile(validated);
     }
@@ -2502,7 +2614,7 @@ export default function App() {
   const handleSetMoodRating = (dateKey: string, rating: number | null) => {
     if (rating === null) {
       if (uid) {
-        void fsMoodRatings.remove(uid, dateKey);
+        void runCloudWrite(() => fsMoodRatings.remove(uid, dateKey), 'mood rating');
       } else {
         setLocalMoodRatings((prev) => prev.filter((item) => item.dateKey !== dateKey));
       }
@@ -2511,7 +2623,7 @@ export default function App() {
 
     const safeRating = normalizeMoodRating(rating);
     if (uid) {
-      void fsMoodRatings.upsert(uid, dateKey, safeRating);
+      void runCloudWrite(() => fsMoodRatings.upsert(uid, dateKey, safeRating), 'mood rating');
     } else {
       setLocalMoodRatings((prev) => {
         const filtered = prev.filter((item) => item.dateKey !== dateKey);
@@ -2532,12 +2644,12 @@ export default function App() {
     (nextAreaSettings: AreaSettings) => {
       const validated = validateAreaSettings(nextAreaSettings);
       if (uid) {
-        void fsAreaSettings.saveDefault(uid, validated);
+        void runCloudWrite(() => fsAreaSettings.saveDefault(uid, validated), 'life area settings');
       } else {
         setLocalAreaSettings(validated);
       }
     },
-    [uid, setLocalAreaSettings]
+    [uid, setLocalAreaSettings, runCloudWrite]
   );
 
   const refreshJournalDocs = useCallback(
@@ -2739,8 +2851,11 @@ export default function App() {
 
   const handleDisconnectJournalDoc = (year: number) => {
     if (uid) {
-      void fsJournalDocs.remove(uid, year);
-      void fsJournalStats.removeByYear(uid, year, journalStats);
+      void runCloudWrite(() => fsJournalDocs.remove(uid, year), 'journal connection');
+      void runCloudWrite(
+        () => fsJournalStats.removeByYear(uid, year, journalStats),
+        'journal stats'
+      );
     } else {
       setLocalJournalDocs((prev) => prev.filter((d) => d.year !== year));
       setLocalJournalStats((prev) => prev.filter((s) => s.year !== year));
@@ -2783,12 +2898,16 @@ export default function App() {
     };
 
     if (uid) {
-      void fsCountdowns.create(uid, newItem).then(() => {
-        if (newItem.pinned && countdowns.some((c) => c.pinned && c.id !== newItem.id)) {
-          return fsCountdowns.setPinnedExclusive(uid, newItem.id, true, countdowns);
-        }
-        return undefined;
-      });
+      void runCloudWrite(
+        () =>
+          fsCountdowns.create(uid, newItem).then(() => {
+            if (newItem.pinned && countdowns.some((c) => c.pinned && c.id !== newItem.id)) {
+              return fsCountdowns.setPinnedExclusive(uid, newItem.id, true, countdowns);
+            }
+            return undefined;
+          }),
+        'countdown'
+      );
     } else {
       setLocalCountdowns((prev) =>
         validateCountdowns([
@@ -2804,7 +2923,7 @@ export default function App() {
     patch: Partial<Pick<CountdownItem, 'title' | 'targetDate' | 'icon' | 'pinned'>>
   ) => {
     if (uid) {
-      void fsCountdowns.update(uid, id, patch);
+      void runCloudWrite(() => fsCountdowns.update(uid, id, patch), 'countdown');
     } else {
       setLocalCountdowns((prev) =>
         validateCountdowns(prev.map((c) => (c.id === id ? { ...c, ...patch } : c)))
@@ -2817,7 +2936,10 @@ export default function App() {
     if (!target) return;
     const nextPinned = !target.pinned;
     if (uid) {
-      void fsCountdowns.setPinnedExclusive(uid, id, nextPinned, countdowns);
+      void runCloudWrite(
+        () => fsCountdowns.setPinnedExclusive(uid, id, nextPinned, countdowns),
+        'countdown'
+      );
     } else {
       setLocalCountdowns((prev) =>
         validateCountdowns(
@@ -2835,7 +2957,7 @@ export default function App() {
 
   const handleDeleteCountdown = (id: string) => {
     if (uid) {
-      void fsCountdowns.remove(uid, id);
+      void runCloudWrite(() => fsCountdowns.remove(uid, id), 'countdown');
     } else {
       setLocalCountdowns((prev) => prev.filter((c) => c.id !== id));
     }
@@ -2845,7 +2967,7 @@ export default function App() {
     const clean = sanitizeBodyLogEntry(entry);
     if (!clean) return;
     if (uid) {
-      void fsBodyLogs.upsert(uid, clean);
+      void runCloudWrite(() => fsBodyLogs.upsert(uid, clean), 'body log');
     } else {
       setLocalBodyLogs((prev) =>
         validateBodyLogs([clean, ...prev.filter((item) => item.dateKey !== clean.dateKey)])
@@ -2855,7 +2977,7 @@ export default function App() {
 
   const handleDeleteBodyLog = (dateKey: string) => {
     if (uid) {
-      void fsBodyLogs.remove(uid, dateKey);
+      void runCloudWrite(() => fsBodyLogs.remove(uid, dateKey), 'body log');
     } else {
       setLocalBodyLogs((prev) => prev.filter((item) => item.dateKey !== dateKey));
     }
@@ -2864,7 +2986,7 @@ export default function App() {
   const handleUpdateBodySettings = (nextSettings: BodySettings) => {
     const validated = validateBodySettings(nextSettings);
     if (uid) {
-      void fsBodySettings.saveDefault(uid, validated);
+      void runCloudWrite(() => fsBodySettings.saveDefault(uid, validated), 'body settings');
     } else {
       setLocalBodySettings(validated);
     }
@@ -2872,7 +2994,7 @@ export default function App() {
 
   const handleSaveYearlyTheme = (theme: YearlyTheme) => {
     if (uid) {
-      void fsYearlyThemes.upsert(uid, theme);
+      void runCloudWrite(() => fsYearlyThemes.upsert(uid, theme), 'yearly theme');
     } else {
       setLocalYearlyThemes((prev) =>
         validateYearlyThemes([theme, ...prev.filter((t) => t.year !== theme.year)])
@@ -2882,7 +3004,7 @@ export default function App() {
 
   const handleDeleteYearlyTheme = (year: number) => {
     if (uid) {
-      void fsYearlyThemes.remove(uid, year);
+      void runCloudWrite(() => fsYearlyThemes.remove(uid, year), 'yearly theme');
     } else {
       setLocalYearlyThemes((prev) => prev.filter((t) => t.year !== year));
     }
@@ -2905,7 +3027,7 @@ export default function App() {
       createdAt: new Date().toISOString(),
     };
     if (uid) {
-      void fsVisionGoals.create(uid, newGoal);
+      void runCloudWrite(() => fsVisionGoals.create(uid, newGoal), 'vision goal');
     } else {
       setLocalVisionGoals((prev) => validateVisionGoals([...prev, newGoal]));
     }
@@ -2913,7 +3035,7 @@ export default function App() {
 
   const handleUpdateVisionGoal = (id: string, patch: Partial<VisionGoal>) => {
     if (uid) {
-      void fsVisionGoals.update(uid, id, patch);
+      void runCloudWrite(() => fsVisionGoals.update(uid, id, patch), 'vision goal');
     } else {
       setLocalVisionGoals((prev) =>
         validateVisionGoals(
@@ -2925,7 +3047,7 @@ export default function App() {
 
   const handleDeleteVisionGoal = (id: string) => {
     if (uid) {
-      void fsVisionGoals.remove(uid, id);
+      void runCloudWrite(() => fsVisionGoals.remove(uid, id), 'vision goal');
     } else {
       setLocalVisionGoals((prev) => prev.filter((g) => g.id !== id));
     }
@@ -2944,7 +3066,10 @@ export default function App() {
     );
     if (changedGoals.length === 0) return;
     if (uid) {
-      void fsVisionGoals.reorderBatch(uid, changedGoals);
+      void runCloudWrite(
+        () => fsVisionGoals.reorderBatch(uid, changedGoals),
+        'vision goal order'
+      );
     } else {
       setLocalVisionGoals(nextGoals);
     }
@@ -2979,12 +3104,15 @@ export default function App() {
     (patch: Partial<MoneySettings>) => {
       const nextValidated = validateMoneySettings({ ...moneySettings, ...patch });
       if (uid) {
-        void fsMoneySettings.saveDefault(uid, nextValidated);
+        void runCloudWrite(
+          () => fsMoneySettings.saveDefault(uid, nextValidated),
+          'money settings'
+        );
       } else {
         setLocalMoneySettings(nextValidated);
       }
     },
-    [moneySettings, uid, setLocalMoneySettings]
+    [moneySettings, uid, setLocalMoneySettings, runCloudWrite]
   );
 
   const handleCreateMoneyTransaction = (input: MoneyTransactionInput) => {
@@ -3000,7 +3128,7 @@ export default function App() {
       createdAt: new Date().toISOString(),
     };
     if (uid) {
-      void fsMoneyTransactions.create(uid, tx);
+      void runCloudWrite(() => fsMoneyTransactions.create(uid, tx), 'transaction');
     } else {
       setLocalMoneyTransactions((prev) => validateMoneyTransactions([tx, ...prev]));
     }
@@ -3008,7 +3136,7 @@ export default function App() {
 
   const handleUpdateMoneyTransaction = (id: string, patch: Partial<MoneyTransaction>) => {
     if (uid) {
-      void fsMoneyTransactions.update(uid, id, patch);
+      void runCloudWrite(() => fsMoneyTransactions.update(uid, id, patch), 'transaction');
     } else {
       setLocalMoneyTransactions((prev) =>
         validateMoneyTransactions(
@@ -3022,7 +3150,7 @@ export default function App() {
 
   const handleDeleteMoneyTransaction = (id: string) => {
     if (uid) {
-      void fsMoneyTransactions.remove(uid, id);
+      void runCloudWrite(() => fsMoneyTransactions.remove(uid, id), 'transaction');
     } else {
       setLocalMoneyTransactions((prev) => prev.filter((tx) => tx.id !== id));
     }
@@ -3044,7 +3172,7 @@ export default function App() {
       createdAt: new Date().toISOString(),
     };
     if (uid) {
-      void fsMoneySavingsGoals.create(uid, goal);
+      void runCloudWrite(() => fsMoneySavingsGoals.create(uid, goal), 'savings goal');
     } else {
       setLocalMoneySavingsGoals((prev) => validateMoneySavingsGoals([...prev, goal]));
     }
@@ -3052,7 +3180,7 @@ export default function App() {
 
   const handleUpdateSavingsGoal = (id: string, patch: Partial<MoneySavingsGoal>) => {
     if (uid) {
-      void fsMoneySavingsGoals.update(uid, id, patch);
+      void runCloudWrite(() => fsMoneySavingsGoals.update(uid, id, patch), 'savings goal');
     } else {
       setLocalMoneySavingsGoals((prev) =>
         validateMoneySavingsGoals(
@@ -3066,7 +3194,7 @@ export default function App() {
 
   const handleDeleteSavingsGoal = (id: string) => {
     if (uid) {
-      void fsMoneySavingsGoals.remove(uid, id);
+      void runCloudWrite(() => fsMoneySavingsGoals.remove(uid, id), 'savings goal');
     } else {
       setLocalMoneySavingsGoals((prev) => prev.filter((g) => g.id !== id));
     }
@@ -3091,14 +3219,18 @@ export default function App() {
     const cleanNote = note && note.trim() ? note.trim().slice(0, 200) : undefined;
 
     if (uid) {
-      void fsMoneySavingsGoals.recordEntry(
-        uid,
-        goal,
-        kind,
-        effectiveAmount,
-        safeDate,
-        entryId,
-        cleanNote
+      void runCloudWrite(
+        () =>
+          fsMoneySavingsGoals.recordEntry(
+            uid,
+            goal,
+            kind,
+            effectiveAmount,
+            safeDate,
+            entryId,
+            cleanNote
+          ),
+        'savings entry'
       );
     } else {
       const nextSavedAmount =
@@ -3142,7 +3274,7 @@ export default function App() {
       createdAt: new Date().toISOString(),
     };
     if (uid) {
-      void fsMoneyDues.create(uid, due);
+      void runCloudWrite(() => fsMoneyDues.create(uid, due), 'due');
     } else {
       setLocalMoneyDues((prev) => validateMoneyDues([due, ...prev]));
     }
@@ -3150,7 +3282,7 @@ export default function App() {
 
   const handleUpdateDue = (id: string, patch: Partial<MoneyDueItem>) => {
     if (uid) {
-      void fsMoneyDues.update(uid, id, patch);
+      void runCloudWrite(() => fsMoneyDues.update(uid, id, patch), 'due');
     } else {
       setLocalMoneyDues((prev) =>
         validateMoneyDues(
@@ -3172,7 +3304,7 @@ export default function App() {
 
   const handleDeleteDue = (id: string) => {
     if (uid) {
-      void fsMoneyDues.remove(uid, id);
+      void runCloudWrite(() => fsMoneyDues.remove(uid, id), 'due');
     } else {
       setLocalMoneyDues((prev) => prev.filter((d) => d.id !== id));
     }
@@ -3196,7 +3328,7 @@ export default function App() {
       createdAt: new Date().toISOString(),
     };
     if (uid) {
-      void fsMoneyWishlist.create(uid, item);
+      void runCloudWrite(() => fsMoneyWishlist.create(uid, item), 'wishlist item');
     } else {
       setLocalMoneyWishlist((prev) => validateMoneyWishlist([item, ...prev]));
     }
@@ -3204,7 +3336,7 @@ export default function App() {
 
   const handleUpdateWishlistItem = (id: string, patch: Partial<MoneyWishlistItem>) => {
     if (uid) {
-      void fsMoneyWishlist.update(uid, id, patch);
+      void runCloudWrite(() => fsMoneyWishlist.update(uid, id, patch), 'wishlist item');
     } else {
       setLocalMoneyWishlist((prev) =>
         validateMoneyWishlist(
@@ -3218,7 +3350,7 @@ export default function App() {
 
   const handleDeleteWishlistItem = (id: string) => {
     if (uid) {
-      void fsMoneyWishlist.remove(uid, id);
+      void runCloudWrite(() => fsMoneyWishlist.remove(uid, id), 'wishlist item');
     } else {
       setLocalMoneyWishlist((prev) => prev.filter((w) => w.id !== id));
     }
@@ -3236,7 +3368,7 @@ export default function App() {
       createdAt: new Date().toISOString(),
     };
     if (uid) {
-      void fsMoneyWishlist.moveToSavings(uid, item, goal);
+      void runCloudWrite(() => fsMoneyWishlist.moveToSavings(uid, item, goal), 'wishlist item');
     } else {
       setLocalMoneySavingsGoals((prev) => validateMoneySavingsGoals([...prev, goal]));
       setLocalMoneyWishlist((prev) =>
@@ -3275,7 +3407,10 @@ export default function App() {
     };
 
     if (uid) {
-      void fsMoneyWishlist.markBought(uid, item, tx, today);
+      void runCloudWrite(
+        () => fsMoneyWishlist.markBought(uid, item, tx, today),
+        'wishlist item'
+      );
     } else {
       setLocalMoneyTransactions((prev) => validateMoneyTransactions([tx, ...prev]));
       setLocalMoneyWishlist((prev) =>
@@ -3949,6 +4084,12 @@ export default function App() {
         onDismissToast={(triggerKey) =>
           setToastQueue((prev) => prev.filter((t) => t.triggerKey !== triggerKey))
         }
+      />
+
+      <ToastViewport
+        toasts={appToasts}
+        reducedMotion={appSettings.reducedMotion}
+        onDismiss={dismissToast}
       />
 
       <TaskModal

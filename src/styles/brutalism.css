@@ -246,6 +246,22 @@ html[data-style="brutalism"] button.rounded-md {
   border-radius: 0px;
 }
 
+html[data-style="brutalism"] .cadence-toast,
+html[data-style="brutalism"] .cadence-toast[data-variant="error"] {
+  border: 2.5px solid var(--cadence-border-color);
+  border-radius: 0px;
+}
+
+html[data-style="brutalism"]:not(.high-contrast) .cadence-toast-action {
+  background-color: var(--brutal-yellow);
+  color: #000000;
+  border: 2px solid #000000;
+}
+
+html.dark[data-style="brutalism"]:not(.high-contrast) .cadence-toast-action {
+  border-color: #f5f5f0;
+}
+
 html[data-style="brutalism"] main :is(input:not([type="checkbox"]), textarea, select) {
   background-color: var(--cadence-bg-input);
   border-width: 2px;
