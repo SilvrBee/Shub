@@ -1,23 +1,24 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bell,
   BellOff,
   Check,
-  ChevronDown,
-  ChevronUp,
-  Coffee,
+  Eye,
   Flag,
+  Keyboard,
+  Maximize2,
   Play,
   Plus,
   SlidersHorizontal,
   Square,
+  Star,
+  Target,
   Timer,
-  Trash2,
   Volume2,
   VolumeX,
   Zap,
 } from 'lucide-react';
-import { formatDateKey, getTodayKey } from '../data/initialData';
+import { getTodayKey } from '../data/initialData';
 import { useDoodleCelebratePulse, useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import {
   AppStyleId,
@@ -29,25 +30,35 @@ import {
   FocusTimerMode,
 } from '../types/dashboard';
 import {
+  computeFocusRhythmInsights,
+  formatFocusSessionNote,
+  parseFocusSessionNote,
+} from '../utils/focusAnalyticsUtils';
+import {
+  AMBIENT_SOUNDSCAPES,
+  AmbientSoundscapeId,
+  setAmbientSoundscapeVolume,
+  startAmbientSoundscape,
+  stopAmbientSoundscape,
+} from '../utils/focusAudio';
+import {
   FOCUS_EXTEND_MINUTES,
   FOCUS_GIVE_UP_MIN_LOG_SECONDS,
   FOCUS_JUST_5_MINUTES,
   computeTimerSnapshot,
   defaultLabelForPhase,
   formatTimerClock,
-  getCompletedFocusCount,
-  getFocusTotalMinutes,
   getPhaseDurationMinutes,
-  isCompletedWorkSession,
-  isFocusWorkSession,
   resolveNextPomodoroPhase,
 } from '../utils/focusUtils';
-import { deriveForestPlants } from '../utils/forestUtils';
 import { playFocusChime } from '../utils/notificationSound';
 import { DoodleHeaderScene, DoodleMascot } from './DoodleKit';
-import { EmptyStateIllustration } from './EmptyStateIllustration';
 import { FocusLivePlant } from './FocusLivePlant';
-import { StatsForest } from './StatsForest';
+import { FocusBreathingPacer } from './focus/FocusBreathingPacer';
+import { FocusChecklist, FocusMicroStep } from './focus/FocusChecklist';
+import { FocusChronometerDial } from './focus/FocusChronometerDial';
+import { FocusStudioDeck, SecondaryDrawerTab } from './focus/FocusStudioDeck';
+import { FocusZenOverlay } from './focus/FocusZenOverlay';
 
 export type FocusNotificationPermission = NotificationPermission | 'unsupported';
 
@@ -99,9 +110,75 @@ const MODE_OPTIONS: Array<{ id: FocusTimerMode; label: string }> = [
 ];
 
 const CUSTOM_PRESETS = [15, 30, 45, 60, 90];
+const DAILY_GOAL_OPTIONS = [60, 90, 120, 180, 240];
+const SUBJECT_PRESETS = [
+  'Deep Reading',
+  'Problem Sets',
+  'Active Recall',
+  'Revision',
+  'Mock Practice',
+  'Writing',
+];
 
-type SessionLogFilter = 'all' | 'work' | 'breaks' | 'cancelled';
-type SecondaryDrawerTab = 'log' | 'stats' | 'forest';
+const STORAGE_GOAL_KEY = 'cadence:focus-daily-goal-min:v1';
+const STORAGE_STEPS_KEY = 'cadence:focus-microsteps:v1';
+const STORAGE_DRIFT_KEY = 'cadence:focus-distractions:v1';
+const STORAGE_AUDIO_VOL_KEY = 'cadence:focus-ambient-vol:v1';
+
+function readStoredNumber(key: string, fallback: number, min: number, max: number): number {
+  if (typeof window === 'undefined' || !window.localStorage) return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, n));
+  } catch {
+    return fallback;
+  }
+}
+
+function readStoredSteps(): FocusMicroStep[] {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    const raw = window.localStorage.getItem(STORAGE_STEPS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is FocusMicroStep =>
+          Boolean(item) &&
+          typeof item.id === 'string' &&
+          typeof item.text === 'string' &&
+          typeof item.done === 'boolean'
+      )
+      .slice(0, 8);
+  } catch {
+    return [];
+  }
+}
+
+function readStoredDistractionMap(): Record<string, number> {
+  if (typeof window === 'undefined' || !window.localStorage) return {};
+  try {
+    const raw = window.localStorage.getItem(STORAGE_DRIFT_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeStoredJson(key: string, value: unknown): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 function formatPhaseTitle(mode: FocusTimerMode, phase: FocusPhase): string {
   if (phase === 'short-break') return 'Short Break';
@@ -110,21 +187,6 @@ function formatPhaseTitle(mode: FocusTimerMode, phase: FocusPhase): string {
   if (mode === 'just-5') return 'Just 5 Minutes';
   if (mode === 'custom') return 'Custom Focus';
   return 'Pomodoro Work';
-}
-
-function formatModeBadge(mode?: FocusTimerMode): string {
-  if (mode === 'pomodoro') return 'Pomodoro';
-  if (mode === 'custom') return 'Custom';
-  if (mode === 'stopwatch') return 'Stopwatch';
-  if (mode === 'just-5') return 'Just 5m';
-  return 'Focus';
-}
-
-function formatClockTime(iso?: string): string {
-  if (!iso) return '';
-  const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) return '';
-  return dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 }
 
 export function FocusView({
@@ -162,6 +224,9 @@ export function FocusView({
   const [selectedPhase, setSelectedPhase] = useState<FocusPhase>('work');
   const [intentionDraft, setIntentionDraft] = useState<string>(defaultFocusLabel);
   const [showPomodoroConfig, setShowPomodoroConfig] = useState(false);
+  const [showGoalPicker, setShowGoalPicker] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  const [zenOpen, setZenOpen] = useState(false);
   const [confirmingGiveUp, setConfirmingGiveUp] = useState(false);
   const [giveUpMessage, setGiveUpMessage] = useState<string | null>(null);
   const [recentWiltedPlant, setRecentWiltedPlant] = useState<{
@@ -170,11 +235,28 @@ export function FocusView({
     targetDurationSeconds: number | null;
   } | null>(null);
 
-  const [drawerTab, setDrawerTab] = useState<SecondaryDrawerTab | null>(null);
-  const [logFilter, setLogFilter] = useState<SessionLogFilter>('all');
-  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
-  const [noteDraft, setNoteDraft] = useState('');
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [drawerTab, setDrawerTab] = useState<SecondaryDrawerTab | null>('stats');
+
+  // Local studio conveniences (zero Firestore schema changes)
+  const [dailyGoalMinutes, setDailyGoalMinutes] = useState<number>(() =>
+    readStoredNumber(STORAGE_GOAL_KEY, 120, 15, 720)
+  );
+  const [microSteps, setMicroSteps] = useState<FocusMicroStep[]>(() => readStoredSteps());
+  const [distractionMap, setDistractionMap] = useState<Record<string, number>>(() =>
+    readStoredDistractionMap()
+  );
+
+  // Ambient soundscape state (off by default, tears down cleanly on unmount)
+  const [ambientPreset, setAmbientPreset] = useState<AmbientSoundscapeId>('off');
+  const [ambientVolume, setAmbientVolume] = useState<number>(() =>
+    readStoredNumber(STORAGE_AUDIO_VOL_KEY, 0.35, 0.05, 1)
+  );
+  const [lastNonOffPreset, setLastNonOffPreset] = useState<AmbientSoundscapeId>('rain');
+
+  // End-of-session outcome rating & reflection
+  const [outcomeRating, setOutcomeRating] = useState<number | null>(null);
+  const [outcomeReflection, setOutcomeReflection] = useState('');
+  const [outcomeSavedNotice, setOutcomeSavedNotice] = useState(false);
 
   // Sync draft intention from quick-start prefill when idle
   useEffect(() => {
@@ -183,7 +265,7 @@ export function FocusView({
     }
   }, [defaultFocusLabel, isRunning]);
 
-  // Reflect active session mode/phase & clear give-up confirmation when session ends
+  // Reflect active session mode/phase & clear give-up confirmation when session changes
   useEffect(() => {
     if (activeSession) {
       setSelectedMode(activeSession.mode);
@@ -197,7 +279,7 @@ export function FocusView({
     }
   }, [activeSession?.id]);
 
-  // Suggest next Pomodoro phase automatically when the previous phase finishes (manual next mode)
+  // Suggest next Pomodoro phase automatically when the previous phase finishes
   useEffect(() => {
     if (isRunning || !lastOutcome || lastOutcome.dismissed) return;
     if (lastOutcome.mode === 'pomodoro' && !focusSettings.pomodoroAutoStartNext) {
@@ -216,6 +298,59 @@ export function FocusView({
     focusSettings.pomodoroCompletedInCycle,
     focusSettings.pomodoroLongBreakInterval,
   ]);
+
+  // Reset end-of-session rating editor when a new outcome arrives
+  useEffect(() => {
+    if (!lastOutcome) return;
+    const parsed = parseFocusSessionNote(lastOutcome.session.note);
+    setOutcomeRating(parsed.rating);
+    setOutcomeReflection(parsed.text);
+    setOutcomeSavedNotice(false);
+  }, [lastOutcome?.session.id]);
+
+  // Clean up ambient sound when leaving Focus tab
+  useEffect(() => {
+    return () => {
+      stopAmbientSoundscape();
+    };
+  }, []);
+
+  const handleSelectAmbient = useCallback(
+    (preset: AmbientSoundscapeId) => {
+      setAmbientPreset(preset);
+      if (preset !== 'off') {
+        setLastNonOffPreset(preset);
+      }
+      startAmbientSoundscape(preset, ambientVolume);
+    },
+    [ambientVolume]
+  );
+
+  const handleAmbientVolumeChange = (nextVol: number) => {
+    const clamped = Math.max(0.05, Math.min(1, nextVol));
+    setAmbientVolume(clamped);
+    writeStoredJson(STORAGE_AUDIO_VOL_KEY, clamped);
+    setAmbientSoundscapeVolume(clamped);
+  };
+
+  const activeDistractionCount = activeSession ? distractionMap[activeSession.id] ?? 0 : 0;
+
+  const handleTapDistraction = useCallback(() => {
+    if (!activeSession) return;
+    setDistractionMap((prev) => {
+      const next = {
+        ...prev,
+        [activeSession.id]: (prev[activeSession.id] ?? 0) + 1,
+      };
+      // Keep storage bounded to latest 15 session keys
+      const keys = Object.keys(next);
+      if (keys.length > 15) {
+        delete next[keys[0]];
+      }
+      writeStoredJson(STORAGE_DRIFT_KEY, next);
+      return next;
+    });
+  }, [activeSession]);
 
   const effectiveMode: FocusTimerMode = activeSession ? activeSession.mode : selectedMode;
   const effectivePhase: FocusPhase = activeSession ? activeSession.phase : selectedPhase;
@@ -243,57 +378,15 @@ export function FocusView({
 
   const progress = activeSnapshot ? activeSnapshot.progress : 0;
 
-  // Metrics (breaks NEVER count in focus totals; cancelled work counts minutes but NOT completed sessions)
-  const todayMinutes = useMemo(
-    () => getFocusTotalMinutes(focusSessions.filter((s) => s.dateKey === todayKey)),
+  const insights = useMemo(
+    () => computeFocusRhythmInsights(focusSessions, todayKey),
     [focusSessions, todayKey]
   );
 
-  const weeklyChartData = useMemo(() => {
-    const days: { dateKey: string; label: string; minutes: number }[] = [];
-    for (let offset = -6; offset <= 0; offset++) {
-      const d = new Date();
-      d.setDate(d.getDate() + offset);
-      const key = formatDateKey(d);
-      const label = d.toLocaleDateString('en-US', { weekday: 'short' });
-      const minutes = getFocusTotalMinutes(
-        focusSessions.filter((s) => s.dateKey === key)
-      );
-      days.push({ dateKey: key, label, minutes });
-    }
-    return days;
-  }, [focusSessions]);
-
-  const weeklyMinutes = useMemo(
-    () => weeklyChartData.reduce((sum, d) => sum + d.minutes, 0),
-    [weeklyChartData]
+  const dailyGoalPct = Math.min(
+    100,
+    Math.round((insights.todayMinutes / Math.max(15, dailyGoalMinutes)) * 100)
   );
-
-  const completedCount = useMemo(
-    () => getCompletedFocusCount(focusSessions),
-    [focusSessions]
-  );
-
-  const forestPlantCount = useMemo(
-    () => deriveForestPlants(focusSessions).length,
-    [focusSessions]
-  );
-
-  const maxChartMinutes = Math.max(60, ...weeklyChartData.map((d) => d.minutes));
-
-  const filteredSessions = useMemo(() => {
-    const sorted = [...focusSessions].sort((a, b) =>
-      b.completedAt.localeCompare(a.completedAt)
-    );
-    return sorted
-      .filter((s) => {
-        if (logFilter === 'work') return isCompletedWorkSession(s);
-        if (logFilter === 'breaks') return s.type === 'break';
-        if (logFilter === 'cancelled') return s.status === 'cancelled';
-        return true;
-      })
-      .slice(0, 30);
-  }, [focusSessions, logFilter]);
 
   const cycleInterval = Math.max(2, Math.min(12, focusSettings.pomodoroLongBreakInterval));
   const cycleCountMod =
@@ -303,43 +396,92 @@ export function FocusView({
       ? cycleInterval
       : focusSettings.pomodoroCompletedInCycle % cycleInterval;
 
-  const handleStartCurrent = (
-    overrideMode?: FocusTimerMode,
-    overridePhase?: FocusPhase
-  ) => {
-    const m = overrideMode ?? selectedMode;
-    const p: FocusPhase = overridePhase ?? (m === 'pomodoro' ? selectedPhase : 'work');
-    setSelectedMode(m);
-    setSelectedPhase(p);
-    setGiveUpMessage(null);
-    setConfirmingGiveUp(false);
+  const handleStartCurrent = useCallback(
+    (overrideMode?: FocusTimerMode, overridePhase?: FocusPhase) => {
+      const m = overrideMode ?? selectedMode;
+      const p: FocusPhase = overridePhase ?? (m === 'pomodoro' ? selectedPhase : 'work');
+      setSelectedMode(m);
+      setSelectedPhase(p);
+      setGiveUpMessage(null);
+      setConfirmingGiveUp(false);
 
-    const mins =
-      m === 'stopwatch'
-        ? null
-        : m === 'just-5'
-          ? FOCUS_JUST_5_MINUTES
-          : m === 'custom'
-            ? focusSettings.customMinutes
-            : p === 'short-break'
-              ? focusSettings.pomodoroShortBreakMinutes
-              : p === 'long-break'
-                ? focusSettings.pomodoroLongBreakMinutes
-                : focusSettings.pomodoroWorkMinutes || defaultFocusMinutes;
+      const mins =
+        m === 'stopwatch'
+          ? null
+          : m === 'just-5'
+            ? FOCUS_JUST_5_MINUTES
+            : m === 'custom'
+              ? focusSettings.customMinutes
+              : p === 'short-break'
+                ? focusSettings.pomodoroShortBreakMinutes
+                : p === 'long-break'
+                  ? focusSettings.pomodoroLongBreakMinutes
+                  : focusSettings.pomodoroWorkMinutes || defaultFocusMinutes;
 
-    const cleanIntention = intentionDraft.trim() || defaultLabelForPhase(m, p);
+      const cleanIntention = intentionDraft.trim() || defaultLabelForPhase(m, p);
 
-    if (onStartFocusSession) {
-      onStartFocusSession({
-        mode: m,
-        phase: p,
-        targetDurationSeconds: mins !== null ? mins * 60 : null,
-        intention: cleanIntention,
-      });
-    } else if (onCompleteFocusSession && mins !== null) {
-      onCompleteFocusSession(mins, cleanIntention);
-    }
-  };
+      if (onStartFocusSession) {
+        onStartFocusSession({
+          mode: m,
+          phase: p,
+          targetDurationSeconds: mins !== null ? mins * 60 : null,
+          intention: cleanIntention,
+        });
+      } else if (onCompleteFocusSession && mins !== null) {
+        onCompleteFocusSession(mins, cleanIntention);
+      }
+    },
+    [
+      defaultFocusMinutes,
+      focusSettings,
+      intentionDraft,
+      onCompleteFocusSession,
+      onStartFocusSession,
+      selectedMode,
+      selectedPhase,
+    ]
+  );
+
+  // Studio keyboard shortcuts (Space start when idle, F Zen mode, M soundscape mute, D drift tap)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        setZenOpen((prev) => !prev);
+      } else if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        if (ambientPreset === 'off') {
+          handleSelectAmbient(lastNonOffPreset);
+        } else {
+          handleSelectAmbient('off');
+        }
+      } else if ((e.key === 'd' || e.key === 'D') && isRunning) {
+        e.preventDefault();
+        handleTapDistraction();
+      } else if (e.key === ' ' && !isRunning && !zenOpen) {
+        e.preventDefault();
+        handleStartCurrent();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    ambientPreset,
+    handleSelectAmbient,
+    handleStartCurrent,
+    handleTapDistraction,
+    isRunning,
+    lastNonOffPreset,
+    zenOpen,
+  ]);
 
   const handleConfirmGiveUp = () => {
     if (!activeSession || !activeSnapshot) return;
@@ -369,8 +511,64 @@ export function FocusView({
     onUpdateFocusSettings?.(patch);
   };
 
-  const showEndBanner =
-    lastOutcome && !lastOutcome.dismissed && !isRunning;
+  const handleUpdateDailyGoal = (minutes: number) => {
+    const clean = Math.max(15, Math.min(720, Math.round(minutes)));
+    setDailyGoalMinutes(clean);
+    writeStoredJson(STORAGE_GOAL_KEY, clean);
+    setShowGoalPicker(false);
+  };
+
+  const handleAddMicroStep = (text: string) => {
+    setMicroSteps((prev) => {
+      const next = [
+        ...prev,
+        { id: `step-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, text, done: false },
+      ].slice(0, 8);
+      writeStoredJson(STORAGE_STEPS_KEY, next);
+      return next;
+    });
+  };
+
+  const handleToggleMicroStep = (id: string) => {
+    setMicroSteps((prev) => {
+      const next = prev.map((item) => (item.id === id ? { ...item, done: !item.done } : item));
+      writeStoredJson(STORAGE_STEPS_KEY, next);
+      return next;
+    });
+  };
+
+  const handleRemoveMicroStep = (id: string) => {
+    setMicroSteps((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      writeStoredJson(STORAGE_STEPS_KEY, next);
+      return next;
+    });
+  };
+
+  const handleClearDoneSteps = () => {
+    setMicroSteps((prev) => {
+      const next = prev.filter((item) => !item.done);
+      writeStoredJson(STORAGE_STEPS_KEY, next);
+      return next;
+    });
+  };
+
+  const showEndBanner = lastOutcome && !lastOutcome.dismissed && !isRunning;
+
+  const outcomeDistractionCount = lastOutcome
+    ? distractionMap[lastOutcome.session.id] ?? null
+    : null;
+
+  const saveOutcomeFeedback = (nextRating: number | null, nextReflection: string) => {
+    if (!lastOutcome || !onUpdateSessionNote) return;
+    const formatted = formatFocusSessionNote(
+      nextReflection,
+      nextRating,
+      outcomeDistractionCount
+    );
+    onUpdateSessionNote(lastOutcome.session.id, formatted);
+    setOutcomeSavedNotice(true);
+  };
 
   const nextPomodoroSuggestion = useMemo(() => {
     if (!lastOutcome || lastOutcome.mode !== 'pomodoro') return null;
@@ -406,6 +604,26 @@ export function FocusView({
         })
       : null;
 
+  const startCtaLabel =
+    effectiveMode === 'stopwatch'
+      ? 'Start Stopwatch'
+      : effectiveMode === 'just-5'
+        ? 'Start 5m Quick Focus'
+        : effectivePhase === 'short-break'
+          ? `Start Short Break (${idleDurationMinutes}m)`
+          : effectivePhase === 'long-break'
+            ? `Start Long Break (${idleDurationMinutes}m)`
+            : `Start Focus (${idleDurationMinutes}m)`;
+
+  const dialSubtitle =
+    effectiveMode === 'stopwatch'
+      ? isRunning
+        ? 'Counting up'
+        : 'Open stopwatch'
+      : isRunning
+        ? `${Math.round(progress * 100)}% elapsed`
+        : `${idleDurationMinutes} min block`;
+
   const livePlantSessionId =
     activeSession?.id ??
     recentWiltedPlant?.sessionId ??
@@ -431,14 +649,10 @@ export function FocusView({
     Boolean(lastOutcome && !lastOutcome.dismissed && lastOutcome.session.type !== 'break');
   const livePlantWilted = Boolean(recentWiltedPlant) && !activeSession;
 
-  const toggleDrawerTab = (tab: SecondaryDrawerTab) => {
-    setDrawerTab((prev) => (prev === tab ? null : tab));
-  };
-
   return (
-    <div className="max-w-3xl mx-auto space-y-5">
-      {/* Quiet Whisper Header */}
-      <header className="editorial-rise editorial-rise-1 flex flex-wrap items-baseline justify-between gap-3 px-0.5">
+    <div className="max-w-5xl mx-auto space-y-5">
+      {/* Studio Header Strip */}
+      <header className="editorial-rise editorial-rise-1 flex flex-wrap items-center justify-between gap-3 px-0.5">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Focus
@@ -447,440 +661,324 @@ export function FocusView({
             aria-label="Focus summary"
             className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400"
           >
-            <span>{todayMinutes}m today</span>
-            <span aria-hidden="true" className="mx-1.5 opacity-50">·</span>
-            <span>{(weeklyMinutes / 60).toFixed(1)}h past 7d</span>
-            <span aria-hidden="true" className="mx-1.5 opacity-50">·</span>
-            <span>{completedCount} completed</span>
+            <span>
+              {insights.todayMinutes}/{dailyGoalMinutes}m today
+            </span>
+            <span aria-hidden="true" className="mx-1.5 opacity-45">·</span>
+            <span>{insights.streak.currentStreakDays}d streak</span>
+            <span aria-hidden="true" className="mx-1.5 opacity-45">·</span>
+            <span>{insights.completedCount} completed</span>
           </p>
         </div>
 
-        {isDoodle && (
-          <DoodleHeaderScene
-            tab={DashboardView.Focus}
-            mascotOverride={
-              isDoodleCelebrating || showEndBanner ? 'celebrating' : isRunning ? 'focused' : 'idle'
-            }
-          />
-        )}
-      </header>
-
-      {/* Hero Chronometer Sanctuary */}
-      <section
-        aria-label="Focus Timer"
-        className="editorial-rise editorial-rise-2 cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-7 space-y-5"
-      >
-        {/* Mode Switcher + Contextual Presets */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div
-            role="tablist"
-            aria-label="Focus Timer Modes"
-            className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/80 rounded-lg"
-          >
-            {MODE_OPTIONS.map((mode) => {
-              const selected = effectiveMode === mode.id;
-              return (
-                <button
-                  key={mode.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  disabled={isRunning}
-                  onClick={() => {
-                    setSelectedMode(mode.id);
-                    if (mode.id !== 'pomodoro') setSelectedPhase('work');
-                    setGiveUpMessage(null);
-                  }}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 ${
-                    selected
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                  }`}
-                >
-                  {mode.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {!isRunning && effectiveMode === 'pomodoro' && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { id: 'work' as const, label: `Work ${focusSettings.pomodoroWorkMinutes}m` },
-                  {
-                    id: 'short-break' as const,
-                    label: `Break ${focusSettings.pomodoroShortBreakMinutes}m`,
-                  },
-                  {
-                    id: 'long-break' as const,
-                    label: `Long ${focusSettings.pomodoroLongBreakMinutes}m`,
-                  },
-                ]
-              ).map((ph) => (
-                <button
-                  key={ph.id}
-                  type="button"
-                  onClick={() => setSelectedPhase(ph.id)}
-                  className={`px-2.5 py-1 text-xs font-mono tabular-nums rounded-md transition-colors whitespace-nowrap ${
-                    selectedPhase === ph.id
-                      ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-semibold'
-                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                  }`}
-                >
-                  {ph.label}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setShowPomodoroConfig((v) => !v)}
-                aria-expanded={showPomodoroConfig}
-                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 rounded-md transition-colors whitespace-nowrap"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Intervals</span>
-              </button>
-            </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {isDoodle && (
+            <DoodleHeaderScene
+              tab={DashboardView.Focus}
+              mascotOverride={
+                isDoodleCelebrating || showEndBanner ? 'celebrating' : isRunning ? 'focused' : 'idle'
+              }
+            />
           )}
 
-          {!isRunning && effectiveMode === 'custom' && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {CUSTOM_PRESETS.map((mins) => (
-                <button
-                  key={mins}
-                  type="button"
-                  onClick={() => handlePatchSettings({ customMinutes: mins })}
-                  className={`px-2.5 py-1 text-xs font-mono tabular-nums rounded-md transition-colors whitespace-nowrap ${
-                    focusSettings.customMinutes === mins
-                      ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-semibold'
-                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                  }`}
-                >
-                  {mins}m
-                </button>
-              ))}
-              <label className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 ml-1">
-                <input
-                  type="number"
-                  min={1}
-                  max={240}
-                  aria-label="Custom focus minutes"
-                  value={focusSettings.customMinutes}
-                  onChange={(e) =>
-                    handlePatchSettings({
-                      customMinutes: Number(e.target.value) || 25,
-                    })
-                  }
-                  className="w-14 px-2 py-1 rounded-md text-xs font-mono tabular-nums bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                />
-                <span>min</span>
-              </label>
-            </div>
-          )}
-
-          {isRunning && effectiveMode === 'pomodoro' && (
-            <div
-              className="flex items-center gap-1.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400"
-              aria-label="Pomodoro cycle progress"
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowShortcuts((v) => !v)}
+              aria-expanded={showShortcuts}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 border border-[var(--cadence-border-color)] bg-[var(--cadence-bg-card)] hover:text-slate-900 dark:hover:text-slate-100 transition-colors whitespace-nowrap shrink-0"
             >
-              {Array.from({ length: cycleInterval }).map((_, idx) => (
-                <span
-                  key={idx}
-                  className={`h-1.5 w-3 rounded-sm transition-colors ${
-                    idx < cycleCountMod
-                      ? 'bg-blue-600 dark:bg-blue-400'
-                      : 'bg-slate-200 dark:bg-slate-800'
-                  }`}
-                />
-              ))}
-              <span className="ml-1">
-                {cycleCountMod}/{cycleInterval}
-              </span>
-            </div>
-          )}
-        </div>
+              <Keyboard className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Shortcuts</span>
+            </button>
 
-        {/* Collapsible Pomodoro Intervals Config */}
-        {!isRunning && effectiveMode === 'pomodoro' && showPomodoroConfig && (
-          <div className="p-4 rounded-lg bg-slate-50/80 dark:bg-[#0B0F17]/80 border border-slate-200 dark:border-slate-800 space-y-3">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <label className="block">
-                <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
-                  Work (min)
-                </span>
-                <input
-                  type="number"
-                  min={1}
-                  max={180}
-                  value={focusSettings.pomodoroWorkMinutes}
-                  onChange={(e) =>
-                    handlePatchSettings({
-                      pomodoroWorkMinutes: Number(e.target.value) || 25,
-                    })
-                  }
-                  className="w-full px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                />
-              </label>
-              <label className="block">
-                <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
-                  Short break
-                </span>
-                <input
-                  type="number"
-                  min={1}
-                  max={60}
-                  value={focusSettings.pomodoroShortBreakMinutes}
-                  onChange={(e) =>
-                    handlePatchSettings({
-                      pomodoroShortBreakMinutes: Number(e.target.value) || 5,
-                    })
-                  }
-                  className="w-full px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                />
-              </label>
-              <label className="block">
-                <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
-                  Long break
-                </span>
-                <input
-                  type="number"
-                  min={1}
-                  max={90}
-                  value={focusSettings.pomodoroLongBreakMinutes}
-                  onChange={(e) =>
-                    handlePatchSettings({
-                      pomodoroLongBreakMinutes: Number(e.target.value) || 15,
-                    })
-                  }
-                  className="w-full px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                />
-              </label>
-              <label className="block">
-                <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
-                  Every N work
-                </span>
-                <input
-                  type="number"
-                  min={2}
-                  max={12}
-                  value={focusSettings.pomodoroLongBreakInterval}
-                  onChange={(e) =>
-                    handlePatchSettings({
-                      pomodoroLongBreakInterval: Number(e.target.value) || 4,
-                    })
-                  }
-                  className="w-full px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                />
-              </label>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                Cycle {cycleCountMod}/{cycleInterval} before long break
-              </span>
-              <label className="flex items-center gap-2.5 cursor-pointer">
-                <span className="text-xs text-slate-600 dark:text-slate-300">
-                  Auto-start next phase
-                </span>
-                <input
-                  type="checkbox"
-                  checked={focusSettings.pomodoroAutoStartNext}
-                  onChange={(e) =>
-                    handlePatchSettings({ pomodoroAutoStartNext: e.target.checked })
-                  }
-                  className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-blue-600 focus:ring-blue-500"
-                />
-              </label>
-            </div>
-          </div>
-        )}
-
-        {/* Focal Clock & Botanical Stage */}
-        {style === 'celestial' ? (
-          (() => {
-            const size = 200;
-            const center = size / 2;
-            const orbitRadius = 84;
-            const orbDiameter = 122;
-            const circumference = 2 * Math.PI * orbitRadius;
-            const dashOffset =
-              circumference * (1 - Math.min(1, Math.max(0, progress)));
-            const progressAngle = progress * Math.PI * 2 - Math.PI / 2;
-            const moteX = center + orbitRadius * Math.cos(progressAngle);
-            const moteY = center + orbitRadius * Math.sin(progressAngle);
-
-            return (
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-6 py-2">
-                <div className="celestial-orb-stage">
-                  <div
-                    className="celestial-orb-ring-wrap"
-                    style={{ width: size, height: size }}
-                  >
-                    <div
-                      aria-hidden="true"
-                      className={`celestial-orb-core ${
-                        isRunning && !reducedMotion ? 'celestial-orb-pulsing' : ''
-                      }`}
-                      style={{ width: orbDiameter, height: orbDiameter }}
-                    />
-                    <svg
-                      width={size}
-                      height={size}
-                      viewBox={`0 0 ${size} ${size}`}
-                      className="relative z-10 overflow-visible"
-                      aria-hidden="true"
-                    >
-                      <defs>
-                        <filter
-                          id="celestial-focus-orb-glow"
-                          x="-40%"
-                          y="-40%"
-                          width="180%"
-                          height="180%"
-                        >
-                          <feGaussianBlur stdDeviation="3.2" result="blur" />
-                          <feMerge>
-                            <feMergeNode in="blur" />
-                            <feMergeNode in="SourceGraphic" />
-                          </feMerge>
-                        </filter>
-                      </defs>
-                      <circle
-                        cx={center}
-                        cy={center}
-                        r={orbitRadius}
-                        fill="none"
-                        stroke="rgba(186, 210, 255, 0.16)"
-                        strokeWidth="1.25"
-                      />
-                      <g
-                        className="celestial-orbit-sweep"
-                        data-paused={isRunning && !reducedMotion ? 'false' : 'true'}
-                      >
-                        <circle
-                          cx={center}
-                          cy={center}
-                          r={orbitRadius + 7}
-                          fill="none"
-                          stroke="color-mix(in srgb, var(--color-blue-300) 45%, transparent)"
-                          strokeWidth="1"
-                          strokeDasharray="24 14 6 42"
-                          strokeLinecap="round"
-                        />
-                        <circle
-                          cx={center}
-                          cy={center - (orbitRadius + 7)}
-                          r="2.2"
-                          fill="var(--color-blue-200)"
-                          opacity={isRunning ? 0.9 : 0.45}
-                        />
-                      </g>
-                      <circle
-                        cx={center}
-                        cy={center}
-                        r={orbitRadius}
-                        fill="none"
-                        stroke="var(--color-blue-400)"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeDasharray={circumference}
-                        strokeDashoffset={dashOffset}
-                        transform={`rotate(-90 ${center} ${center})`}
-                        filter="url(#celestial-focus-orb-glow)"
-                        style={{ transition: 'stroke-dashoffset 450ms ease' }}
-                      />
-                      <circle
-                        cx={moteX}
-                        cy={moteY}
-                        r="4"
-                        fill="#f8faff"
-                        filter="url(#celestial-focus-orb-glow)"
-                      />
-                    </svg>
-                    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center text-center pointer-events-none">
-                      <span className="text-[11px] font-medium text-slate-300 mb-1">
-                        {formatPhaseTitle(effectiveMode, effectivePhase)}
-                      </span>
-                      <div
-                        data-testid="focus-clock-display"
-                        className="editorial-timer-display font-mono tabular-nums font-semibold tracking-tight text-slate-100 text-4xl"
-                      >
-                        {displayClock}
-                      </div>
-                      <span className="mt-1 text-[11px] font-mono tabular-nums text-slate-400">
-                        {effectiveMode === 'stopwatch'
-                          ? isRunning
-                            ? 'Counting up'
-                            : 'Stopwatch ready'
-                          : `${Math.round(progress * 100)}% elapsed`}
-                      </span>
-                    </div>
+            {showShortcuts && (
+              <div
+                role="dialog"
+                aria-label="Focus keyboard shortcuts"
+                className="absolute right-0 mt-2 w-60 p-3.5 rounded-xl border border-[var(--cadence-border-color)] bg-[var(--cadence-bg-popover)] text-[var(--cadence-popover-text)] shadow-lg z-30 space-y-2 text-xs"
+              >
+                <p className="font-semibold">Studio shortcuts</p>
+                <div className="space-y-1.5 text-[11px] font-mono tabular-nums text-[var(--cadence-popover-muted)]">
+                  <div className="flex justify-between">
+                    <span>Start session</span>
+                    <span className="font-semibold text-[var(--cadence-popover-text)]">Space</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Zen sanctuary</span>
+                    <span className="font-semibold text-[var(--cadence-popover-text)]">F</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Toggle ambience</span>
+                    <span className="font-semibold text-[var(--cadence-popover-text)]">M</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Mind wandered</span>
+                    <span className="font-semibold text-[var(--cadence-popover-text)]">D</span>
                   </div>
                 </div>
-
-                {(effectivePhase === 'work' || recentWiltedPlant !== null) && (
-                  <FocusLivePlant
-                    sessionId={livePlantSessionId}
-                    elapsedSeconds={livePlantElapsedSeconds}
-                    targetDurationSeconds={livePlantTargetSeconds}
-                    isRunning={livePlantRunning}
-                    isWilted={livePlantWilted}
-                    reducedMotion={reducedMotion}
-                  />
-                )}
               </div>
-            );
-          })()
-        ) : (
-          <div className="space-y-4 py-1">
-            <div className="flex items-center justify-between gap-6">
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 dark:text-slate-400 mb-1.5">
-                  <span className="font-medium text-slate-700 dark:text-slate-300">
-                    {formatPhaseTitle(effectiveMode, effectivePhase)}
-                  </span>
-                  <span aria-hidden="true" className="opacity-40">·</span>
-                  <span className="font-mono tabular-nums">
-                    {isRunning && startTimeFormatted ? (
-                      <>
-                        Started {startTimeFormatted}
-                        {endTimeFormatted ? ` · Ends ${endTimeFormatted}` : ' · Counting up'}
-                      </>
-                    ) : effectiveMode === 'stopwatch' ? (
-                      'Count-up from zero'
-                    ) : effectiveMode === 'just-5' ? (
-                      '5-minute quick start'
-                    ) : (
-                      `${idleDurationMinutes} min uninterrupted`
-                    )}
-                  </span>
-                  {effectivePhase !== 'work' && (
-                    <>
-                      <span aria-hidden="true" className="opacity-40">·</span>
-                      <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-medium">
-                        <Coffee className="w-3 h-3" aria-hidden="true" />
-                        <span>Excluded from focus totals</span>
-                      </span>
-                    </>
-                  )}
-                  {activeSession?.extendSessionId && (
-                    <>
-                      <span aria-hidden="true" className="opacity-40">·</span>
-                      <span className="font-mono text-blue-600 dark:text-blue-400">
-                        +{FOCUS_EXTEND_MINUTES}m extension
-                      </span>
-                    </>
-                  )}
-                </div>
+            )}
+          </div>
 
-                <div
-                  data-testid="focus-clock-display"
-                  className="editorial-timer-display font-mono tabular-nums font-semibold tracking-tight text-slate-900 dark:text-slate-100 text-6xl sm:text-7xl leading-none"
+          <button
+            type="button"
+            onClick={() => setZenOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 border border-[var(--cadence-border-color)] bg-[var(--cadence-bg-card)] hover:border-blue-500/60 hover:text-blue-700 dark:hover:text-blue-300 transition-colors whitespace-nowrap shrink-0"
+          >
+            <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Zen mode</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Asymmetric Studio Split */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* Left: Primary Chronometer Stage */}
+        <section
+          aria-label="Focus Timer"
+          className="lg:col-span-8 editorial-rise editorial-rise-2 cadence-card bg-[var(--cadence-bg-card)] border border-[var(--cadence-border-color)] rounded-xl p-5 sm:p-6 flex flex-col justify-between space-y-5"
+        >
+          {/* Mode Tabs + Contextual Duration Controls */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              role="tablist"
+              aria-label="Focus Timer Modes"
+              className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/80 rounded-lg"
+            >
+              {MODE_OPTIONS.map((mode) => {
+                const selected = effectiveMode === mode.id;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    disabled={isRunning}
+                    onClick={() => {
+                      setSelectedMode(mode.id);
+                      if (mode.id !== 'pomodoro') setSelectedPhase('work');
+                      setGiveUpMessage(null);
+                    }}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 ${
+                      selected
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {!isRunning && effectiveMode === 'pomodoro' && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'work' as const, label: `Work ${focusSettings.pomodoroWorkMinutes}m` },
+                    {
+                      id: 'short-break' as const,
+                      label: `Break ${focusSettings.pomodoroShortBreakMinutes}m`,
+                    },
+                    {
+                      id: 'long-break' as const,
+                      label: `Long ${focusSettings.pomodoroLongBreakMinutes}m`,
+                    },
+                  ]
+                ).map((ph) => (
+                  <button
+                    key={ph.id}
+                    type="button"
+                    onClick={() => setSelectedPhase(ph.id)}
+                    className={`px-2.5 py-1 text-xs font-mono tabular-nums rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                      selectedPhase === ph.id
+                        ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-semibold'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    {ph.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setShowPomodoroConfig((v) => !v)}
+                  aria-expanded={showPomodoroConfig}
+                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 rounded-md transition-colors whitespace-nowrap shrink-0"
                 >
-                  {displayClock}
-                </div>
+                  <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Intervals</span>
+                </button>
               </div>
+            )}
 
-              <div className="flex items-center gap-3 shrink-0">
+            {!isRunning && effectiveMode === 'custom' && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {CUSTOM_PRESETS.map((mins) => (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => handlePatchSettings({ customMinutes: mins })}
+                    className={`px-2.5 py-1 text-xs font-mono tabular-nums rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                      focusSettings.customMinutes === mins
+                        ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-semibold'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    {mins}m
+                  </button>
+                ))}
+                <label className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 ml-1">
+                  <input
+                    type="number"
+                    min={1}
+                    max={240}
+                    aria-label="Custom focus minutes"
+                    value={focusSettings.customMinutes}
+                    onChange={(e) =>
+                      handlePatchSettings({
+                        customMinutes: Number(e.target.value) || 25,
+                      })
+                    }
+                    className="w-14 px-2 py-1 rounded-md text-xs font-mono tabular-nums bg-[var(--cadence-bg-input)] border border-[var(--cadence-border-color)] text-slate-900 dark:text-slate-100"
+                  />
+                  <span>min</span>
+                </label>
+              </div>
+            )}
+
+            {isRunning && effectiveMode === 'pomodoro' && (
+              <div
+                className="flex items-center gap-1.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400"
+                aria-label="Pomodoro cycle progress"
+              >
+                {Array.from({ length: cycleInterval }).map((_, idx) => (
+                  <span
+                    key={idx}
+                    className={`h-1.5 w-3 rounded-sm transition-colors ${
+                      idx < cycleCountMod
+                        ? 'bg-blue-600 dark:bg-blue-400'
+                        : 'bg-slate-200 dark:bg-slate-800'
+                    }`}
+                  />
+                ))}
+                <span className="ml-1">
+                  {cycleCountMod}/{cycleInterval}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Collapsible Pomodoro Intervals Config (flat surface, no nested card border) */}
+          {!isRunning && effectiveMode === 'pomodoro' && showPomodoroConfig && (
+            <div className="p-4 rounded-lg bg-slate-50/80 dark:bg-slate-900/50 border-y border-[var(--cadence-border-subtle)] space-y-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <label className="block">
+                  <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                    Work (min)
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={180}
+                    value={focusSettings.pomodoroWorkMinutes}
+                    onChange={(e) =>
+                      handlePatchSettings({
+                        pomodoroWorkMinutes: Number(e.target.value) || 25,
+                      })
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums bg-[var(--cadence-bg-input)] border border-[var(--cadence-border-color)] text-slate-900 dark:text-slate-100"
+                  />
+                </label>
+                <label className="block">
+                  <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                    Short break
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={focusSettings.pomodoroShortBreakMinutes}
+                    onChange={(e) =>
+                      handlePatchSettings({
+                        pomodoroShortBreakMinutes: Number(e.target.value) || 5,
+                      })
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums bg-[var(--cadence-bg-input)] border border-[var(--cadence-border-color)] text-slate-900 dark:text-slate-100"
+                  />
+                </label>
+                <label className="block">
+                  <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                    Long break
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={90}
+                    value={focusSettings.pomodoroLongBreakMinutes}
+                    onChange={(e) =>
+                      handlePatchSettings({
+                        pomodoroLongBreakMinutes: Number(e.target.value) || 15,
+                      })
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums bg-[var(--cadence-bg-input)] border border-[var(--cadence-border-color)] text-slate-900 dark:text-slate-100"
+                  />
+                </label>
+                <label className="block">
+                  <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                    Every N work
+                  </span>
+                  <input
+                    type="number"
+                    min={2}
+                    max={12}
+                    value={focusSettings.pomodoroLongBreakInterval}
+                    onChange={(e) =>
+                      handlePatchSettings({
+                        pomodoroLongBreakInterval: Number(e.target.value) || 4,
+                      })
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums bg-[var(--cadence-bg-input)] border border-[var(--cadence-border-color)] text-slate-900 dark:text-slate-100"
+                  />
+                </label>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                  Cycle {cycleCountMod}/{cycleInterval} before long break
+                </span>
+                <label className="flex items-center gap-2.5 cursor-pointer">
+                  <span className="text-xs text-slate-600 dark:text-slate-300">
+                    Auto-start next phase
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={focusSettings.pomodoroAutoStartNext}
+                    onChange={(e) =>
+                      handlePatchSettings({ pomodoroAutoStartNext: e.target.checked })
+                    }
+                    className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-blue-600 focus:ring-blue-500"
+                  />
+                </label>
+              </div>
+            </div>
+          )}
+
+          {/* Hero Chronometer + Botanical Companion */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-6 sm:gap-10 py-2">
+            <FocusChronometerDial
+              style={style}
+              mode={effectiveMode}
+              phase={effectivePhase}
+              displayClock={displayClock}
+              progress={progress}
+              isRunning={isRunning}
+              reducedMotion={reducedMotion}
+              phaseTitle={formatPhaseTitle(effectiveMode, effectivePhase)}
+              subtitle={dialSubtitle}
+            />
+
+            <div className="flex flex-col items-center sm:items-start gap-3 text-center sm:text-left">
+              <div className="flex items-center gap-4">
                 {(effectivePhase === 'work' || recentWiltedPlant !== null) && (
                   <FocusLivePlant
                     sessionId={livePlantSessionId}
@@ -893,675 +991,638 @@ export function FocusView({
                 )}
 
                 {isDoodle && (
-                  <div className="hidden sm:block shrink-0">
-                    <DoodleMascot
-                      state={
-                        isRunning
-                          ? 'focused'
-                          : showEndBanner
-                            ? 'celebrating'
-                            : 'idle'
-                      }
-                      size={72}
-                    />
-                  </div>
+                  <DoodleMascot
+                    state={
+                      isRunning ? 'focused' : showEndBanner ? 'celebrating' : 'idle'
+                    }
+                    size={76}
+                  />
+                )}
+              </div>
+
+              {/* Quiet Unboxed Session Clock Metadata */}
+              <div className="space-y-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                {isRunning && startTimeFormatted ? (
+                  <p>
+                    Started {startTimeFormatted}
+                    {endTimeFormatted ? ` · Ends ${endTimeFormatted}` : ' · Open stopwatch'}
+                  </p>
+                ) : effectiveMode === 'stopwatch' ? (
+                  <p>Count-up from 00:00 · Stop anytime to log</p>
+                ) : effectiveMode === 'just-5' ? (
+                  <p>5-minute frictionless launch</p>
+                ) : (
+                  <p>{idleDurationMinutes} min uninterrupted</p>
+                )}
+
+                {effectivePhase !== 'work' && (
+                  <p className="text-emerald-700 dark:text-emerald-400">
+                    Break phase · Excluded from focus totals
+                  </p>
+                )}
+
+                {activeSession?.extendSessionId && (
+                  <p className="text-blue-600 dark:text-blue-400">
+                    +{FOCUS_EXTEND_MINUTES}m extension active
+                  </p>
                 )}
               </div>
             </div>
+          </div>
 
-            {/* Subtle Hairline Progress Track */}
-            <div className="w-full h-1 bg-slate-100 dark:bg-slate-800/90 rounded-full overflow-hidden">
-              <div
-                className={`h-full transition-[width] duration-300 ${
-                  effectivePhase === 'work'
-                    ? 'bg-blue-600 dark:bg-blue-500'
-                    : 'bg-emerald-600 dark:bg-emerald-500'
-                }`}
-                style={{
-                  width: `${Math.min(100, Math.max(isRunning ? 2 : 0, progress * 100))}%`,
+          {/* Intention Input + Subject Presets + Strict Zero-Pause Actions */}
+          <div className="space-y-3">
+            <div>
+              <label htmlFor="focus-intention-input" className="sr-only">
+                Session intention
+              </label>
+              <input
+                id="focus-intention-input"
+                type="text"
+                maxLength={200}
+                value={isRunning ? activeSession?.intention ?? intentionDraft : intentionDraft}
+                onChange={(e) => {
+                  const nextVal = e.target.value;
+                  setIntentionDraft(nextVal);
+                  if (isRunning) {
+                    onUpdateActiveIntention?.(nextVal);
+                  }
                 }}
+                placeholder={
+                  effectivePhase === 'work'
+                    ? 'What are you focusing on?'
+                    : 'Optional break intention (stretch, water, walk)...'
+                }
+                className="w-full px-3.5 py-2.5 rounded-lg text-sm bg-[var(--cadence-bg-input)] border border-[var(--cadence-border-color)] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 dark:focus:border-blue-400"
               />
             </div>
-          </div>
-        )}
 
-        {/* Intention + One-Click Action Controls — STRICTLY NO PAUSE IN ANY MODE */}
-        <div className="space-y-3.5">
-          <div>
-            <label htmlFor="focus-intention-input" className="sr-only">
-              Session intention
-            </label>
-            <input
-              id="focus-intention-input"
-              type="text"
-              maxLength={200}
-              value={isRunning ? activeSession?.intention ?? intentionDraft : intentionDraft}
-              onChange={(e) => {
-                const nextVal = e.target.value;
-                setIntentionDraft(nextVal);
-                if (isRunning) {
-                  onUpdateActiveIntention?.(nextVal);
-                }
-              }}
-              placeholder={
-                effectivePhase === 'work'
-                  ? 'What are you focusing on?'
-                  : 'Optional break intention (stretch, water, walk)...'
-              }
-              className="w-full px-3.5 py-2.5 rounded-lg text-sm bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 dark:focus:border-blue-400"
-            />
-          </div>
+            {!isRunning && effectivePhase === 'work' && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-slate-400 mr-1">Quick focus:</span>
+                {SUBJECT_PRESETS.map((preset) => {
+                  const active = intentionDraft.trim().toLowerCase() === preset.toLowerCase();
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setIntentionDraft(preset)}
+                      className={`px-2 py-0.5 rounded text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                        active
+                          ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300'
+                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
-          {!isRunning ? (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => handleStartCurrent()}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 transition-colors whitespace-nowrap shrink-0"
-                >
-                  <Play className="w-4 h-4" aria-hidden="true" />
-                  <span>
-                    {effectiveMode === 'stopwatch'
-                      ? 'Start Stopwatch'
-                      : effectiveMode === 'just-5'
-                        ? 'Start 5m Quick Focus'
-                        : effectivePhase === 'short-break'
-                          ? `Start Short Break (${idleDurationMinutes}m)`
-                          : effectivePhase === 'long-break'
-                            ? `Start Long Break (${idleDurationMinutes}m)`
-                            : `Start Focus (${idleDurationMinutes}m)`}
-                  </span>
-                </button>
-
-                {effectiveMode !== 'just-5' && (
+            {!isRunning ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
-                    onClick={() => handleStartCurrent('just-5', 'work')}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors whitespace-nowrap shrink-0"
+                    onClick={() => handleStartCurrent()}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 transition-colors whitespace-nowrap shrink-0"
                   >
-                    <Zap className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Just 5 minutes</span>
+                    <Play className="w-4 h-4" aria-hidden="true" />
+                    <span>{startCtaLabel}</span>
+                  </button>
+
+                  {effectiveMode !== 'just-5' && (
+                    <button
+                      type="button"
+                      onClick={() => handleStartCurrent('just-5', 'work')}
+                      className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <Zap className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Just 5 minutes</span>
+                    </button>
+                  )}
+                </div>
+
+                {effectiveMode === 'pomodoro' && effectivePhase !== 'work' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPhase('work')}
+                    className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 underline-offset-2 hover:underline whitespace-nowrap"
+                  >
+                    Back to Work ({focusSettings.pomodoroWorkMinutes}m)
                   </button>
                 )}
               </div>
+            ) : (
+              <div className="space-y-2.5 pt-1">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {activeSession?.mode === 'stopwatch' && (
+                    <button
+                      type="button"
+                      onClick={() => onStopStopwatchComplete?.()}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600 transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <Square className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Stop &amp; Complete</span>
+                    </button>
+                  )}
 
-              {effectiveMode === 'pomodoro' && effectivePhase !== 'work' && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedPhase('work')}
-                  className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 underline-offset-2 hover:underline"
-                >
-                  Back to Work ({focusSettings.pomodoroWorkMinutes}m)
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              <div className="flex flex-wrap items-center gap-2.5">
-                {activeSession?.mode === 'stopwatch' && (
                   <button
                     type="button"
-                    onClick={() => onStopStopwatchComplete?.()}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600 transition-colors whitespace-nowrap shrink-0"
+                    onClick={handleTapDistraction}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 border border-[var(--cadence-border-color)] bg-slate-50/80 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
                   >
-                    <Square className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Stop & Complete</span>
-                  </button>
-                )}
-
-                {!confirmingGiveUp ? (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmingGiveUp(true)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-medium text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <Flag className="w-4 h-4" aria-hidden="true" />
-                    <span>Give up</span>
-                  </button>
-                ) : (
-                  <div className="w-full p-3.5 rounded-lg border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30 space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-rose-900 dark:text-rose-200">
-                        Give up this running session?
+                    <Eye className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                    <span>My mind wandered</span>
+                    {activeDistractionCount > 0 && (
+                      <span className="font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
+                        ({activeDistractionCount})
                       </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={handleConfirmGiveUp}
-                          className="px-3 py-1.5 rounded-md text-xs font-medium text-white bg-rose-600 hover:bg-rose-700 transition-colors"
-                        >
-                          Confirm Give Up
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmingGiveUp(false)}
-                          className="px-3 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                        >
-                          Keep Focusing
-                        </button>
+                    )}
+                  </button>
+
+                  {!confirmingGiveUp ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmingGiveUp(true)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-medium text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <Flag className="w-4 h-4" aria-hidden="true" />
+                      <span>Give up</span>
+                    </button>
+                  ) : (
+                    <div className="w-full p-3.5 rounded-lg border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-rose-900 dark:text-rose-200">
+                          Give up this running session?
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={handleConfirmGiveUp}
+                            className="px-3 py-1.5 rounded-md text-xs font-medium text-white bg-rose-600 hover:bg-rose-700 transition-colors whitespace-nowrap"
+                          >
+                            Confirm Give Up
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmingGiveUp(false)}
+                            className="px-3 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
+                          >
+                            Keep Focusing
+                          </button>
+                        </div>
                       </div>
+                      <p className="text-[11px] text-rose-800/90 dark:text-rose-300/90">
+                        {(activeSnapshot?.elapsedSeconds ?? 0) < FOCUS_GIVE_UP_MIN_LOG_SECONDS
+                          ? `Under 60s elapsed (${activeSnapshot?.elapsedSeconds ?? 0}s) — nothing will be logged.`
+                          : `After 60s, elapsed minutes (~${Math.max(
+                              1,
+                              Math.round((activeSnapshot?.elapsedSeconds ?? 60) / 60)
+                            )} min) still count in focus totals as cancelled.`}
+                      </p>
                     </div>
-                    <p className="text-[11px] text-rose-800/90 dark:text-rose-300/90">
-                      {(activeSnapshot?.elapsedSeconds ?? 0) < FOCUS_GIVE_UP_MIN_LOG_SECONDS
-                        ? `Under 60s elapsed (${activeSnapshot?.elapsedSeconds ?? 0}s) — nothing will be logged.`
-                        : `After 60s, elapsed minutes (~${Math.max(
-                            1,
-                            Math.round((activeSnapshot?.elapsedSeconds ?? 60) / 60)
-                          )} min) still count in focus totals as cancelled.`}
+                  )}
+                </div>
+              </div>
+            )}
+
+            {giveUpMessage && !isRunning && (
+              <p
+                role="status"
+                className="text-xs text-slate-600 dark:text-slate-300 font-medium"
+              >
+                {giveUpMessage}
+              </p>
+            )}
+
+            {/* End-of-Session Outcome & Quick Rating/Note */}
+            {showEndBanner && lastOutcome && (
+              <div
+                role="status"
+                className="p-4 rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/25 space-y-3"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
+                      {lastOutcome.session.type === 'break'
+                        ? `Break complete · ${lastOutcome.session.minutes} min logged`
+                        : `Auto-logged ${lastOutcome.session.minutes} min · ${lastOutcome.session.label}`}
+                    </p>
+                    <p className="text-xs text-emerald-800/80 dark:text-emerald-300/80 mt-0.5">
+                      {lastOutcome.caughtUpOffline
+                        ? 'Session ended while Cadence was closed and was caught up automatically.'
+                        : lastOutcome.session.type === 'break'
+                          ? 'Breaks are saved in your log and never counted toward focus totals.'
+                          : lastOutcome.mode === 'just-5'
+                            ? 'Your first 5 minutes are logged. Want to keep going?'
+                            : 'Counted toward your focus totals and completed sessions.'}
+                      {outcomeDistractionCount !== null && outcomeDistractionCount > 0 && (
+                        <span> · {outcomeDistractionCount} mind drifts tapped</span>
+                      )}
                     </p>
                   </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {giveUpMessage && !isRunning && (
-            <p
-              role="status"
-              className="text-xs text-slate-600 dark:text-slate-300 font-medium"
-            >
-              {giveUpMessage}
-            </p>
-          )}
-
-          {showEndBanner && lastOutcome && (
-            <div
-              role="status"
-              className="p-4 rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/25 space-y-3"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
-                    {lastOutcome.session.type === 'break'
-                      ? `Break complete · ${lastOutcome.session.minutes} min logged`
-                      : `Auto-logged ${lastOutcome.session.minutes} min · ${lastOutcome.session.label}`}
-                  </p>
-                  <p className="text-xs text-emerald-800/80 dark:text-emerald-300/80 mt-0.5">
-                    {lastOutcome.caughtUpOffline
-                      ? 'Session ended while Cadence was closed and was caught up automatically.'
-                      : lastOutcome.session.type === 'break'
-                        ? 'Breaks are saved in your log and never counted toward focus totals.'
-                        : lastOutcome.mode === 'just-5'
-                          ? 'Your first 5 minutes are logged. Want to keep going?'
-                          : 'Counted toward your focus totals and completed sessions.'}
-                  </p>
+                  {onDismissLastOutcome && (
+                    <button
+                      type="button"
+                      onClick={onDismissLastOutcome}
+                      className="text-xs text-emerald-800 dark:text-emerald-300 hover:underline shrink-0"
+                    >
+                      Dismiss
+                    </button>
+                  )}
                 </div>
-                {onDismissLastOutcome && (
-                  <button
-                    type="button"
-                    onClick={onDismissLastOutcome}
-                    className="text-xs text-emerald-800 dark:text-emerald-300 hover:underline shrink-0"
-                  >
-                    Dismiss
-                  </button>
-                )}
-              </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                {lastOutcome.mode !== 'stopwatch' && onExtendLastOutcome && (
-                  <button
-                    type="button"
-                    onClick={onExtendLastOutcome}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>+5 min extend</span>
-                  </button>
+                {/* Skippable 1-5 Rating + One-Line Note */}
+                {onUpdateSessionNote && lastOutcome.session.type !== 'break' && (
+                  <div className="pt-2 border-t border-emerald-200/70 dark:border-emerald-800/50 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-medium text-emerald-900 dark:text-emerald-200">
+                        Rate focus quality (optional)
+                      </span>
+                      <div className="flex items-center gap-1" role="group" aria-label="Focus rating">
+                        {[1, 2, 3, 4, 5].map((star) => {
+                          const active = outcomeRating !== null && star <= outcomeRating;
+                          return (
+                            <button
+                              key={star}
+                              type="button"
+                              aria-label={`Rate ${star} out of 5`}
+                              onClick={() => {
+                                const next = outcomeRating === star ? null : star;
+                                setOutcomeRating(next);
+                                saveOutcomeFeedback(next, outcomeReflection);
+                              }}
+                              className={`p-1 rounded transition-colors ${
+                                active
+                                  ? 'text-amber-500 dark:text-amber-400'
+                                  : 'text-emerald-700/40 dark:text-emerald-400/35 hover:text-amber-500'
+                              }`}
+                            >
+                              <Star
+                                className={`w-3.5 h-3.5 ${active ? 'fill-current' : ''}`}
+                                aria-hidden="true"
+                              />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        maxLength={900}
+                        value={outcomeReflection}
+                        onChange={(e) => {
+                          setOutcomeReflection(e.target.value);
+                          setOutcomeSavedNotice(false);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            saveOutcomeFeedback(outcomeRating, outcomeReflection);
+                          }
+                        }}
+                        placeholder="Quick one-line reflection note (optional)..."
+                        aria-label="End of session reflection note"
+                        className="flex-1 px-2.5 py-1.5 rounded-md text-xs bg-white/90 dark:bg-[#0B0F17]/90 border border-emerald-200 dark:border-emerald-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-600"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => saveOutcomeFeedback(outcomeRating, outcomeReflection)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-emerald-900 dark:text-emerald-100 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 transition-colors whitespace-nowrap shrink-0"
+                      >
+                        <Check className="w-3 h-3" aria-hidden="true" />
+                        <span>{outcomeSavedNotice ? 'Saved' : 'Save note'}</span>
+                      </button>
+                    </div>
+                  </div>
                 )}
 
-                {lastOutcome.mode === 'just-5' && onContinueFromJustFive && (
-                  <>
+                <div className="flex flex-wrap items-center gap-2">
+                  {lastOutcome.mode !== 'stopwatch' && onExtendLastOutcome && (
                     <button
                       type="button"
-                      onClick={() => onContinueFromJustFive('work-20')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-emerald-900 dark:text-emerald-100 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                      onClick={onExtendLastOutcome}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 transition-colors whitespace-nowrap"
                     >
-                      <Timer className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Continue 20 min</span>
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>+5 min extend</span>
                     </button>
+                  )}
+
+                  {lastOutcome.mode === 'just-5' && onContinueFromJustFive && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onContinueFromJustFive('work-20')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-emerald-900 dark:text-emerald-100 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors whitespace-nowrap"
+                      >
+                        <Timer className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Continue 20 min</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onContinueFromJustFive('stopwatch')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-emerald-900 dark:text-emerald-100 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors whitespace-nowrap"
+                      >
+                        <span>Keep going (Stopwatch)</span>
+                      </button>
+                    </>
+                  )}
+
+                  {nextPomodoroSuggestion && !focusSettings.pomodoroAutoStartNext && (
                     <button
                       type="button"
-                      onClick={() => onContinueFromJustFive('stopwatch')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-emerald-900 dark:text-emerald-100 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                      onClick={() =>
+                        handleStartCurrent('pomodoro', nextPomodoroSuggestion.phase)
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-emerald-900 dark:text-emerald-100 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors whitespace-nowrap"
                     >
-                      <span>Keep going (Stopwatch)</span>
+                      <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{nextPomodoroSuggestion.label}</span>
                     </button>
-                  </>
-                )}
-
-                {nextPomodoroSuggestion && !focusSettings.pomodoroAutoStartNext && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleStartCurrent('pomodoro', nextPomodoroSuggestion.phase)
-                    }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-emerald-900 dark:text-emerald-100 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
-                  >
-                    <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{nextPomodoroSuggestion.label}</span>
-                  </button>
-                )}
+                  )}
+                </div>
               </div>
-            </div>
-          )}
-        </div>
-
-        {/* Quiet Chime & Alert Footer */}
-        <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            {focusSettings.chimeVolume > 0 ? (
-              <Volume2 className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-            ) : (
-              <VolumeX className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
             )}
-            <label
-              htmlFor="focus-chime-volume"
-              className="text-xs text-slate-500 dark:text-slate-400"
-            >
-              Chime
-            </label>
-            <input
-              id="focus-chime-volume"
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={Math.round(focusSettings.chimeVolume * 100)}
-              onChange={(e) =>
-                handlePatchSettings({ chimeVolume: Number(e.target.value) / 100 })
-              }
-              className="w-20 accent-blue-600 dark:accent-blue-400 cursor-pointer"
-            />
-            <span className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400 w-8">
-              {Math.round(focusSettings.chimeVolume * 100)}%
-            </span>
-            <button
-              type="button"
-              onClick={() => playFocusChime(focusSettings.chimeVolume, effectivePhase)}
-              className="px-2 py-0.5 rounded text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            >
-              Test
-            </button>
           </div>
 
-          <div className="flex items-center gap-2">
-            {notificationPermission === 'granted' ? (
-              <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
-                <Bell className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Desktop alerts on</span>
-              </span>
-            ) : notificationPermission === 'denied' ? (
-              <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <BellOff className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Alerts blocked in browser</span>
-              </span>
-            ) : notificationPermission === 'unsupported' ? (
-              <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
-                <BellOff className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Notifications unsupported</span>
-              </span>
-            ) : (
+          {/* Inline Micro-Steps Checklist */}
+          <FocusChecklist
+            items={microSteps}
+            onAdd={handleAddMicroStep}
+            onToggle={handleToggleMicroStep}
+            onRemove={handleRemoveMicroStep}
+            onClearDone={handleClearDoneSteps}
+          />
+        </section>
+
+        {/* Right: Studio Companion Rail */}
+        <aside
+          aria-label="Focus Studio Controls"
+          className="lg:col-span-4 editorial-rise editorial-rise-2 cadence-card bg-[var(--cadence-bg-card)] border border-[var(--cadence-border-color)] rounded-xl p-5 flex flex-col justify-between space-y-5"
+        >
+          {/* 1. Daily Goal Progress & Rhythm Metrics */}
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
+                <Target className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                <span>Daily Focus Target</span>
+              </div>
               <button
                 type="button"
-                onClick={() => onRequestNotificationPermission?.()}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors"
+                onClick={() => setShowGoalPicker((v) => !v)}
+                className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors whitespace-nowrap"
               >
-                <Bell className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Enable desktop alerts</span>
+                {dailyGoalMinutes}m goal · Edit
               </button>
-            )}
-          </div>
-        </div>
-      </section>
+            </div>
 
-      {/* Secondary Discoverable Shelf (Log · 7-Day Stats · Forest) */}
-      <section
-        aria-label="Focus activity shelf"
-        className="editorial-rise editorial-rise-3 cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden"
-      >
-        <div className="px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60 dark:bg-[#0B0F17]/40">
-          <div
-            role="tablist"
-            aria-label="Secondary focus views"
-            className="flex flex-wrap items-center gap-1"
-          >
-            {(
-              [
-                {
-                  id: 'log' as const,
-                  label: 'Session Log',
-                  meta: `${focusSessions.length}`,
-                },
-                {
-                  id: 'stats' as const,
-                  label: '7-Day Stats',
-                  meta: `${(weeklyMinutes / 60).toFixed(1)}h`,
-                },
-                {
-                  id: 'forest' as const,
-                  label: 'Forest',
-                  meta: `${forestPlantCount}`,
-                },
-              ]
-            ).map((tab) => {
-              const active = drawerTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => toggleDrawerTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                    active
-                      ? 'bg-white dark:bg-[#121927] text-slate-900 dark:text-slate-100 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  <span className="font-mono tabular-nums text-[11px] opacity-70">
-                    {tab.meta}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setDrawerTab((prev) => (prev ? null : 'log'))}
-            aria-expanded={drawerTab !== null}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors whitespace-nowrap shrink-0"
-          >
-            <span>{drawerTab ? 'Hide' : 'Open'}</span>
-            {drawerTab ? (
-              <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-            ) : (
-              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-            )}
-          </button>
-        </div>
-
-        {/* Drawer Panel 1: Session Log */}
-        {drawerTab === 'log' && (
-          <div className="border-t border-slate-200 dark:border-slate-800">
-            <div className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800/80">
-              <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                {completedCount} completed ·{' '}
-                {focusSessions.filter((s) => s.type === 'break').length} breaks ·{' '}
-                {
-                  focusSessions.filter(
-                    (s) => isFocusWorkSession(s) && s.status === 'cancelled'
-                  ).length
-                }{' '}
-                cancelled
-              </p>
-
-              <div className="inline-flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-slate-800/80 rounded-lg">
-                {(
-                  [
-                    { id: 'all', label: 'All' },
-                    { id: 'work', label: 'Work' },
-                    { id: 'breaks', label: 'Breaks' },
-                    { id: 'cancelled', label: 'Cancelled' },
-                  ] as const
-                ).map((tab) => (
+            {showGoalPicker && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                {DAILY_GOAL_OPTIONS.map((mins) => (
                   <button
-                    key={tab.id}
+                    key={mins}
                     type="button"
-                    onClick={() => setLogFilter(tab.id)}
-                    className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                      logFilter === tab.id
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    onClick={() => handleUpdateDailyGoal(mins)}
+                    className={`px-2 py-1 rounded text-[11px] font-mono tabular-nums transition-colors ${
+                      dailyGoalMinutes === mins
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                     }`}
                   >
-                    {tab.label}
+                    {mins}m
                   </button>
                 ))}
               </div>
+            )}
+
+            <div className="space-y-1.5">
+              <div className="flex items-baseline justify-between font-mono tabular-nums text-xs">
+                <span className="font-semibold text-slate-900 dark:text-slate-100">
+                  {insights.todayMinutes} min
+                </span>
+                <span className="text-slate-500 dark:text-slate-400">
+                  {dailyGoalPct}% of {dailyGoalMinutes}m
+                </span>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-[width] duration-300"
+                  style={{
+                    width: `${dailyGoalPct}%`,
+                    backgroundColor:
+                      dailyGoalPct >= 100
+                        ? 'var(--cadence-area-body)'
+                        : 'var(--cadence-area-study)',
+                  }}
+                />
+              </div>
             </div>
 
-            {filteredSessions.length === 0 ? (
-              <EmptyStateIllustration
-                kind="focus"
-                title={
-                  logFilter === 'all'
-                    ? 'No focus sessions recorded yet'
-                    : `No ${logFilter} sessions yet`
-                }
-                description="Start a Pomodoro, custom block, stopwatch, or 5-minute sprint above to begin tracking."
-              />
-            ) : (
-              <ul className="divide-y divide-slate-100 dark:divide-slate-800/80 max-h-[360px] overflow-y-auto">
-                {filteredSessions.map((session) => {
-                  const isBreak = session.type === 'break';
-                  const isCancelled = session.status === 'cancelled';
-                  const isEditingNote = editingNoteId === session.id;
-                  const isConfirmDelete = confirmDeleteId === session.id;
+            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--cadence-border-subtle)]">
+              <div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">Streak</p>
+                <p className="font-mono tabular-nums text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  {insights.streak.currentStreakDays}d
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">7d Avg</p>
+                <p className="font-mono tabular-nums text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  {insights.dailyAverageMinutes}m
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">Peak</p>
+                <p className="font-mono tabular-nums text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                  {insights.peakWindowLabel ?? '—'}
+                </p>
+              </div>
+            </div>
+          </div>
 
-                  return (
-                    <li
-                      key={session.id}
-                      className="px-5 py-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
-                    >
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2 text-sm">
-                            <p className="font-medium text-slate-900 dark:text-slate-100 truncate">
-                              {session.label}
-                            </p>
-                            {isBreak && (
-                              <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                                · Break
-                              </span>
-                            )}
-                            {isCancelled && (
-                              <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                                · Cancelled
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
-                            {session.dateKey}
-                            {session.completedAt ? ` · ${formatClockTime(session.completedAt)}` : ''}
-                            {session.mode ? ` · ${formatModeBadge(session.mode)}` : ''}
-                          </p>
+          {/* 2. Ambient Soundscape Mixer */}
+          <div className="pt-4 border-t border-[var(--cadence-border-subtle)] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-200">
+                Ambient Soundscape
+              </span>
+              <span className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
+                {ambientPreset === 'off'
+                  ? 'Off'
+                  : `${Math.round(ambientVolume * 100)}%`}
+              </span>
+            </div>
 
-                          {!isEditingNote && session.note && (
-                            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
-                              {session.note}
-                            </p>
-                          )}
+            <div className="grid grid-cols-3 gap-1.5">
+              {AMBIENT_SOUNDSCAPES.map((sound) => {
+                const selected = ambientPreset === sound.id;
+                return (
+                  <button
+                    key={sound.id}
+                    type="button"
+                    title={sound.hint}
+                    onClick={() => handleSelectAmbient(sound.id)}
+                    className={`px-2 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap truncate ${
+                      selected
+                        ? 'bg-blue-600 text-white dark:bg-blue-500'
+                        : 'bg-slate-100/90 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                    }`}
+                  >
+                    {sound.label}
+                  </button>
+                );
+              })}
+            </div>
 
-                          {isEditingNote && (
-                            <div className="mt-2 flex items-center gap-2">
-                              <input
-                                type="text"
-                                maxLength={1000}
-                                value={noteDraft}
-                                onChange={(e) => setNoteDraft(e.target.value)}
-                                placeholder="Optional session note..."
-                                className="flex-1 px-2.5 py-1 rounded text-xs bg-white dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  onUpdateSessionNote?.(session.id, noteDraft);
-                                  setEditingNoteId(null);
-                                }}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium text-white bg-blue-600 hover:bg-blue-700"
-                              >
-                                <Check className="w-3 h-3" />
-                                Save
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setEditingNoteId(null)}
-                                className="px-2 py-1 rounded text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span
-                            className={`font-mono tabular-nums text-xs font-semibold ${
-                              isBreak
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : isCancelled
-                                  ? 'text-amber-700 dark:text-amber-300'
-                                  : 'text-slate-700 dark:text-slate-300'
-                            }`}
-                          >
-                            {session.minutes} min
-                          </span>
-
-                          {onUpdateSessionNote && !isEditingNote && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingNoteId(session.id);
-                                setNoteDraft(session.note ?? '');
-                                setConfirmDeleteId(null);
-                              }}
-                              className="text-[11px] text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 px-1.5 py-0.5 rounded"
-                            >
-                              {session.note ? 'Edit' : 'Note'}
-                            </button>
-                          )}
-
-                          {onDeleteFocusSession &&
-                            (!isConfirmDelete ? (
-                              <button
-                                type="button"
-                                aria-label={`Delete ${session.label}`}
-                                onClick={() => setConfirmDeleteId(session.id)}
-                                className="p-1 rounded text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                              </button>
-                            ) : (
-                              <div className="flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    onDeleteFocusSession(session.id);
-                                    setConfirmDeleteId(null);
-                                  }}
-                                  className="px-2 py-0.5 rounded text-[11px] font-medium text-white bg-rose-600 hover:bg-rose-700"
-                                >
-                                  Delete
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteId(null)}
-                                  className="px-1.5 py-0.5 rounded text-[11px] text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-                                >
-                                  Keep
-                                </button>
-                              </div>
-                            ))}
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+            {ambientPreset !== 'off' && (
+              <label className="flex items-center gap-2.5 pt-1">
+                <Volume2 className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                <input
+                  type="range"
+                  min={5}
+                  max={100}
+                  step={5}
+                  aria-label="Ambient soundscape volume"
+                  value={Math.round(ambientVolume * 100)}
+                  onChange={(e) => handleAmbientVolumeChange(Number(e.target.value) / 100)}
+                  className="flex-1 accent-blue-600 dark:accent-blue-400 cursor-pointer"
+                />
+              </label>
             )}
           </div>
-        )}
 
-        {/* Drawer Panel 2: 7-Day Focus Output */}
-        {drawerTab === 'stats' && (
-          <div className="border-t border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-5">
-            <div className="grid grid-cols-3 gap-4 pb-4 border-b border-slate-100 dark:border-slate-800/80">
-              <div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Focused Today</p>
-                <p className="mt-1 font-mono tabular-nums text-lg font-semibold text-slate-900 dark:text-slate-100">
-                  {todayMinutes} min
-                </p>
+          {/* 3. Chime & Desktop Alerts */}
+          <div className="pt-4 border-t border-[var(--cadence-border-subtle)] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                {focusSettings.chimeVolume > 0 ? (
+                  <Volume2 className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+                ) : (
+                  <VolumeX className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+                )}
+                <label
+                  htmlFor="focus-chime-volume"
+                  className="text-xs font-medium text-slate-700 dark:text-slate-200"
+                >
+                  End Chime
+                </label>
               </div>
-              <div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Past 7 Days</p>
-                <p className="mt-1 font-mono tabular-nums text-lg font-semibold text-slate-900 dark:text-slate-100">
-                  {(weeklyMinutes / 60).toFixed(1)}h ({weeklyMinutes}m)
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Completed Sessions</p>
-                <p className="mt-1 font-mono tabular-nums text-lg font-semibold text-slate-900 dark:text-slate-100">
-                  {completedCount}
-                </p>
-              </div>
+              <button
+                type="button"
+                onClick={() => playFocusChime(focusSettings.chimeVolume, effectivePhase)}
+                className="px-2 py-0.5 rounded text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              >
+                Test chime
+              </button>
             </div>
 
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  7-Day Focus Output
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Work minutes logged (breaks excluded)
-                </p>
-              </div>
-              <div className="grid grid-cols-7 gap-2.5 items-end h-32 pt-2">
-                {weeklyChartData.map((day) => {
-                  const heightPct = Math.max(
-                    6,
-                    Math.round((day.minutes / maxChartMinutes) * 100)
-                  );
-                  const isToday = day.dateKey === todayKey;
-                  return (
-                    <div
-                      key={day.dateKey}
-                      className="flex flex-col items-center h-full justify-end gap-1.5"
-                    >
-                      <span className="font-mono tabular-nums text-[10px] text-slate-500 dark:text-slate-400">
-                        {day.minutes}m
-                      </span>
-                      <div className="w-full max-w-[32px] flex-1 flex items-end">
-                        <div
-                          className={`w-full rounded-t-md ${
-                            isToday
-                              ? 'bg-blue-600 dark:bg-blue-500'
-                              : 'bg-slate-200 dark:bg-slate-700'
-                          }`}
-                          style={{ height: `${heightPct}%` }}
-                          title={`${day.label}: ${day.minutes} min`}
-                        />
-                      </div>
-                      <span
-                        className={`text-[11px] ${
-                          isToday
-                            ? 'font-semibold text-blue-600 dark:text-blue-400'
-                            : 'text-slate-500 dark:text-slate-400'
-                        }`}
-                      >
-                        {day.label}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+            <div className="flex items-center gap-2.5">
+              <input
+                id="focus-chime-volume"
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={Math.round(focusSettings.chimeVolume * 100)}
+                onChange={(e) =>
+                  handlePatchSettings({ chimeVolume: Number(e.target.value) / 100 })
+                }
+                className="flex-1 accent-blue-600 dark:accent-blue-400 cursor-pointer"
+              />
+              <span className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400 w-9 text-right">
+                {Math.round(focusSettings.chimeVolume * 100)}%
+              </span>
+            </div>
+
+            <div className="pt-1">
+              {notificationPermission === 'granted' ? (
+                <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
+                  <Bell className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Desktop alerts on</span>
+                </span>
+              ) : notificationPermission === 'denied' ? (
+                <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                  <BellOff className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Alerts blocked in browser</span>
+                </span>
+              ) : notificationPermission === 'unsupported' ? (
+                <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                  <BellOff className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Notifications unsupported</span>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onRequestNotificationPermission?.()}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors"
+                >
+                  <Bell className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Enable desktop alerts</span>
+                </button>
+              )}
             </div>
           </div>
-        )}
 
-        {/* Drawer Panel 3: Focus Forest (Lazy-mounted when selected) */}
-        {drawerTab === 'forest' && (
-          <div className="border-t border-slate-200 dark:border-slate-800 p-5 sm:p-6">
-            <StatsForest
-              embedded
-              focusSessions={focusSessions}
-              reducedMotion={reducedMotion}
-            />
-          </div>
-        )}
-      </section>
+          {/* 4. Optional 4-4-6 Breathing Reset */}
+          <FocusBreathingPacer reducedMotion={reducedMotion} />
+        </aside>
+      </div>
+
+      {/* Secondary Studio Discovery Deck (7-Day Stats · Session Log · Forest) */}
+      <FocusStudioDeck
+        focusSessions={focusSessions}
+        todayKey={todayKey}
+        insights={insights}
+        drawerTab={drawerTab}
+        onChangeDrawerTab={setDrawerTab}
+        reducedMotion={reducedMotion}
+        onUpdateSessionNote={onUpdateSessionNote}
+        onDeleteFocusSession={onDeleteFocusSession}
+      />
+
+      {/* Fullscreen Zen Sanctuary Overlay */}
+      <FocusZenOverlay
+        open={zenOpen}
+        onClose={() => setZenOpen(false)}
+        style={style}
+        mode={effectiveMode}
+        phase={effectivePhase}
+        displayClock={displayClock}
+        progress={progress}
+        isRunning={isRunning}
+        reducedMotion={reducedMotion}
+        phaseTitle={formatPhaseTitle(effectiveMode, effectivePhase)}
+        dialSubtitle={dialSubtitle}
+        intention={isRunning ? activeSession?.intention ?? intentionDraft : intentionDraft}
+        onChangeIntention={(val) => {
+          setIntentionDraft(val);
+          if (isRunning) {
+            onUpdateActiveIntention?.(val);
+          }
+        }}
+        distractionCount={activeDistractionCount}
+        onTapDistraction={handleTapDistraction}
+        ambientPreset={ambientPreset}
+        onChangeAmbientPreset={handleSelectAmbient}
+        elapsedSeconds={activeSnapshot?.elapsedSeconds ?? 0}
+        confirmingGiveUp={confirmingGiveUp}
+        onRequestGiveUp={() => setConfirmingGiveUp(true)}
+        onCancelGiveUp={() => setConfirmingGiveUp(false)}
+        onConfirmGiveUp={handleConfirmGiveUp}
+        onStopStopwatchComplete={onStopStopwatchComplete}
+        onStartQuickDefault={() => handleStartCurrent()}
+        startCtaLabel={startCtaLabel}
+        plantSessionId={livePlantSessionId}
+        plantElapsedSeconds={livePlantElapsedSeconds}
+        plantTargetSeconds={livePlantTargetSeconds}
+        plantRunning={livePlantRunning}
+        plantWilted={livePlantWilted}
+      />
     </div>
   );
 }

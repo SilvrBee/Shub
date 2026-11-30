@@ -717,6 +717,10 @@ describe('doodle theme gating', () => {
         />
       );
       expect(idleClassicHtml).toContain('Start Focus (25m)');
+      expect(idleClassicHtml).toContain('Daily Focus Target');
+      expect(idleClassicHtml).toContain('Ambient Soundscape');
+      expect(idleClassicHtml).toContain('Zen mode');
+      expect(idleClassicHtml).toContain('28-Day Rhythm');
       expect(idleClassicHtml).toContain('Session Log');
       expect(idleClassicHtml).toContain('7-Day Stats');
       expect(idleClassicHtml).toContain('Forest');
