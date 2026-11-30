@@ -3929,6 +3929,7 @@ export default function App() {
                 <FocusView
                   focusSessions={focusSessions}
                   focusSettings={focusSettings}
+                  tasks={tasks}
                   nowMs={focusNowMs}
                   lastOutcome={lastFocusOutcome}
                   notificationPermission={notificationPermission}

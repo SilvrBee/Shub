@@ -391,3 +391,188 @@ export function sanitizeFocusSessionOptionalFields(rec: Record<string, unknown>)
     ...(note ? { note } : {}),
   };
 }
+
+export interface FocusModeBreakdownItem {
+  mode: FocusTimerMode;
+  label: string;
+  minutes: number;
+  count: number;
+  sharePct: number;
+}
+
+export interface FocusInsights {
+  streakDays: number;
+  avgSessionMinutes: number;
+  longestSessionMinutes: number;
+  completionRatePct: number;
+  peakWindowLabel: string;
+  modeBreakdown: FocusModeBreakdownItem[];
+  recentIntentions: string[];
+  todaySessions: FocusSession[];
+}
+
+function shiftDateKey(dateKey: string, deltaDays: number): string {
+  const parts = dateKey.split('-').map((p) => Number.parseInt(p, 10));
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return dateKey;
+  const [y, m, d] = parts;
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + deltaDays);
+  return formatDateKey(dt);
+}
+
+export function computeFocusStreak(
+  sessions: ReadonlyArray<FocusSession>,
+  todayKey: string
+): number {
+  const activeDays = new Set<string>();
+  for (const s of sessions) {
+    if (isCompletedWorkSession(s) && s.dateKey) {
+      activeDays.add(s.dateKey);
+    }
+  }
+  if (activeDays.size === 0) return 0;
+
+  let cursor = activeDays.has(todayKey) ? todayKey : shiftDateKey(todayKey, -1);
+  if (!activeDays.has(cursor)) return 0;
+
+  let streak = 0;
+  while (activeDays.has(cursor)) {
+    streak += 1;
+    cursor = shiftDateKey(cursor, -1);
+  }
+  return streak;
+}
+
+const MODE_LABELS: Record<FocusTimerMode, string> = {
+  pomodoro: 'Pomodoro',
+  custom: 'Custom',
+  stopwatch: 'Stopwatch',
+  'just-5': 'Just 5m',
+};
+
+export function computeFocusInsights(
+  sessions: ReadonlyArray<FocusSession>,
+  todayKey: string
+): FocusInsights {
+  const streakDays = computeFocusStreak(sessions, todayKey);
+  const workSessions = sessions.filter((s) => isFocusWorkSession(s));
+  const completedWork = workSessions.filter((s) => isCompletedWorkSession(s));
+
+  const totalCompletedMinutes = completedWork.reduce(
+    (sum, s) => sum + Math.max(0, Math.round(s.minutes || 0)),
+    0
+  );
+  const avgSessionMinutes =
+    completedWork.length > 0 ? Math.round(totalCompletedMinutes / completedWork.length) : 0;
+
+  const longestSessionMinutes = completedWork.reduce(
+    (best, s) => Math.max(best, Math.round(s.minutes || 0)),
+    0
+  );
+
+  const completionRatePct =
+    workSessions.length > 0
+      ? Math.round((completedWork.length / workSessions.length) * 100)
+      : 100;
+
+  // Peak time-of-day window weighted by focus minutes
+  const windowTotals: Record<'Morning' | 'Afternoon' | 'Evening' | 'Night', number> = {
+    Morning: 0,
+    Afternoon: 0,
+    Evening: 0,
+    Night: 0,
+  };
+  for (const s of workSessions) {
+    if (!s.completedAt) continue;
+    const dt = new Date(s.completedAt);
+    if (Number.isNaN(dt.getTime())) continue;
+    const hour = dt.getHours();
+    const mins = Math.max(1, Math.round(s.minutes || 0));
+    if (hour >= 5 && hour < 12) windowTotals.Morning += mins;
+    else if (hour >= 12 && hour < 17) windowTotals.Afternoon += mins;
+    else if (hour >= 17 && hour < 22) windowTotals.Evening += mins;
+    else windowTotals.Night += mins;
+  }
+
+  let peakWindowLabel = 'No data yet';
+  let peakWindowMinutes = 0;
+  const windowRanges: Record<keyof typeof windowTotals, string> = {
+    Morning: 'Morning · 05–12',
+    Afternoon: 'Afternoon · 12–17',
+    Evening: 'Evening · 17–22',
+    Night: 'Night · 22–05',
+  };
+  (Object.keys(windowTotals) as Array<keyof typeof windowTotals>).forEach((key) => {
+    if (windowTotals[key] > peakWindowMinutes) {
+      peakWindowMinutes = windowTotals[key];
+      peakWindowLabel = windowRanges[key];
+    }
+  });
+
+  // Mode breakdown
+  const modeBuckets = new Map<FocusTimerMode, { minutes: number; count: number }>();
+  let totalWorkMinutes = 0;
+  for (const s of workSessions) {
+    const mode: FocusTimerMode = s.mode ?? 'pomodoro';
+    const mins = Math.max(0, Math.round(s.minutes || 0));
+    totalWorkMinutes += mins;
+    const prev = modeBuckets.get(mode) ?? { minutes: 0, count: 0 };
+    modeBuckets.set(mode, { minutes: prev.minutes + mins, count: prev.count + 1 });
+  }
+
+  const modeBreakdown: FocusModeBreakdownItem[] = (
+    ['pomodoro', 'custom', 'stopwatch', 'just-5'] as FocusTimerMode[]
+  )
+    .map((mode) => {
+      const bucket = modeBuckets.get(mode);
+      if (!bucket || bucket.minutes === 0) return null;
+      return {
+        mode,
+        label: MODE_LABELS[mode],
+        minutes: bucket.minutes,
+        count: bucket.count,
+        sharePct: totalWorkMinutes > 0 ? Math.round((bucket.minutes / totalWorkMinutes) * 100) : 0,
+      };
+    })
+    .filter((item): item is FocusModeBreakdownItem => item !== null)
+    .sort((a, b) => b.minutes - a.minutes);
+
+  // Recent unique meaningful work intentions
+  const defaultLabels = new Set([
+    'focus session',
+    'open focus stopwatch',
+    'just 5 minutes',
+    'short break',
+    'long break',
+  ]);
+  const seen = new Set<string>();
+  const recentIntentions: string[] = [];
+  const sortedByRecency = [...workSessions].sort((a, b) =>
+    (b.completedAt || '').localeCompare(a.completedAt || '')
+  );
+  for (const s of sortedByRecency) {
+    const clean = (s.label || '').trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (defaultLabels.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    recentIntentions.push(clean);
+    if (recentIntentions.length >= 4) break;
+  }
+
+  const todaySessions = sessions
+    .filter((s) => s.dateKey === todayKey)
+    .sort((a, b) => (a.completedAt || '').localeCompare(b.completedAt || ''));
+
+  return {
+    streakDays,
+    avgSessionMinutes,
+    longestSessionMinutes,
+    completionRatePct,
+    peakWindowLabel,
+    modeBreakdown,
+    recentIntentions,
+    todaySessions,
+  };
+}
+

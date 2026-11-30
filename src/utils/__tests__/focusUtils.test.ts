@@ -328,4 +328,62 @@ describe('focusUtils — Pomodoro cycling, tab title & settings validation', () 
       note: 'Good session',
     });
   });
+
+  it('computes focus streaks, mode breakdowns, peak window, and recent intentions accurately', async () => {
+    const { computeFocusInsights, computeFocusStreak } = await import('../focusUtils');
+    const sample: FocusSession[] = [
+      {
+        id: 's1',
+        label: 'Systems design',
+        minutes: 50,
+        dateKey: '2026-11-30',
+        completedAt: '2026-11-30T09:30:00',
+        type: 'work',
+        status: 'completed',
+        mode: 'custom',
+      },
+      {
+        id: 's2',
+        label: 'Short break',
+        minutes: 5,
+        dateKey: '2026-11-30',
+        completedAt: '2026-11-30T09:35:00',
+        type: 'break',
+        status: 'completed',
+        mode: 'pomodoro',
+      },
+      {
+        id: 's3',
+        label: 'Algorithms drill',
+        minutes: 25,
+        dateKey: '2026-11-29',
+        completedAt: '2026-11-29T10:15:00',
+        type: 'work',
+        status: 'completed',
+        mode: 'pomodoro',
+      },
+      {
+        id: 's4',
+        label: 'Drafting notes',
+        minutes: 15,
+        dateKey: '2026-11-28',
+        completedAt: '2026-11-28T20:00:00',
+        type: 'work',
+        status: 'cancelled',
+        mode: 'stopwatch',
+      },
+    ];
+
+    expect(computeFocusStreak(sample, '2026-11-30')).toBe(2);
+    const insights = computeFocusInsights(sample, '2026-11-30');
+    expect(insights.streakDays).toBe(2);
+    expect(insights.avgSessionMinutes).toBe(38);
+    expect(insights.longestSessionMinutes).toBe(50);
+    expect(insights.completionRatePct).toBe(67);
+    expect(insights.peakWindowLabel).toBe('Morning · 05–12');
+    expect(insights.recentIntentions).toEqual(['Systems design', 'Algorithms drill', 'Drafting notes']);
+    expect(insights.todaySessions.map((s) => s.id)).toEqual(['s1', 's2']);
+    expect(insights.modeBreakdown[0].mode).toBe('custom');
+  });
 });
+
