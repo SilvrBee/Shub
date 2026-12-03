@@ -150,26 +150,6 @@ html[data-style="brutalism"] .editorial-kpi-label {
   text-transform: uppercase;
 }
 
-/* Bold raw hero banner */
-html[data-style="brutalism"]:not(.high-contrast) .aurora-hero-header {
-  background-color: var(--brutal-yellow);
-  color: #000000;
-  --color-slate-900: #000000;
-  --color-slate-700: #000000;
-  --color-slate-500: #18181b;
-  --color-slate-400: #18181b;
-  border: 2.5px solid #000000;
-  box-shadow: 6px 6px 0 0 #000000;
-  padding: 1.35rem 1.5rem;
-}
-
-html.dark[data-style="brutalism"]:not(.high-contrast) .aurora-hero-header {
-  --color-slate-100: #000000;
-  --color-slate-300: #000000;
-  --color-slate-400: #18181b;
-  box-shadow: 6px 6px 0 0 #5ce1e6;
-}
-
 /* Raw clashing Metrics Summary compartments */
 html[data-style="brutalism"] section[aria-label$="Metrics Summary"].cadence-card {
   background-color: transparent;

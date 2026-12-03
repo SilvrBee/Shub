@@ -49,6 +49,7 @@ import {
   listMoneyMonthKeys,
   roundMoney,
   sanitizeMoneyLink,
+  validateSavingsGoalEntry,
 } from '../utils/moneyUtils';
 import { formatMonthTitle, formatShortMonthDay } from '../utils/reportUtils';
 import { DoodleHeaderScene } from './DoodleKit';
@@ -364,6 +365,7 @@ export function MoneyView({
   const [goalActionDrafts, setGoalActionDrafts] = useState<
     Record<string, { kind: MoneySavingsEntryKind; amount: string; note: string }>
   >({});
+  const [goalActionErrors, setGoalActionErrors] = useState<Record<string, string>>({});
 
   const handleSubmitGoal = (e: FormEvent) => {
     e.preventDefault();
@@ -1824,12 +1826,29 @@ export function MoneyView({
                       <form
                         onSubmit={(e) => {
                           e.preventDefault();
-                          const amt = Number(draft.amount);
-                          if (!Number.isFinite(amt) || amt <= 0) return;
+                          const validation = validateSavingsGoalEntry(
+                            goal,
+                            draft.kind,
+                            Number(draft.amount),
+                            currency
+                          );
+                          if (!validation.valid) {
+                            setGoalActionErrors((prev) => ({
+                              ...prev,
+                              [goal.id]: validation.error ?? 'Enter a valid amount.',
+                            }));
+                            return;
+                          }
+                          setGoalActionErrors((prev) => {
+                            if (!prev[goal.id]) return prev;
+                            const next = { ...prev };
+                            delete next[goal.id];
+                            return next;
+                          });
                           onRecordSavingsEntry(
                             goal.id,
                             draft.kind,
-                            roundMoney(amt),
+                            validation.amount,
                             todayKey,
                             draft.note.trim() || undefined
                           );
@@ -1846,15 +1865,22 @@ export function MoneyView({
                         <select
                           aria-label={`Entry type for ${goal.title}`}
                           value={draft.kind}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const nextKind = e.target.value as MoneySavingsEntryKind;
                             setGoalActionDrafts((prev) => ({
                               ...prev,
                               [goal.id]: {
                                 ...draft,
-                                kind: e.target.value as MoneySavingsEntryKind,
+                                kind: nextKind,
                               },
-                            }))
-                          }
+                            }));
+                            setGoalActionErrors((prev) => {
+                              if (!prev[goal.id]) return prev;
+                              const next = { ...prev };
+                              delete next[goal.id];
+                              return next;
+                            });
+                          }}
                           className="cadence-input px-2 py-1.5 rounded-md text-xs"
                         >
                           <option value="add">+ Add</option>
@@ -1866,13 +1892,21 @@ export function MoneyView({
                           step="0.01"
                           required
                           aria-label={`Amount for ${goal.title}`}
+                          aria-invalid={Boolean(goalActionErrors[goal.id])}
                           value={draft.amount}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const nextAmount = e.target.value;
                             setGoalActionDrafts((prev) => ({
                               ...prev,
-                              [goal.id]: { ...draft, amount: e.target.value },
-                            }))
-                          }
+                              [goal.id]: { ...draft, amount: nextAmount },
+                            }));
+                            setGoalActionErrors((prev) => {
+                              if (!prev[goal.id]) return prev;
+                              const next = { ...prev };
+                              delete next[goal.id];
+                              return next;
+                            });
+                          }}
                           placeholder={`Amount (${currency})`}
                           className="cadence-input w-28 px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums"
                         />
@@ -1895,6 +1929,14 @@ export function MoneyView({
                         >
                           Update
                         </button>
+                        {goalActionErrors[goal.id] && (
+                          <p
+                            role="alert"
+                            className="w-full text-xs font-medium text-rose-600 dark:text-rose-400"
+                          >
+                            {goalActionErrors[goal.id]}
+                          </p>
+                        )}
                       </form>
                     </div>
 

@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   addMonthsClamped,
   buildNextRecurrenceTask,
+  buildRecurringTaskChildId,
   completeTaskWithRecurrence,
   computeAutoPriorityEscalations,
   computeCategoryDeletion,
@@ -10,18 +11,18 @@ import {
   migrateTask,
   migrateTasks,
   parseDateKeyLocal,
+  performTaskToggle,
   sanitizeDurationMinutes,
   sortTasksSmart,
   undoAutoPriorityEscalation,
   validateAndMigrateFocusSessions,
   validateAndMigrateHabits,
-  validateAndMigrateNotes,
-  validateAndMigrateSchedule,
   validateAndMigrateSettings,
-  validateScratchpad,
 } from '../taskUtils';
+import { executeCloudWrite } from '../cloudWrite';
 import {
   CategoryItem,
+  DashboardView,
   DEFAULT_APP_SETTINGS,
   TaskItem,
   TaskPriority,
@@ -153,10 +154,271 @@ describe('taskUtils — repeating task edge cases', () => {
     const nextApr = buildNextRecurrenceTask(mar31Task, 'bill-apr', '2026-03-31');
     expect(nextApr?.dueDate).toBe('2026-04-30');
   });
+
+  it('derives deterministic Firestore-valid child IDs (<= 128 chars, [a-zA-Z0-9_-] only) from parent ID and next due date', () => {
+    const idA = buildRecurringTaskChildId('task_1700_abc', '2026-12-02');
+    const idB = buildRecurringTaskChildId('task_1700_abc', '2026-12-02');
+    const idNextDay = buildRecurringTaskChildId('task_1700_abc', '2026-12-03');
+
+    expect(idA).toBe(idB);
+    expect(idA).toBe('task_1700_abc_2026-12-02');
+    expect(idNextDay).not.toBe(idA);
+    expect(idA).toMatch(/^[a-zA-Z0-9_-]{1,128}$/);
+
+    const veryLongParent = 'p'.repeat(126);
+    const longChildId = buildRecurringTaskChildId(veryLongParent, '2026-12-02');
+    expect(longChildId.length).toBeLessThanOrEqual(128);
+    expect(longChildId).toMatch(/^[a-zA-Z0-9_-]{1,128}$/);
+    expect(longChildId.endsWith('_2026-12-02')).toBe(true);
+    expect(longChildId).toBe(buildRecurringTaskChildId(veryLongParent, '2026-12-02'));
+  });
+
+  it('does not create another occurrence when completing a parent that already has recurrenceChildId even if child was removed', () => {
+    const tasks: TaskItem[] = [
+      makeTask({
+        id: 'rep-with-ref',
+        title: 'Daily review',
+        dueDate: '2026-12-01',
+        repeat: 'daily',
+        completed: false,
+        recurrenceChildId: 'rep-with-ref_2026-12-02',
+      }),
+    ];
+
+    const res = completeTaskWithRecurrence(tasks, 'rep-with-ref', buildRecurringTaskChildId, {
+      todayKey: '2026-12-01',
+      nowIso: '2026-12-01T10:00:00.000Z',
+    });
+
+    expect(res.nextOccurrence).toBeNull();
+    expect(res.updatedTask?.completed).toBe(true);
+    expect(res.updatedTask?.recurrenceChildId).toBe('rep-with-ref_2026-12-02');
+    expect(res.tasks).toHaveLength(1);
+  });
+});
+
+describe('performTaskToggle — signed-in atomic batch vs signed-out localStorage', () => {
+  it('normal completion (signed-in) runs a single atomic batch with deterministic child ID', async () => {
+    const task = makeTask({
+      id: 'task_daily_1',
+      title: 'Take vitamins',
+      dueDate: '2026-12-01',
+      repeat: 'daily',
+      completed: false,
+    });
+    const completeInCloudBatch = vi.fn().mockResolvedValue(undefined);
+    const updateInCloud = vi.fn().mockResolvedValue(undefined);
+    const onErrorToast = vi.fn();
+    const setLocalTasks = vi.fn();
+
+    const promise = performTaskToggle({
+      taskId: 'task_daily_1',
+      uid: 'user-1',
+      tasks: [task],
+      completeInCloudBatch,
+      updateInCloud,
+      runCloudWrite: (op, label) =>
+        executeCloudWrite(op, { itemLabel: label, onErrorToast }),
+      setLocalTasks,
+      todayKey: '2026-12-01',
+      nowIso: '2026-12-01T09:00:00.000Z',
+    });
+
+    expect(promise).not.toBeNull();
+    const ok = await promise!;
+    expect(ok).toBe(true);
+    expect(completeInCloudBatch).toHaveBeenCalledTimes(1);
+    expect(updateInCloud).not.toHaveBeenCalled();
+    expect(setLocalTasks).not.toHaveBeenCalled();
+    expect(onErrorToast).not.toHaveBeenCalled();
+
+    const [uidArg, parentIdArg, parentPatchArg, nextOccArg] = completeInCloudBatch.mock.calls[0];
+    expect(uidArg).toBe('user-1');
+    expect(parentIdArg).toBe('task_daily_1');
+    expect(parentPatchArg).toEqual({
+      completed: true,
+      recurrenceChildId: 'task_daily_1_2026-12-02',
+    });
+    expect(nextOccArg.id).toBe('task_daily_1_2026-12-02');
+    expect(nextOccArg.dueDate).toBe('2026-12-02');
+    expect(nextOccArg.completed).toBe(false);
+  });
+
+  it('completing twice (completed -> uncompleted -> completed) never creates a second occurrence in cloud mode', async () => {
+    const initial = makeTask({
+      id: 'task_weekly_1',
+      title: 'Weekly sync',
+      dueDate: '2026-12-01',
+      repeat: 'weekly',
+      completed: false,
+    });
+
+    const completeInCloudBatch = vi.fn().mockResolvedValue(undefined);
+    const updateInCloud = vi.fn().mockResolvedValue(undefined);
+    const onErrorToast = vi.fn();
+    const setLocalTasks = vi.fn();
+
+    // 1. First completion -> creates batch
+    await performTaskToggle({
+      taskId: 'task_weekly_1',
+      uid: 'user-1',
+      tasks: [initial],
+      completeInCloudBatch,
+      updateInCloud,
+      runCloudWrite: (op, label) =>
+        executeCloudWrite(op, { itemLabel: label, onErrorToast }),
+      setLocalTasks,
+      todayKey: '2026-12-01',
+    });
+    expect(completeInCloudBatch).toHaveBeenCalledTimes(1);
+
+    const childCreated = completeInCloudBatch.mock.calls[0][3] as TaskItem;
+    const completedParent: TaskItem = {
+      ...initial,
+      completed: true,
+      recurrenceChildId: childCreated.id,
+    };
+
+    // 2. Un-complete parent (keeps recurrenceChildId) -> update only
+    await performTaskToggle({
+      taskId: 'task_weekly_1',
+      uid: 'user-1',
+      tasks: [childCreated, completedParent],
+      completeInCloudBatch,
+      updateInCloud,
+      runCloudWrite: (op, label) =>
+        executeCloudWrite(op, { itemLabel: label, onErrorToast }),
+      setLocalTasks,
+      todayKey: '2026-12-01',
+    });
+    expect(updateInCloud).toHaveBeenCalledWith('user-1', 'task_weekly_1', { completed: false });
+    expect(completeInCloudBatch).toHaveBeenCalledTimes(1);
+
+    // 3. Re-complete parent -> update only, NO duplicate child created
+    const uncompletedParent: TaskItem = { ...completedParent, completed: false };
+    await performTaskToggle({
+      taskId: 'task_weekly_1',
+      uid: 'user-1',
+      tasks: [childCreated, uncompletedParent],
+      completeInCloudBatch,
+      updateInCloud,
+      runCloudWrite: (op, label) =>
+        executeCloudWrite(op, { itemLabel: label, onErrorToast }),
+      setLocalTasks,
+      todayKey: '2026-12-01',
+    });
+    expect(updateInCloud).toHaveBeenLastCalledWith('user-1', 'task_weekly_1', { completed: true });
+    expect(completeInCloudBatch).toHaveBeenCalledTimes(1);
+    expect(onErrorToast).not.toHaveBeenCalled();
+  });
+
+  it('failed batch surfaces error toast through runCloudWrite and leaves no partial writes', async () => {
+    const task = makeTask({
+      id: 'task_fail_1',
+      title: 'Pay rent',
+      dueDate: '2026-12-01',
+      repeat: 'monthly',
+      completed: false,
+    });
+
+    const completeInCloudBatch = vi
+      .fn()
+      .mockRejectedValue(new Error('Batch rejected by security rules'));
+    const updateInCloud = vi.fn();
+    const onErrorToast = vi.fn();
+    const logError = vi.fn();
+    const setLocalTasks = vi.fn();
+
+    const ok = await performTaskToggle({
+      taskId: 'task_fail_1',
+      uid: 'user-1',
+      tasks: [task],
+      completeInCloudBatch,
+      updateInCloud,
+      runCloudWrite: (op, label) =>
+        executeCloudWrite(op, { itemLabel: label, onErrorToast, logError }),
+      setLocalTasks,
+      todayKey: '2026-12-01',
+    });
+
+    expect(ok).toBe(false);
+    expect(completeInCloudBatch).toHaveBeenCalledTimes(1);
+    expect(updateInCloud).not.toHaveBeenCalled();
+    expect(logError).toHaveBeenCalledTimes(1);
+    expect(onErrorToast).toHaveBeenCalledWith(
+      "Couldn't save that task change. It may not be synced.",
+      'cloud-write-error:task'
+    );
+  });
+
+  it('signed-out path creates deterministic next occurrence once and prevents duplicates when toggled again', () => {
+    let localTasks: TaskItem[] = [
+      makeTask({
+        id: 'local_rep_1',
+        title: 'Water plants',
+        dueDate: '2026-12-01',
+        repeat: 'daily',
+        completed: false,
+      }),
+    ];
+
+    const completeInCloudBatch = vi.fn();
+    const updateInCloud = vi.fn();
+    const runCloudWrite = vi.fn();
+    const setLocalTasks = (updater: (prev: TaskItem[]) => TaskItem[]) => {
+      localTasks = updater(localTasks);
+    };
+
+    // 1. First completion in signed-out mode
+    const res1 = performTaskToggle({
+      taskId: 'local_rep_1',
+      uid: null,
+      tasks: localTasks,
+      completeInCloudBatch,
+      updateInCloud,
+      runCloudWrite,
+      setLocalTasks,
+      todayKey: '2026-12-01',
+    });
+    expect(res1).toBeNull();
+    expect(completeInCloudBatch).not.toHaveBeenCalled();
+    expect(updateInCloud).not.toHaveBeenCalled();
+    expect(runCloudWrite).not.toHaveBeenCalled();
+    expect(localTasks).toHaveLength(2);
+    expect(localTasks[0].id).toBe('local_rep_1_2026-12-02');
+    expect(localTasks[0].completed).toBe(false);
+    expect(localTasks[1].completed).toBe(true);
+    expect(localTasks[1].recurrenceChildId).toBe('local_rep_1_2026-12-02');
+
+    // 2. Un-complete and re-complete -> still only 2 tasks, no duplicate occurrence
+    performTaskToggle({
+      taskId: 'local_rep_1',
+      uid: null,
+      tasks: localTasks,
+      completeInCloudBatch,
+      updateInCloud,
+      runCloudWrite,
+      setLocalTasks,
+      todayKey: '2026-12-01',
+    });
+    performTaskToggle({
+      taskId: 'local_rep_1',
+      uid: null,
+      tasks: localTasks,
+      completeInCloudBatch,
+      updateInCloud,
+      runCloudWrite,
+      setLocalTasks,
+      todayKey: '2026-12-01',
+    });
+
+    expect(localTasks).toHaveLength(2);
+    expect(localTasks.filter((t) => t.id === 'local_rep_1_2026-12-02')).toHaveLength(1);
+  });
 });
 
 describe('taskUtils — categories, duration estimation, auto-priority & duplicates', () => {
-  it('reassigns tasks, schedule blocks, and default category when deleting a category, and blocks deleting last category', () => {
+  it('reassigns tasks and default category when deleting a category, and blocks deleting last category', () => {
     const categories: CategoryItem[] = [
       { id: 'c1', name: 'Work', icon: 'Briefcase', color: '#2563eb' },
       { id: 'c2', name: 'Errands', icon: 'ShoppingBag', color: '#059669' },
@@ -165,22 +427,17 @@ describe('taskUtils — categories, duration estimation, auto-priority & duplica
       makeTask({ id: 't1', title: 'Buy coffee', category: 'Errands' }),
       makeTask({ id: 't2', title: 'Write spec', category: 'Work' }),
     ];
-    const schedule = [
-      { id: 's1', title: 'Post office', startTime: '12:00', endTime: '12:30', category: 'Errands' },
-    ];
 
-    const res = computeCategoryDeletion(categories, tasks, schedule, 'Errands', 'c2', 'Work');
+    const res = computeCategoryDeletion(categories, tasks, 'Errands', 'c2', 'Work');
     expect(res.deleted).toBe(true);
     expect(res.categories).toHaveLength(1);
     expect(res.defaultTaskCategory).toBe('Work');
     expect(res.tasks.every((t) => t.category === 'Work')).toBe(true);
-    expect(res.schedule[0].category).toBe('Work');
 
     // Attempt to delete the last remaining category
     const blocked = computeCategoryDeletion(
       res.categories,
       res.tasks,
-      res.schedule,
       res.defaultTaskCategory,
       'c1'
     );
@@ -339,12 +596,29 @@ describe('taskUtils — corrupted and legacy stored data recovery', () => {
     expect(safeSettings.defaultDurationEstimateMinutes).toBe(1);
     expect(safeSettings.categories.length).toBeGreaterThan(0);
 
-    expect(validateAndMigrateSchedule('bad')).toEqual([]);
     expect(validateAndMigrateHabits([{ name: 'Meditate', completedDates: ['2026-02-31', '2026-05-01'] }])[0].completedDates).toEqual([
       '2026-05-01',
     ]);
     expect(validateAndMigrateFocusSessions([{ minutes: -5 }])[0].minutes).toBe(25);
-    expect(validateAndMigrateNotes('bad')).toEqual([]);
-    expect(validateScratchpad({ invalid: true })).toBe('');
+  });
+
+  it('falls back legacy defaultView values (overview, schedule, notes, workspace) to home while keeping active views', () => {
+    const legacyViews = ['overview', 'schedule', 'notes', 'workspace'] as const;
+    for (const legacyView of legacyViews) {
+      expect(
+        validateAndMigrateSettings({ defaultView: legacyView }).defaultView,
+        `Expected local defaultView "${legacyView}" to fall back to home`
+      ).toBe(DashboardView.Home);
+      expect(
+        validateAndMigrateSettings(
+          { defaultView: legacyView },
+          { preserveCategoryOverflow: true }
+        ).defaultView
+      ).toBe(DashboardView.Home);
+    }
+
+    expect(validateAndMigrateSettings({ defaultView: 'planner' }).defaultView).toBe(
+      DashboardView.Planner
+    );
   });
 });

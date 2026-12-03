@@ -161,19 +161,6 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidScheduleBlock(data) {
-      return data.keys().hasAll(['ownerId', 'title', 'startTime', 'endTime', 'category', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'title', 'startTime', 'endTime', 'category', 'location', 'createdAt', 'updatedAt'])
-        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
-        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
-        && data.startTime is string && data.startTime.size() <= 10
-        && data.endTime is string && data.endTime.size() <= 10
-        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
-        && optStr(data, 'location', 200)
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
     function isValidHabit(data) {
       return data.keys().hasAll(['ownerId', 'name', 'category', 'targetDaysPerWeek', 'completedDays', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['ownerId', 'name', 'category', 'targetDaysPerWeek', 'completedDays', 'completedDates', 'createdAt', 'updatedAt'])
@@ -250,160 +237,6 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidNote(data) {
-      return data.keys().hasAll(['ownerId', 'title', 'category', 'content', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'title', 'category', 'content', 'createdAt', 'updatedAt'])
-        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
-        && data.title is string && data.title.size() <= 300
-        && data.category is string && data.category.size() <= 80
-        && data.content is string && data.content.size() <= 50000
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidJournalEntry(data) {
-      return data.keys().hasAll(['ownerId', 'docId', 'entryDate', 'heading', 'contentHash', 'summary', 'themes', 'mentionedPeople', 'syncedAt', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'docId', 'docUrl', 'entryDate', 'heading', 'contentHash', 'summary', 'themes', 'mentionedPeople', 'entrySnippet', 'syncedAt', 'createdAt', 'updatedAt'])
-        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
-        && data.docId is string && data.docId.size() >= 1 && data.docId.size() <= 200
-        && optStr(data, 'docUrl', 500)
-        && data.entryDate is string && data.entryDate.size() >= 1 && data.entryDate.size() <= 30
-        && data.heading is string && data.heading.size() >= 1 && data.heading.size() <= 300
-        && data.contentHash is string && data.contentHash.size() >= 1 && data.contentHash.size() <= 128
-        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 4000
-        && isStringList(data, 'themes', 12)
-        && isStringList(data, 'mentionedPeople', 30)
-        && optStr(data, 'entrySnippet', 800)
-        && data.syncedAt is string && data.syncedAt.size() <= 64
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidReviewSuggestion(data) {
-      return data.keys().hasAll(['ownerId', 'kind', 'status', 'title', 'proposedValue', 'entryDate', 'excerpt', 'fingerprint', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'kind', 'status', 'title', 'proposedValue', 'amount', 'currency', 'category', 'entryDate', 'sourceEntryId', 'excerpt', 'fingerprint', 'createdAt', 'updatedAt'])
-        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
-        && data.kind in ['sleep', 'spending', 'vault_link', 'vault_song', 'vault_note']
-        && data.status in ['pending', 'confirmed', 'dismissed']
-        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
-        && data.proposedValue is string && data.proposedValue.size() >= 1 && data.proposedValue.size() <= 1000
-        && optNum(data, 'amount')
-        && optStr(data, 'currency', 12)
-        && optStr(data, 'category', 80)
-        && data.entryDate is string && data.entryDate.size() <= 30
-        && optStr(data, 'sourceEntryId', 128)
-        && data.excerpt is string && data.excerpt.size() <= 800
-        && data.fingerprint is string && data.fingerprint.size() >= 1 && data.fingerprint.size() <= 160
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidActivityLog(data) {
-      return data.keys().hasAll(['ownerId', 'kind', 'entryDate', 'title', 'value', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'kind', 'entryDate', 'title', 'value', 'amount', 'currency', 'category', 'notes', 'excerpt', 'sourceEntryId', 'fingerprint', 'createdAt', 'updatedAt'])
-        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
-        && data.kind in ['sleep', 'spending']
-        && data.entryDate is string && data.entryDate.size() <= 30
-        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
-        && data.value is string && data.value.size() >= 1 && data.value.size() <= 1000
-        && optNum(data, 'amount')
-        && optStr(data, 'currency', 12)
-        && optStr(data, 'category', 80)
-        && optStr(data, 'notes', 1000)
-        && optStr(data, 'excerpt', 800)
-        && optStr(data, 'sourceEntryId', 128)
-        && optStr(data, 'fingerprint', 160)
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidPersonProfile(data) {
-      return data.keys().hasAll(['ownerId', 'name', 'aliases', 'mentionCount', 'memories', 'sourceEntryIds', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'name', 'aliases', 'birthday', 'relationship', 'lastMentionedDate', 'mentionCount', 'memories', 'notes', 'sourceEntryIds', 'createdAt', 'updatedAt'])
-        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
-        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
-        && isStringList(data, 'aliases', 20)
-        && optStr(data, 'birthday', 40)
-        && optStr(data, 'relationship', 200)
-        && optStr(data, 'lastMentionedDate', 30)
-        && data.mentionCount is int && data.mentionCount >= 0 && data.mentionCount <= 100000
-        && isStringList(data, 'memories', 40)
-        && optStr(data, 'notes', 5000)
-        && isStringList(data, 'sourceEntryIds', 100)
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidPersonSuggestion(data) {
-      return data.keys().hasAll(['ownerId', 'name', 'excerpt', 'entryDate', 'status', 'fingerprint', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'name', 'relationship', 'birthday', 'memory', 'excerpt', 'entryDate', 'sourceEntryId', 'status', 'fingerprint', 'createdAt', 'updatedAt'])
-        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
-        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
-        && optStr(data, 'relationship', 200)
-        && optStr(data, 'birthday', 40)
-        && optStr(data, 'memory', 500)
-        && data.excerpt is string && data.excerpt.size() <= 800
-        && data.entryDate is string && data.entryDate.size() <= 30
-        && optStr(data, 'sourceEntryId', 128)
-        && data.status in ['pending', 'confirmed', 'dismissed']
-        && data.fingerprint is string && data.fingerprint.size() >= 1 && data.fingerprint.size() <= 160
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidCommitment(data) {
-      return data.keys().hasAll(['ownerId', 'title', 'dateMentioned', 'status', 'fingerprint', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'title', 'originalStatement', 'context', 'dateMentioned', 'dueDate', 'status', 'sourceEntryId', 'fingerprint', 'createdAt', 'updatedAt'])
-        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
-        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
-        && optStr(data, 'originalStatement', 800)
-        && optStr(data, 'context', 800)
-        && data.dateMentioned is string && data.dateMentioned.size() <= 30
-        && optStr(data, 'dueDate', 30)
-        && data.status in ['pending', 'approved', 'completed', 'dismissed']
-        && optStr(data, 'sourceEntryId', 128)
-        && data.fingerprint is string && data.fingerprint.size() >= 1 && data.fingerprint.size() <= 160
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidTimelineEvent(data) {
-      return data.keys().hasAll(['ownerId', 'title', 'description', 'eventDate', 'status', 'fingerprint', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'title', 'description', 'eventDate', 'category', 'excerpt', 'sourceEntryId', 'docUrl', 'status', 'fingerprint', 'createdAt', 'updatedAt'])
-        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
-        && data.title is string && data.title.size() >= 1 && data.title.size() <= 240
-        && data.description is string && data.description.size() >= 1 && data.description.size() <= 2000
-        && data.eventDate is string && data.eventDate.size() >= 1 && data.eventDate.size() <= 30
-        && optStr(data, 'category', 80)
-        && optStr(data, 'excerpt', 800)
-        && optStr(data, 'sourceEntryId', 128)
-        && optStr(data, 'docUrl', 500)
-        && data.status in ['pending', 'approved', 'dismissed']
-        && data.fingerprint is string && data.fingerprint.size() >= 1 && data.fingerprint.size() <= 160
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidVaultItem(data) {
-      return data.keys().hasAll(['ownerId', 'kind', 'title', 'dateAdded', 'tags', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'kind', 'title', 'description', 'url', 'artist', 'dateAdded', 'tags', 'personId', 'personName', 'timelineEventId', 'timelineEventTitle', 'sourceEntryId', 'createdAt', 'updatedAt'])
-        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
-        && data.kind in ['link', 'song', 'note']
-        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
-        && optStr(data, 'description', 4000)
-        && optStr(data, 'url', 1000)
-        && optStr(data, 'artist', 200)
-        && data.dateAdded is string && data.dateAdded.size() <= 30
-        && isStringList(data, 'tags', 12)
-        && optStr(data, 'personId', 128)
-        && optStr(data, 'personName', 160)
-        && optStr(data, 'timelineEventId', 128)
-        && optStr(data, 'timelineEventTitle', 240)
-        && optStr(data, 'sourceEntryId', 128)
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
     function isValidMoodRating(data, dateId) {
       return data.keys().hasAll(['ownerId', 'dateKey', 'rating', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['ownerId', 'dateKey', 'rating', 'createdAt', 'updatedAt'])
@@ -412,19 +245,6 @@ service cloud.firestore {
         && data.dateKey is string && data.dateKey == dateId
         && data.rating is number && data.rating >= 1 && data.rating <= 10
         && int(data.rating * 2) == data.rating * 2
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidLifeChapter(data) {
-      return data.keys().hasAll(['ownerId', 'name', 'theme', 'startDate', 'endDate', 'goals', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'name', 'theme', 'startDate', 'endDate', 'goals', 'createdAt', 'updatedAt'])
-        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
-        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
-        && data.theme is string && data.theme.size() <= 240
-        && data.startDate is string && (data.startDate == '' || isValidDateKey(data.startDate))
-        && data.endDate is string && (data.endDate == '' || isValidDateKey(data.endDate))
-        && isStringList(data, 'goals', 10)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -765,6 +585,82 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidCategoryItemList(data) {
+      return data.categories is list
+        && data.categories.size() >= 1
+        && data.categories.size() <= 30
+        && data.categories[0] is map
+        && data.categories[0].keys().hasAll(['id', 'name', 'icon', 'color'])
+        && data.categories[0].keys().hasOnly(['id', 'name', 'icon', 'color'])
+        && data.categories[0].id is string && data.categories[0].id.size() >= 1 && data.categories[0].id.size() <= 128
+        && data.categories[0].name is string && data.categories[0].name.size() >= 1 && data.categories[0].name.size() <= 60
+        && data.categories[0].icon is string && data.categories[0].icon.size() >= 1 && data.categories[0].icon.size() <= 60
+        && data.categories[0].color is string && data.categories[0].color.size() >= 1 && data.categories[0].color.size() <= 32;
+    }
+
+    function isValidAppSettings(data) {
+      return data.keys().hasAll([
+          'ownerId', 'style', 'theme', 'defaultView', 'timeFormat',
+          'defaultFocusMinutes', 'defaultFocusLabel', 'defaultTaskCategory',
+          'defaultTaskPriority', 'smartSortMode', 'quickWinMinutes',
+          'matrixImportantRule', 'matrixUrgentDays', 'categories',
+          'showFocusChart', 'showFocusTimer', 'showScratchpad', 'showGoogleCard',
+          'notificationsEnabled', 'defaultReminderOffset', 'morningReminderTime',
+          'deadlineHeadsUpEnabled', 'autoRaisePriorityEnabled',
+          'autoRaiseHighDays', 'autoRaiseMediumDays',
+          'defaultDurationEstimateMinutes', 'plannerDayStart', 'plannerDayEnd',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'style', 'theme', 'defaultView', 'timeFormat',
+          'defaultFocusMinutes', 'defaultFocusLabel', 'defaultTaskCategory',
+          'defaultTaskPriority', 'smartSortMode', 'quickWinMinutes',
+          'matrixImportantRule', 'matrixUrgentDays', 'categories',
+          'showFocusChart', 'showFocusTimer', 'showScratchpad', 'showGoogleCard',
+          'notificationsEnabled', 'defaultReminderOffset', 'morningReminderTime',
+          'deadlineHeadsUpEnabled', 'autoRaisePriorityEnabled',
+          'autoRaiseHighDays', 'autoRaiseMediumDays',
+          'defaultDurationEstimateMinutes', 'plannerDayStart', 'plannerDayEnd',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.style in ['classic', 'celestial', 'doodle', 'editorial-style', 'brutalism', 'motion-3d']
+        && data.theme in ['cobalt', 'emerald', 'indigo', 'amber', 'rose', 'nord']
+        && data.defaultView in [
+          'home', 'planner', 'tasks', 'focus', 'habits', 'journal',
+          'body', 'money', 'life', 'stats', 'reports', 'settings',
+          'schedule', 'notes', 'workspace'
+        ]
+        && data.timeFormat in ['24h', '12h']
+        && data.defaultFocusMinutes is int && data.defaultFocusMinutes in [15, 25, 50]
+        && data.defaultFocusLabel is string && data.defaultFocusLabel.size() >= 1 && data.defaultFocusLabel.size() <= 120
+        && data.defaultTaskCategory is string && data.defaultTaskCategory.size() >= 1 && data.defaultTaskCategory.size() <= 60
+        && data.defaultTaskPriority in ['High', 'Medium', 'Low', 'None']
+        && data.smartSortMode in ['balanced', 'priority', 'deadline', 'quick-wins']
+        && data.quickWinMinutes is int && data.quickWinMinutes >= 1 && data.quickWinMinutes <= 60
+        && data.matrixImportantRule in ['high-medium', 'high-only']
+        && data.matrixUrgentDays is int && data.matrixUrgentDays >= 0 && data.matrixUrgentDays <= 30
+        && isValidCategoryItemList(data)
+        && data.showFocusChart is bool
+        && data.showFocusTimer is bool
+        && data.showScratchpad is bool
+        && data.showGoogleCard is bool
+        && data.notificationsEnabled is bool
+        && data.defaultReminderOffset in ['0', '10', '30', '60', '1440']
+        && isValidTimeHHMM(data.morningReminderTime)
+        && data.deadlineHeadsUpEnabled is bool
+        && data.autoRaisePriorityEnabled is bool
+        && data.autoRaiseHighDays is int && data.autoRaiseHighDays >= 0 && data.autoRaiseHighDays <= 30
+        && data.autoRaiseMediumDays is int && data.autoRaiseMediumDays >= 0 && data.autoRaiseMediumDays <= 30
+        && data.autoRaiseMediumDays >= data.autoRaiseHighDays
+        && data.defaultDurationEstimateMinutes is int && data.defaultDurationEstimateMinutes >= 1 && data.defaultDurationEstimateMinutes <= 240
+        && isValidTimeHHMM(data.plannerDayStart)
+        && isValidEndTimeHHMM(data.plannerDayEnd)
+        && data.plannerDayStart < data.plannerDayEnd
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /users/{uid} {
       allow get: if isValidId(uid) && isOwner(uid);
       allow list: if false;
@@ -821,19 +717,6 @@ service cloud.firestore {
       match /schedule/{blockId} {
         allow get: if isValidId(uid) && isValidId(blockId) && isOwner(uid);
         allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
-        allow create: if isValidId(uid) && isValidId(blockId) && isOwner(uid)
-          && isValidScheduleBlock(incoming())
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
-        allow update: if isValidId(uid) && isValidId(blockId) && isOwner(uid)
-          && isValidScheduleBlock(incoming())
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && (
-            incoming().diff(existing()).affectedKeys().hasOnly(['category', 'updatedAt']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'startTime', 'endTime', 'category', 'location', 'updatedAt'])
-          );
         allow delete: if isValidId(uid) && isValidId(blockId) && isOwner(uid);
       }
 
@@ -900,152 +783,84 @@ service cloud.firestore {
         allow delete: if isValidId(uid) && settingsId == 'default' && isOwner(uid);
       }
 
-      match /notes/{noteId} {
-        allow get: if isValidId(uid) && isValidId(noteId) && isOwner(uid);
+      match /appSettings/{settingsId} {
+        allow get: if isValidId(uid) && settingsId == 'default' && isOwner(uid);
         allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
-        allow create: if isValidId(uid) && isValidId(noteId) && isOwner(uid)
-          && isValidNote(incoming())
+        allow create: if isValidId(uid) && settingsId == 'default' && isOwner(uid)
+          && isValidAppSettings(incoming())
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
-        allow update: if isValidId(uid) && isValidId(noteId) && isOwner(uid)
-          && isValidNote(incoming())
+        allow update: if isValidId(uid) && settingsId == 'default' && isOwner(uid)
+          && isValidAppSettings(incoming())
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'content', 'updatedAt']);
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'style', 'theme', 'defaultView', 'timeFormat',
+            'defaultFocusMinutes', 'defaultFocusLabel', 'defaultTaskCategory',
+            'defaultTaskPriority', 'smartSortMode', 'quickWinMinutes',
+            'matrixImportantRule', 'matrixUrgentDays', 'categories',
+            'showFocusChart', 'showFocusTimer', 'showScratchpad', 'showGoogleCard',
+            'notificationsEnabled', 'defaultReminderOffset', 'morningReminderTime',
+            'deadlineHeadsUpEnabled', 'autoRaisePriorityEnabled',
+            'autoRaiseHighDays', 'autoRaiseMediumDays',
+            'defaultDurationEstimateMinutes', 'plannerDayStart', 'plannerDayEnd',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(uid) && settingsId == 'default' && isOwner(uid);
+      }
+
+      match /notes/{noteId} {
+        allow get: if isValidId(uid) && isValidId(noteId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
         allow delete: if isValidId(uid) && isValidId(noteId) && isOwner(uid);
       }
 
       match /journalEntries/{entryId} {
         allow get: if isValidId(uid) && isValidId(entryId) && isOwner(uid);
         allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
-        allow create: if isValidId(uid) && isValidId(entryId) && isOwner(uid)
-          && isValidJournalEntry(incoming())
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
-        allow update: if isValidId(uid) && isValidId(entryId) && isOwner(uid)
-          && isValidJournalEntry(incoming())
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['heading', 'contentHash', 'summary', 'themes', 'mentionedPeople', 'entrySnippet', 'syncedAt', 'updatedAt']);
         allow delete: if isValidId(uid) && isValidId(entryId) && isOwner(uid);
       }
 
       match /reviewSuggestions/{suggestionId} {
         allow get: if isValidId(uid) && isValidId(suggestionId) && isOwner(uid);
         allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
-        allow create: if isValidId(uid) && isValidId(suggestionId) && isOwner(uid)
-          && isValidReviewSuggestion(incoming())
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
-        allow update: if isValidId(uid) && isValidId(suggestionId) && isOwner(uid)
-          && isValidReviewSuggestion(incoming())
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && existing().status == 'pending'
-          && (
-            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'proposedValue', 'amount', 'currency', 'category', 'status', 'updatedAt'])
-          );
         allow delete: if isValidId(uid) && isValidId(suggestionId) && isOwner(uid);
       }
 
       match /activityLogs/{logId} {
         allow get: if isValidId(uid) && isValidId(logId) && isOwner(uid);
         allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
-        allow create: if isValidId(uid) && isValidId(logId) && isOwner(uid)
-          && isValidActivityLog(incoming())
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
-        allow update: if isValidId(uid) && isValidId(logId) && isOwner(uid)
-          && isValidActivityLog(incoming())
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'value', 'amount', 'currency', 'category', 'notes', 'entryDate', 'updatedAt']);
         allow delete: if isValidId(uid) && isValidId(logId) && isOwner(uid);
       }
 
       match /people/{personId} {
         allow get: if isValidId(uid) && isValidId(personId) && isOwner(uid);
         allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
-        allow create: if isValidId(uid) && isValidId(personId) && isOwner(uid)
-          && isValidPersonProfile(incoming())
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
-        allow update: if isValidId(uid) && isValidId(personId) && isOwner(uid)
-          && isValidPersonProfile(incoming())
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'aliases', 'birthday', 'relationship', 'lastMentionedDate', 'mentionCount', 'memories', 'notes', 'sourceEntryIds', 'updatedAt']);
         allow delete: if isValidId(uid) && isValidId(personId) && isOwner(uid);
       }
 
       match /peopleSuggestions/{suggestionId} {
         allow get: if isValidId(uid) && isValidId(suggestionId) && isOwner(uid);
         allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
-        allow create: if isValidId(uid) && isValidId(suggestionId) && isOwner(uid)
-          && isValidPersonSuggestion(incoming())
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
-        allow update: if isValidId(uid) && isValidId(suggestionId) && isOwner(uid)
-          && isValidPersonSuggestion(incoming())
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && existing().status == 'pending'
-          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'relationship', 'birthday', 'status', 'updatedAt']);
         allow delete: if isValidId(uid) && isValidId(suggestionId) && isOwner(uid);
       }
 
       match /commitments/{itemId} {
         allow get: if isValidId(uid) && isValidId(itemId) && isOwner(uid);
         allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
-        allow create: if isValidId(uid) && isValidId(itemId) && isOwner(uid)
-          && isValidCommitment(incoming())
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
-        allow update: if isValidId(uid) && isValidId(itemId) && isOwner(uid)
-          && isValidCommitment(incoming())
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'context', 'dueDate', 'status', 'updatedAt']);
         allow delete: if isValidId(uid) && isValidId(itemId) && isOwner(uid);
       }
 
       match /timelineEvents/{eventId} {
         allow get: if isValidId(uid) && isValidId(eventId) && isOwner(uid);
         allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
-        allow create: if isValidId(uid) && isValidId(eventId) && isOwner(uid)
-          && isValidTimelineEvent(incoming())
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
-        allow update: if isValidId(uid) && isValidId(eventId) && isOwner(uid)
-          && isValidTimelineEvent(incoming())
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'eventDate', 'category', 'status', 'updatedAt']);
         allow delete: if isValidId(uid) && isValidId(eventId) && isOwner(uid);
       }
 
       match /vaultItems/{itemId} {
         allow get: if isValidId(uid) && isValidId(itemId) && isOwner(uid);
         allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
-        allow create: if isValidId(uid) && isValidId(itemId) && isOwner(uid)
-          && isValidVaultItem(incoming())
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
-        allow update: if isValidId(uid) && isValidId(itemId) && isOwner(uid)
-          && isValidVaultItem(incoming())
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'url', 'artist', 'dateAdded', 'tags', 'personId', 'personName', 'timelineEventId', 'timelineEventTitle', 'updatedAt']);
         allow delete: if isValidId(uid) && isValidId(itemId) && isOwner(uid);
       }
 
@@ -1069,16 +884,6 @@ service cloud.firestore {
       match /lifeChapters/{chapterId} {
         allow get: if isValidId(uid) && isValidId(chapterId) && isOwner(uid);
         allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
-        allow create: if isValidId(uid) && isValidId(chapterId) && isOwner(uid)
-          && isValidLifeChapter(incoming())
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
-        allow update: if isValidId(uid) && isValidId(chapterId) && isOwner(uid)
-          && isValidLifeChapter(incoming())
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'theme', 'startDate', 'endDate', 'goals', 'updatedAt']);
         allow delete: if isValidId(uid) && isValidId(chapterId) && isOwner(uid);
       }
 

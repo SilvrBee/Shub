@@ -161,21 +161,6 @@ html[data-style="motion-3d"] aside .font-display {
   letter-spacing: -0.025em;
 }
 
-/* Layered 3D depth hero header */
-html[data-style="motion-3d"]:not(.high-contrast) .aurora-hero-header {
-  background: linear-gradient(
-    135deg,
-    var(--cadence-bg-card) 0%,
-    color-mix(in srgb, var(--color-blue-500) 6%, var(--cadence-bg-card)) 100%
-  );
-  border: 1px solid var(--cadence-border-color);
-  border-radius: var(--cadence-radius-card);
-  box-shadow: var(--cadence-shadow-card);
-  backdrop-filter: blur(var(--cadence-blur-card));
-  -webkit-backdrop-filter: blur(var(--cadence-blur-card));
-  padding: 1.25rem 1.5rem;
-}
-
 /* Dissolve Metrics Summary strip into floating interactive 3D tilt cards */
 html[data-style="motion-3d"] section[aria-label$="Metrics Summary"].cadence-card {
   background-color: transparent;
@@ -314,16 +299,6 @@ html.dark[data-style="motion-3d"]:not(.high-contrast) aside nav button.dark\:bg-
   box-shadow:
     0 10px 22px -10px color-mix(in srgb, var(--color-blue-500) 48%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
-}
-
-html[data-style="motion-3d"] .motion-3d-orb {
-  box-shadow: var(--cadence-shadow-card);
-  transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 200ms ease;
-}
-
-html[data-style="motion-3d"]:not(.reduce-motion) .motion-3d-orb:hover {
-  transform: translateY(-2px) scale(1.04);
-  box-shadow: var(--cadence-shadow-elevated);
 }
 
 /* Reduced motion & high-contrast safeguards */

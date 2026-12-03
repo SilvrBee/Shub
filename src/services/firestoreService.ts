@@ -3,8 +3,11 @@ import {
   deleteDoc,
   deleteField,
   doc,
+  type DocumentReference,
   getDoc,
+  getDocFromCache,
   getDocs,
+  increment,
   onSnapshot,
   query,
   serverTimestamp,
@@ -17,13 +20,12 @@ import {
 import { User } from 'firebase/auth';
 import { auth, db } from './googleAuth';
 import {
-  ActivityLog,
+  AppSettings,
   AreaSettings,
   BodyLogEntry,
   BodySettings,
   ChapterColorId,
   ChapterItem,
-  CommitmentItem,
   CountdownItem,
   DEFAULT_CHAPTER_COLOR,
   FocusSession,
@@ -32,7 +34,6 @@ import {
   JournalConfig,
   JournalDayStat,
   JournalDocConnection,
-  JournalEntrySummary,
   LifeChapter,
   LifeProfileSettings,
   MoneyDueItem,
@@ -42,17 +43,10 @@ import {
   MoneyTransaction,
   MoneyWishlistItem,
   MoodRatingRecord,
-  NoteItem,
-  PersonProfile,
-  PersonSuggestion,
   PlannerBlock,
   PlannerTemplate,
   PlannerTemplateBlock,
-  ReviewSuggestion,
-  ScheduleBlock,
   TaskItem,
-  TimelineEvent,
-  VaultItem,
   VisionGoal,
   YearlyTheme,
 } from '../types/dashboard';
@@ -63,7 +57,15 @@ import {
   validateBodySettings,
 } from '../utils/lifeUtils';
 import { roundMoney, sanitizeMoneyLink, validateMoneySettings } from '../utils/moneyUtils';
-import { validateFocusSettings } from '../utils/focusUtils';
+import {
+  DEFAULT_FOCUS_DAILY_GOAL,
+  validateFocusDailyGoal,
+  validateFocusSettings,
+} from '../utils/focusUtils';
+import {
+  extractSyncedAppSettings,
+  SyncedAppSettings,
+} from '../utils/appSettingsSync';
 import {
   BackupArrayCollectionKey,
   BackupCollectionPreview,
@@ -72,6 +74,7 @@ import {
   BackupImportProgress,
   BackupImportSummary,
   BackupSingletonKey,
+  WorkspaceResetProgress,
 } from '../utils/backupUtils';
 
 export enum OperationType {
@@ -149,6 +152,47 @@ function getDb() {
   return db;
 }
 
+function isOfflineOrCacheMissError(error: unknown): boolean {
+  const code = (error as { code?: unknown })?.code;
+  if (
+    code === 'permission-denied' ||
+    code === 'unauthenticated' ||
+    code === 'invalid-argument'
+  ) {
+    return false;
+  }
+  if (code === 'unavailable' || code === 'not-found') {
+    return true;
+  }
+  if (
+    error instanceof Error &&
+    /offline|unavailable|from cache|not found in cache/i.test(error.message)
+  ) {
+    return true;
+  }
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
+async function resolveDocExistsForUpsert(ref: DocumentReference): Promise<boolean> {
+  try {
+    const snap = await getDoc(ref);
+    return snap.exists();
+  } catch (readError) {
+    if (!isOfflineOrCacheMissError(readError)) {
+      throw readError;
+    }
+    try {
+      const cacheSnap = await getDocFromCache(ref);
+      return cacheSnap.exists();
+    } catch (cacheError) {
+      if (!isOfflineOrCacheMissError(cacheError)) {
+        throw cacheError;
+      }
+      return false;
+    }
+  }
+}
+
 export async function ensureUserRootProfile(user: User): Promise<void> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return;
@@ -166,7 +210,6 @@ export async function ensureUserRootProfile(user: User): Promise<void> {
           displayName: (user.displayName || '').slice(0, 120),
           email: (user.email || '').slice(0, 254),
           photoURL: (user.photoURL || '').slice(0, 500),
-          scratchpad: '',
           autoSyncEnabled: false,
           autoSyncOnOpen: false,
           aiPrivacyAcknowledged: false,
@@ -189,38 +232,6 @@ export async function ensureUserRootProfile(user: User): Promise<void> {
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
-  }
-}
-
-export async function updateUserScratchpad(uid: string, scratchpad: string): Promise<void> {
-  const firestore = getDb();
-  const path = `users/${uid}`;
-  try {
-    await updateDoc(doc(firestore, 'users', uid), {
-      scratchpad: scratchpad.slice(0, 20000),
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
-}
-
-export async function updateUserJournalConfig(
-  uid: string,
-  patch: Partial<JournalConfig>
-): Promise<void> {
-  const firestore = getDb();
-  const path = `users/${uid}`;
-  try {
-    await updateDoc(
-      doc(firestore, 'users', uid),
-      cleanPayload({
-        ...patch,
-        updatedAt: serverTimestamp(),
-      })
-    );
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
@@ -256,7 +267,6 @@ export async function markUserChaptersMigrated(uid: string): Promise<void> {
 export function subscribeUserProfile(
   uid: string,
   onData: (data: {
-    scratchpad: string;
     journalConfig: JournalConfig;
     sidebarCollapsed?: boolean;
     chaptersMigrated?: boolean;
@@ -272,7 +282,6 @@ export function subscribeUserProfile(
       const raw = snap.data() as Record<string, unknown> | undefined;
       if (!raw) {
         onData({
-          scratchpad: '',
           journalConfig: {},
           sidebarCollapsed: undefined,
           chaptersMigrated: undefined,
@@ -282,7 +291,6 @@ export function subscribeUserProfile(
       }
       onData({
         profileExists: true,
-        scratchpad: typeof raw.scratchpad === 'string' ? raw.scratchpad : '',
         sidebarCollapsed:
           typeof raw.sidebarCollapsed === 'boolean' ? raw.sidebarCollapsed : undefined,
         chaptersMigrated:
@@ -499,69 +507,92 @@ export async function clearLegacyTaskAiFields(uid: string, taskId: string): Prom
   });
 }
 
+function serializeTaskCreate(item: TaskItem): Record<string, unknown> {
+  const validSubtasks =
+    item.subtasks && item.subtasks.length > 0
+      ? item.subtasks
+          .filter((st) => st.title.trim().length > 0)
+          .slice(0, 30)
+          .map((st) => ({
+            id: st.id.trim().slice(0, 128) || 'sub',
+            title: st.title.trim().slice(0, 240),
+            completed: Boolean(st.completed),
+          }))
+      : [];
+
+  return {
+    title: item.title.trim().slice(0, 300) || 'Untitled Task',
+    category: item.category?.trim() ? item.category.trim().slice(0, 60) : undefined,
+    priority: item.priority,
+    prioritySource: item.prioritySource === 'auto' ? 'auto' : 'user',
+    priorityAutoPrev: item.priorityAutoPrev,
+    priorityAutoReason: item.priorityAutoReason ? item.priorityAutoReason.slice(0, 160) : undefined,
+    priorityAutoLocked: item.priorityAutoLocked ? true : undefined,
+    dueDate: item.dueDate ? item.dueDate.slice(0, 20) : undefined,
+    dueTime: item.dueTime ? item.dueTime.slice(0, 10) : undefined,
+    deadlineDate: item.deadlineDate ? item.deadlineDate.slice(0, 20) : undefined,
+    deadlineTime: item.deadlineTime ? item.deadlineTime.slice(0, 10) : undefined,
+    completed: Boolean(item.completed),
+    details: item.details ? item.details.slice(0, 4000) : undefined,
+    subtasks: validSubtasks.length > 0 ? validSubtasks : undefined,
+    repeat: item.repeat && item.repeat !== 'none' ? item.repeat : undefined,
+    repeatWeekdays:
+      item.repeat === 'custom' && item.repeatWeekdays && item.repeatWeekdays.length > 0
+        ? item.repeatWeekdays.slice(0, 7)
+        : undefined,
+    recurrenceChildId: item.recurrenceChildId ? item.recurrenceChildId.slice(0, 128) : undefined,
+    durationMinutes:
+      typeof item.durationMinutes === 'number' &&
+      Number.isFinite(item.durationMinutes) &&
+      item.durationMinutes > 0
+        ? Math.max(1, Math.min(1440, Math.round(item.durationMinutes)))
+        : undefined,
+    reminderOffset:
+      item.reminderOffset && item.reminderOffset !== 'default' ? item.reminderOffset : undefined,
+    pinned: item.pinned ? true : undefined,
+  };
+}
+
 export const fsTasks = {
   create: (uid: string, item: TaskItem) =>
-    createUserDoc(uid, 'tasks', item.id, {
-      title: item.title.trim().slice(0, 300),
-      category: item.category?.trim() ? item.category.trim().slice(0, 60) : undefined,
-      priority: item.priority,
-      prioritySource: item.prioritySource === 'auto' ? 'auto' : 'user',
-      priorityAutoPrev: item.priorityAutoPrev,
-      priorityAutoReason: item.priorityAutoReason ? item.priorityAutoReason.slice(0, 160) : undefined,
-      priorityAutoLocked: item.priorityAutoLocked ? true : undefined,
-      dueDate: item.dueDate ? item.dueDate.slice(0, 20) : undefined,
-      dueTime: item.dueTime ? item.dueTime.slice(0, 10) : undefined,
-      deadlineDate: item.deadlineDate ? item.deadlineDate.slice(0, 20) : undefined,
-      deadlineTime: item.deadlineTime ? item.deadlineTime.slice(0, 10) : undefined,
-      completed: item.completed,
-      details: item.details ? item.details.slice(0, 4000) : undefined,
-      subtasks:
-        item.subtasks && item.subtasks.length > 0
-          ? item.subtasks.slice(0, 30).map((st) => ({
-              id: st.id.slice(0, 128),
-              title: st.title.trim().slice(0, 240),
-              completed: Boolean(st.completed),
-            }))
-          : undefined,
-      repeat: item.repeat && item.repeat !== 'none' ? item.repeat : undefined,
-      repeatWeekdays:
-        item.repeat === 'custom' && item.repeatWeekdays && item.repeatWeekdays.length > 0
-          ? item.repeatWeekdays.slice(0, 7)
-          : undefined,
-      recurrenceChildId: item.recurrenceChildId ? item.recurrenceChildId.slice(0, 128) : undefined,
-      durationMinutes:
-        typeof item.durationMinutes === 'number' && Number.isFinite(item.durationMinutes)
-          ? Math.max(1, Math.min(1440, Math.round(item.durationMinutes)))
-          : undefined,
-      reminderOffset:
-        item.reminderOffset && item.reminderOffset !== 'default' ? item.reminderOffset : undefined,
-      pinned: item.pinned ? true : undefined,
-    }),
+    createUserDoc(uid, 'tasks', item.id, serializeTaskCreate(item)),
   update: (uid: string, id: string, patch: Partial<TaskItem>) =>
     updateUserDoc(uid, 'tasks', id, serializeTaskPatch(patch)),
+  completeWithRecurrence: async (
+    uid: string,
+    parentTaskId: string,
+    parentPatch: Pick<TaskItem, 'completed' | 'recurrenceChildId'>,
+    nextOccurrence: TaskItem
+  ): Promise<void> => {
+    const firestore = getDb();
+    const safeParentId = sanitizeId(parentTaskId);
+    const safeChildId = sanitizeId(nextOccurrence.id);
+    const path = `users/${uid}/tasks/${safeParentId}`;
+    try {
+      const batch = writeBatch(firestore);
+      batch.update(
+        doc(firestore, 'users', uid, 'tasks', safeParentId),
+        cleanPayload({
+          completed: Boolean(parentPatch.completed),
+          recurrenceChildId: safeChildId,
+          updatedAt: serverTimestamp(),
+        })
+      );
+      batch.set(
+        doc(firestore, 'users', uid, 'tasks', safeChildId),
+        cleanPayload({
+          ...serializeTaskCreate(nextOccurrence),
+          ownerId: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  },
   remove: (uid: string, id: string) => deleteUserDoc(uid, 'tasks', id),
-};
-
-export const fsSchedule = {
-  create: (uid: string, item: ScheduleBlock) =>
-    createUserDoc(uid, 'schedule', item.id, {
-      title: item.title.slice(0, 200),
-      startTime: item.startTime.slice(0, 10),
-      endTime: item.endTime.slice(0, 10),
-      category: item.category.trim().slice(0, 60) || 'Work',
-      location: item.location?.slice(0, 200),
-    }),
-  update: (uid: string, id: string, patch: Partial<ScheduleBlock>) =>
-    updateUserDoc(uid, 'schedule', id, {
-      ...(patch.title !== undefined ? { title: patch.title.slice(0, 200) } : {}),
-      ...(patch.startTime !== undefined ? { startTime: patch.startTime.slice(0, 10) } : {}),
-      ...(patch.endTime !== undefined ? { endTime: patch.endTime.slice(0, 10) } : {}),
-      ...(patch.category !== undefined
-        ? { category: patch.category.trim().slice(0, 60) || 'Work' }
-        : {}),
-      ...(patch.location !== undefined ? { location: patch.location?.slice(0, 200) } : {}),
-    }),
-  remove: (uid: string, id: string) => deleteUserDoc(uid, 'schedule', id),
 };
 
 function serializePlannerBlockCreate(item: PlannerBlock): Record<string, unknown> {
@@ -786,8 +817,8 @@ export const fsFocusSettings = {
 
     try {
       const ref = doc(firestore, 'users', uid, 'focusSettings', settingsId);
-      const snap = await getDoc(ref);
-      if (snap.exists()) {
+      const exists = await resolveDocExistsForUpsert(ref);
+      if (exists) {
         await updateDoc(ref, {
           pomodoroWorkMinutes: validated.pomodoroWorkMinutes,
           pomodoroShortBreakMinutes: validated.pomodoroShortBreakMinutes,
@@ -822,219 +853,35 @@ export const fsFocusSettings = {
   },
 };
 
-export const fsNotes = {
-  create: (uid: string, item: NoteItem) =>
-    createUserDoc(uid, 'notes', item.id, {
-      title: item.title.slice(0, 300),
-      category: item.category.slice(0, 80),
-      content: item.content.slice(0, 50000),
-    }),
-  update: (uid: string, id: string, patch: Partial<NoteItem>) =>
-    updateUserDoc(uid, 'notes', id, {
-      ...(patch.title !== undefined ? { title: patch.title.slice(0, 300) } : {}),
-      ...(patch.category !== undefined ? { category: patch.category.slice(0, 80) } : {}),
-      ...(patch.content !== undefined ? { content: patch.content.slice(0, 50000) } : {}),
-    }),
-  remove: (uid: string, id: string) => deleteUserDoc(uid, 'notes', id),
-};
-
-// Typed helpers for Journal Intelligence, People, Commitments, Timeline, Vault
-export const fsJournal = {
-  upsertEntry: async (uid: string, entry: JournalEntrySummary, existsAlready: boolean) => {
-    if (existsAlready) {
-      await updateUserDoc(uid, 'journalEntries', entry.id, {
-        heading: entry.heading.slice(0, 300),
-        contentHash: entry.contentHash.slice(0, 128),
-        summary: entry.summary.slice(0, 4000),
-        themes: entry.themes.slice(0, 12),
-        mentionedPeople: entry.mentionedPeople.slice(0, 30),
-        entrySnippet: entry.entrySnippet?.slice(0, 800),
-        syncedAt: entry.syncedAt.slice(0, 64),
-      });
-    } else {
-      await createUserDoc(uid, 'journalEntries', entry.id, {
-        docId: entry.docId.slice(0, 200),
-        docUrl: entry.docUrl?.slice(0, 500),
-        entryDate: entry.entryDate.slice(0, 30),
-        heading: entry.heading.slice(0, 300),
-        contentHash: entry.contentHash.slice(0, 128),
-        summary: entry.summary.slice(0, 4000),
-        themes: entry.themes.slice(0, 12),
-        mentionedPeople: entry.mentionedPeople.slice(0, 30),
-        entrySnippet: entry.entrySnippet?.slice(0, 800),
-        syncedAt: entry.syncedAt.slice(0, 64),
-      });
+export const fsAppSettings = {
+  saveDefault: async (
+    uid: string,
+    settings: AppSettings | SyncedAppSettings
+  ): Promise<void> => {
+    const firestore = getDb();
+    const settingsId = 'default';
+    const path = `users/${uid}/appSettings/${settingsId}`;
+    const synced = extractSyncedAppSettings(settings);
+    try {
+      const ref = doc(firestore, 'users', uid, 'appSettings', settingsId);
+      const exists = await resolveDocExistsForUpsert(ref);
+      if (exists) {
+        await updateDoc(ref, {
+          ...synced,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(ref, {
+          ownerId: uid,
+          ...synced,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
     }
   },
-};
-
-export const fsReviewSuggestions = {
-  create: (uid: string, item: ReviewSuggestion) =>
-    createUserDoc(uid, 'reviewSuggestions', item.id, {
-      kind: item.kind,
-      status: item.status,
-      title: item.title.slice(0, 300),
-      proposedValue: item.proposedValue.slice(0, 1000),
-      amount: typeof item.amount === 'number' ? item.amount : undefined,
-      currency: item.currency?.slice(0, 12),
-      category: item.category?.slice(0, 80),
-      entryDate: item.entryDate.slice(0, 30),
-      sourceEntryId: item.sourceEntryId?.slice(0, 128),
-      excerpt: item.excerpt.slice(0, 800),
-      fingerprint: item.fingerprint.slice(0, 160),
-    }),
-  update: (uid: string, id: string, patch: Partial<ReviewSuggestion>) =>
-    updateUserDoc(uid, 'reviewSuggestions', id, patch as Record<string, unknown>),
-};
-
-export const fsActivityLogs = {
-  create: (uid: string, item: ActivityLog) =>
-    createUserDoc(uid, 'activityLogs', item.id, {
-      kind: item.kind,
-      entryDate: item.entryDate.slice(0, 30),
-      title: item.title.slice(0, 300),
-      value: item.value.slice(0, 1000),
-      amount: typeof item.amount === 'number' ? item.amount : undefined,
-      currency: item.currency?.slice(0, 12),
-      category: item.category?.slice(0, 80),
-      notes: item.notes?.slice(0, 1000),
-      excerpt: item.excerpt?.slice(0, 800),
-      sourceEntryId: item.sourceEntryId?.slice(0, 128),
-      fingerprint: item.fingerprint?.slice(0, 160),
-    }),
-  update: (uid: string, id: string, patch: Partial<ActivityLog>) =>
-    updateUserDoc(uid, 'activityLogs', id, patch as Record<string, unknown>),
-  remove: (uid: string, id: string) => deleteUserDoc(uid, 'activityLogs', id),
-};
-
-export const fsPeople = {
-  create: (uid: string, item: PersonProfile) =>
-    createUserDoc(uid, 'people', item.id, {
-      name: item.name.slice(0, 160),
-      aliases: item.aliases.slice(0, 20),
-      birthday: item.birthday?.slice(0, 40),
-      relationship: item.relationship?.slice(0, 200),
-      lastMentionedDate: item.lastMentionedDate?.slice(0, 30),
-      mentionCount: item.mentionCount,
-      memories: item.memories.slice(0, 40),
-      notes: item.notes?.slice(0, 5000),
-      sourceEntryIds: item.sourceEntryIds.slice(0, 100),
-    }),
-  update: (uid: string, id: string, patch: Partial<PersonProfile>) =>
-    updateUserDoc(uid, 'people', id, patch as Record<string, unknown>),
-  remove: (uid: string, id: string) => deleteUserDoc(uid, 'people', id),
-  merge: async (uid: string, target: PersonProfile, duplicate: PersonProfile) => {
-    const mergedAliases = Array.from(
-      new Set([
-        ...target.aliases,
-        duplicate.name,
-        ...duplicate.aliases,
-      ].filter((a) => a && a.toLowerCase() !== target.name.toLowerCase()))
-    ).slice(0, 20);
-
-    const mergedMemories = Array.from(
-      new Set([...target.memories, ...duplicate.memories])
-    ).slice(0, 40);
-
-    const mergedEntryIds = Array.from(
-      new Set([...target.sourceEntryIds, ...duplicate.sourceEntryIds])
-    ).slice(0, 100);
-
-    const mergedNotes = [target.notes, duplicate.notes]
-      .filter(Boolean)
-      .join('\n\n')
-      .slice(0, 5000);
-
-    const latestDate =
-      (target.lastMentionedDate || '') >= (duplicate.lastMentionedDate || '')
-        ? target.lastMentionedDate
-        : duplicate.lastMentionedDate;
-
-    await updateUserDoc(uid, 'people', target.id, {
-      aliases: mergedAliases,
-      birthday: target.birthday || duplicate.birthday,
-      relationship: target.relationship || duplicate.relationship,
-      lastMentionedDate: latestDate,
-      mentionCount: Math.max(target.mentionCount, mergedEntryIds.length),
-      memories: mergedMemories,
-      notes: mergedNotes || undefined,
-      sourceEntryIds: mergedEntryIds,
-    });
-    await deleteUserDoc(uid, 'people', duplicate.id);
-  },
-};
-
-export const fsPeopleSuggestions = {
-  create: (uid: string, item: PersonSuggestion) =>
-    createUserDoc(uid, 'peopleSuggestions', item.id, {
-      name: item.name.slice(0, 160),
-      relationship: item.relationship?.slice(0, 200),
-      birthday: item.birthday?.slice(0, 40),
-      memory: item.memory?.slice(0, 500),
-      excerpt: item.excerpt.slice(0, 800),
-      entryDate: item.entryDate.slice(0, 30),
-      sourceEntryId: item.sourceEntryId?.slice(0, 128),
-      status: item.status,
-      fingerprint: item.fingerprint.slice(0, 160),
-    }),
-  update: (uid: string, id: string, patch: Partial<PersonSuggestion>) =>
-    updateUserDoc(uid, 'peopleSuggestions', id, patch as Record<string, unknown>),
-};
-
-export const fsCommitments = {
-  create: (uid: string, item: CommitmentItem) =>
-    createUserDoc(uid, 'commitments', item.id, {
-      title: item.title.slice(0, 300),
-      originalStatement: item.originalStatement?.slice(0, 800),
-      context: item.context?.slice(0, 800),
-      dateMentioned: item.dateMentioned.slice(0, 30),
-      dueDate: item.dueDate?.slice(0, 30),
-      status: item.status,
-      sourceEntryId: item.sourceEntryId?.slice(0, 128),
-      fingerprint: item.fingerprint.slice(0, 160),
-    }),
-  update: (uid: string, id: string, patch: Partial<CommitmentItem>) =>
-    updateUserDoc(uid, 'commitments', id, patch as Record<string, unknown>),
-  remove: (uid: string, id: string) => deleteUserDoc(uid, 'commitments', id),
-};
-
-export const fsTimeline = {
-  create: (uid: string, item: TimelineEvent) =>
-    createUserDoc(uid, 'timelineEvents', item.id, {
-      title: item.title.slice(0, 240),
-      description: item.description.slice(0, 2000),
-      eventDate: item.eventDate.slice(0, 30),
-      category: item.category?.slice(0, 80),
-      excerpt: item.excerpt?.slice(0, 800),
-      sourceEntryId: item.sourceEntryId?.slice(0, 128),
-      docUrl: item.docUrl?.slice(0, 500),
-      status: item.status,
-      fingerprint: item.fingerprint.slice(0, 160),
-    }),
-  update: (uid: string, id: string, patch: Partial<TimelineEvent>) =>
-    updateUserDoc(uid, 'timelineEvents', id, patch as Record<string, unknown>),
-  remove: (uid: string, id: string) => deleteUserDoc(uid, 'timelineEvents', id),
-};
-
-export const fsVault = {
-  create: (uid: string, item: VaultItem) =>
-    createUserDoc(uid, 'vaultItems', item.id, {
-      kind: item.kind,
-      title: item.title.slice(0, 300),
-      description: item.description?.slice(0, 4000),
-      url: item.url?.slice(0, 1000),
-      artist: item.artist?.slice(0, 200),
-      dateAdded: item.dateAdded.slice(0, 30),
-      tags: item.tags.slice(0, 12),
-      personId: item.personId?.slice(0, 128),
-      personName: item.personName?.slice(0, 160),
-      timelineEventId: item.timelineEventId?.slice(0, 128),
-      timelineEventTitle: item.timelineEventTitle?.slice(0, 240),
-      sourceEntryId: item.sourceEntryId?.slice(0, 128),
-    }),
-  update: (uid: string, id: string, patch: Partial<VaultItem>) =>
-    updateUserDoc(uid, 'vaultItems', id, patch as Record<string, unknown>),
-  remove: (uid: string, id: string) => deleteUserDoc(uid, 'vaultItems', id),
 };
 
 export const fsMoodRatings = {
@@ -1045,8 +892,8 @@ export const fsMoodRatings = {
     const path = `users/${uid}/moodRatings/${safeDateKey}`;
     try {
       const ref = doc(firestore, 'users', uid, 'moodRatings', safeDateKey);
-      const snap = await getDoc(ref);
-      if (snap.exists()) {
+      const exists = await resolveDocExistsForUpsert(ref);
+      if (exists) {
         await updateDoc(ref, {
           rating: safeRating,
           updatedAt: serverTimestamp(),
@@ -1105,49 +952,6 @@ export const fsChapters = {
   },
 };
 
-export const fsLifeChapter = {
-  saveActive: async (uid: string, chapter: LifeChapter): Promise<void> => {
-    const firestore = getDb();
-    const chapterId = 'active';
-    const path = `users/${uid}/lifeChapters/${chapterId}`;
-    const sanitizedName = (chapter.name || 'Drop Year').trim().slice(0, 120) || 'Drop Year';
-    const sanitizedTheme = (chapter.theme || '').trim().slice(0, 240);
-    const sanitizedStart = (chapter.startDate || '').slice(0, 10);
-    const sanitizedEnd = (chapter.endDate || '').slice(0, 10);
-    const sanitizedGoals = chapter.goals
-      .map((g) => g.trim().slice(0, 80))
-      .filter(Boolean)
-      .slice(0, 10);
-    try {
-      const ref = doc(firestore, 'users', uid, 'lifeChapters', chapterId);
-      const snap = await getDoc(ref);
-      if (snap.exists()) {
-        await updateDoc(ref, {
-          name: sanitizedName,
-          theme: sanitizedTheme,
-          startDate: sanitizedStart,
-          endDate: sanitizedEnd,
-          goals: sanitizedGoals,
-          updatedAt: serverTimestamp(),
-        });
-      } else {
-        await setDoc(ref, {
-          ownerId: uid,
-          name: sanitizedName,
-          theme: sanitizedTheme,
-          startDate: sanitizedStart,
-          endDate: sanitizedEnd,
-          goals: sanitizedGoals,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, path);
-    }
-  },
-};
-
 export const fsLifeProfile = {
   saveDefault: async (uid: string, profile: LifeProfileSettings): Promise<void> => {
     const firestore = getDb();
@@ -1157,8 +961,8 @@ export const fsLifeProfile = {
     const safeExpectancy = Math.max(1, Math.min(150, Math.round(profile.lifeExpectancy)));
     try {
       const ref = doc(firestore, 'users', uid, 'lifeProfiles', profileId);
-      const snap = await getDoc(ref);
-      if (snap.exists()) {
+      const exists = await resolveDocExistsForUpsert(ref);
+      if (exists) {
         await updateDoc(ref, {
           birthDate: safeBirthDate,
           lifeExpectancy: safeExpectancy,
@@ -1203,8 +1007,8 @@ export const fsAreaSettings = {
 
     try {
       const ref = doc(firestore, 'users', uid, 'areaSettings', settingsId);
-      const snap = await getDoc(ref);
-      if (snap.exists()) {
+      const exists = await resolveDocExistsForUpsert(ref);
+      if (exists) {
         await updateDoc(ref, {
           studyWeeklyGoalHours: safeGoal,
           categoryAreaMap: safeMap,
@@ -1284,8 +1088,8 @@ export const fsBodyLogs = {
     const path = `users/${uid}/bodyLogs/${safeDateKey}`;
     try {
       const ref = doc(firestore, 'users', uid, 'bodyLogs', safeDateKey);
-      const snap = await getDoc(ref);
-      if (snap.exists()) {
+      const exists = await resolveDocExistsForUpsert(ref);
+      if (exists) {
         await updateDoc(ref, {
           source: clean.source,
           steps: clean.steps !== undefined ? clean.steps : deleteField(),
@@ -1330,8 +1134,8 @@ export const fsBodySettings = {
     const validated = validateBodySettings(settings);
     try {
       const ref = doc(firestore, 'users', uid, 'bodySettings', settingsId);
-      const snap = await getDoc(ref);
-      if (snap.exists()) {
+      const exists = await resolveDocExistsForUpsert(ref);
+      if (exists) {
         await updateDoc(ref, {
           dailyStepsGoal: validated.dailyStepsGoal,
           updatedAt: serverTimestamp(),
@@ -1358,13 +1162,13 @@ export const fsJournalDocs = {
     const path = `users/${uid}/journalDocs/${yearId}`;
     try {
       const ref = doc(firestore, 'users', uid, 'journalDocs', yearId);
-      const snap = await getDoc(ref);
+      const exists = await resolveDocExistsForUpsert(ref);
       const docId = item.docId.trim().slice(0, 200);
       const docUrl = item.docUrl?.trim().slice(0, 500);
       const docTitle = item.docTitle?.trim().slice(0, 300);
       const lastSyncedAt = item.lastSyncedAt?.trim().slice(0, 64);
 
-      if (snap.exists()) {
+      if (exists) {
         await updateDoc(ref, {
           docId,
           docUrl: docUrl ? docUrl : deleteField(),
@@ -1561,8 +1365,8 @@ export const fsYearlyThemes = {
 
     try {
       const ref = doc(firestore, 'users', uid, 'yearlyThemes', yearId);
-      const snap = await getDoc(ref);
-      if (snap.exists()) {
+      const exists = await resolveDocExistsForUpsert(ref);
+      if (exists) {
         await updateDoc(ref, {
           phrase,
           description,
@@ -1696,8 +1500,8 @@ export const fsMoneySettings = {
     const validated = validateMoneySettings(settings);
     try {
       const ref = doc(firestore, 'users', uid, 'moneySettings', settingsId);
-      const snap = await getDoc(ref);
-      if (snap.exists()) {
+      const exists = await resolveDocExistsForUpsert(ref);
+      if (exists) {
         await updateDoc(ref, {
           currencySymbol: validated.currencySymbol,
           categories: validated.categories,
@@ -1835,17 +1639,17 @@ export const fsMoneySavingsGoals = {
     entryId: string,
     note?: string
   ): Promise<void> => {
-    const rawAmount = Math.min(1_000_000_000, roundMoney(amount));
-    const effectiveAmount =
-      kind === 'withdraw'
-        ? Math.min(rawAmount, Math.max(0, roundMoney(goal.savedAmount)))
-        : rawAmount;
-    if (!Number.isFinite(effectiveAmount) || effectiveAmount <= 0) return;
+    const cleanAmount = Math.min(1_000_000_000, roundMoney(amount));
+    if (!Number.isFinite(cleanAmount) || cleanAmount <= 0) return;
 
-    const nextSavedAmount =
-      kind === 'add'
-        ? Math.min(1_000_000_000, roundMoney(goal.savedAmount + effectiveAmount))
-        : Math.max(0, roundMoney(goal.savedAmount - effectiveAmount));
+    const currentBalance = Math.max(0, roundMoney(goal.savedAmount));
+    if (kind === 'withdraw' && cleanAmount > currentBalance) {
+      throw new Error(
+        `Cannot withdraw more than the current saved balance (${currentBalance}).`
+      );
+    }
+
+    const delta = kind === 'add' ? cleanAmount : -cleanAmount;
 
     const firestore = getDb();
     const safeGoalId = sanitizeId(goal.id);
@@ -1860,14 +1664,14 @@ export const fsMoneySavingsGoals = {
           ownerId: uid,
           goalId: safeGoalId,
           kind,
-          amount: effectiveAmount,
+          amount: cleanAmount,
           dateKey: dateKey.slice(0, 10),
           note: note && note.trim() ? note.trim().slice(0, 200) : undefined,
           createdAt: serverTimestamp(),
         })
       );
       batch.update(doc(firestore, 'users', uid, 'moneySavingsGoals', safeGoalId), {
-        savedAmount: nextSavedAmount,
+        savedAmount: increment(delta),
         updatedAt: serverTimestamp(),
       });
       await batch.commit();
@@ -2078,47 +1882,10 @@ export const fsMoneyWishlist = {
   },
 };
 
-export async function deleteAllJournalIntelligenceData(uid: string): Promise<void> {
-  const firestore = getDb();
-  const collections = [
-    'journalEntries',
-    'reviewSuggestions',
-    'activityLogs',
-    'peopleSuggestions',
-    'commitments',
-    'timelineEvents',
-  ];
-
-  for (const colName of collections) {
-    const path = `users/${uid}/${colName}`;
-    try {
-      const q = query(collection(firestore, 'users', uid, colName), where('ownerId', '==', uid));
-      const snap = await getDocs(q);
-      if (snap.empty) continue;
-      const batch = writeBatch(firestore);
-      for (const d of snap.docs) {
-        batch.delete(d.ref);
-      }
-      await batch.commit();
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, path);
-    }
-  }
-
-  await updateUserJournalConfig(uid, {
-    lastProcessedEntryDate: '',
-    lastProcessedEntryHash: '',
-    lastSyncedAt: '',
-    lastSyncError: '',
-  });
-}
-
 const FIRESTORE_IMPORT_COLLECTION_MAP: Record<BackupArrayCollectionKey, string> = {
   tasks: 'tasks',
   habits: 'habits',
   focusSessions: 'focusSessions',
-  schedule: 'schedule',
-  notes: 'notes',
   moodRatings: 'moodRatings',
   chapters: 'chapters',
   countdowns: 'countdowns',
@@ -2135,6 +1902,8 @@ const FIRESTORE_IMPORT_COLLECTION_MAP: Record<BackupArrayCollectionKey, string> 
 };
 
 const SINGLETON_FIRESTORE_COLLECTION_MAP: Partial<Record<BackupSingletonKey, string>> = {
+  settings: 'appSettings',
+  focusSettings: 'focusSettings',
   lifeProfile: 'lifeProfiles',
   areaSettings: 'areaSettings',
   bodySettings: 'bodySettings',
@@ -2238,30 +2007,6 @@ function buildImportCreatePayload(
             ? Math.max(1, Math.min(600, Math.round(f.plannedMinutes)))
             : undefined,
         note: f.note && f.note.trim() ? f.note.trim().slice(0, 1000) : undefined,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-    case 'schedule': {
-      const s = item as ScheduleBlock;
-      return cleanPayload({
-        ownerId: uid,
-        title: s.title.trim().slice(0, 200),
-        startTime: s.startTime.slice(0, 10),
-        endTime: s.endTime.slice(0, 10),
-        category: s.category.trim().slice(0, 60) || 'Work',
-        location: s.location?.trim() ? s.location.trim().slice(0, 200) : undefined,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-    case 'notes': {
-      const n = item as NoteItem;
-      return cleanPayload({
-        ownerId: uid,
-        title: n.title.slice(0, 300),
-        category: n.category.slice(0, 80),
-        content: n.content.slice(0, 50000),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -2535,6 +2280,32 @@ function buildSingletonCreatePayload(
         updatedAt: serverTimestamp(),
       };
     }
+    case 'settings': {
+      const synced = extractSyncedAppSettings(value);
+      return {
+        ownerId: uid,
+        ...synced,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+    }
+    case 'focusSettings': {
+      const validated = validateFocusSettings(value);
+      return {
+        ownerId: uid,
+        pomodoroWorkMinutes: validated.pomodoroWorkMinutes,
+        pomodoroShortBreakMinutes: validated.pomodoroShortBreakMinutes,
+        pomodoroLongBreakMinutes: validated.pomodoroLongBreakMinutes,
+        pomodoroLongBreakInterval: validated.pomodoroLongBreakInterval,
+        pomodoroAutoStartNext: validated.pomodoroAutoStartNext,
+        customMinutes: validated.customMinutes,
+        chimeVolume: validated.chimeVolume,
+        pomodoroCompletedInCycle: validated.pomodoroCompletedInCycle,
+        activeSession: null,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+    }
     case 'moneySettings': {
       const validated = validateMoneySettings(value);
       return {
@@ -2573,11 +2344,20 @@ export async function importWorkspaceBackupToFirestore(
   uid: string,
   preview: BackupImportPreview,
   options: {
-    existingScratchpad: string;
     overwriteDuplicates: boolean;
+    existingFocusDailyGoal?: number;
+    existingFocusDailyGoalStored?: boolean;
     onProgress?: (progress: BackupImportProgress) => void;
     onApplyLocalAppSettings?: (
       settingsValue: unknown,
+      shouldApply: boolean
+    ) => void;
+    onApplyLocalFocusSettings?: (
+      focusSettingsValue: FocusSettings,
+      shouldApply: boolean
+    ) => void;
+    onApplyLocalFocusDailyGoal?: (
+      dailyGoalMinutes: number,
       shouldApply: boolean
     ) => void;
   }
@@ -2654,7 +2434,9 @@ export async function importWorkspaceBackupToFirestore(
   }
 
   // Handle singletons
-  let pendingScratchpadUpdate: string | null = null;
+  let pendingAppSettingsApply: { value: unknown } | null = null;
+  let pendingFocusSettingsApply: { value: FocusSettings } | null = null;
+  let pendingFocusDailyGoalApply: { value: number } | null = null;
   for (const singleton of preview.singletons) {
     if (!singleton.present) continue;
     if (!singleton.valid || singleton.value === undefined) {
@@ -2671,13 +2453,32 @@ export async function importWorkspaceBackupToFirestore(
     }
 
     if (singleton.key === 'settings') {
-      const shouldApply = overwriteDuplicates || !singleton.existsInWorkspace;
-      if (options.onApplyLocalAppSettings) {
-        options.onApplyLocalAppSettings(singleton.value, shouldApply);
+      const existsInCloud = singletonExistsMap.get('settings') ?? false;
+      const payload = buildSingletonCreatePayload(uid, 'settings', singleton.value);
+      let created = 0;
+      let overwritten = 0;
+      let keptExisting = 0;
+      const shouldApply = overwriteDuplicates || !existsInCloud;
+
+      if (!existsInCloud) {
+        if (payload) {
+          tierAWrites.push({ collectionName: 'appSettings', docId: 'default', payload });
+        }
+        created = 1;
+      } else if (overwriteDuplicates) {
+        deletesQueue.push({ collectionName: 'appSettings', docId: 'default' });
+        if (payload) {
+          tierAWrites.push({ collectionName: 'appSettings', docId: 'default', payload });
+        }
+        overwritten = 1;
+      } else {
+        keptExisting = 1;
       }
-      const created = !singleton.existsInWorkspace ? 1 : 0;
-      const overwritten = singleton.existsInWorkspace && overwriteDuplicates ? 1 : 0;
-      const keptExisting = singleton.existsInWorkspace && !overwriteDuplicates ? 1 : 0;
+
+      if (shouldApply) {
+        pendingAppSettingsApply = { value: singleton.value };
+      }
+
       createdCount += created;
       overwrittenCount += overwritten;
       keptExistingCount += keptExisting;
@@ -2692,10 +2493,14 @@ export async function importWorkspaceBackupToFirestore(
       continue;
     }
 
-    if (singleton.key === 'scratchpad') {
-      const hasExisting = Boolean(options.existingScratchpad && options.existingScratchpad.trim());
-      if (!hasExisting || overwriteDuplicates) {
-        pendingScratchpadUpdate = String(singleton.value);
+    if (singleton.key === 'focusDailyGoal') {
+      const hasExisting =
+        options.existingFocusDailyGoalStored ??
+        (options.existingFocusDailyGoal !== undefined &&
+          options.existingFocusDailyGoal !== DEFAULT_FOCUS_DAILY_GOAL);
+      const shouldApply = overwriteDuplicates || !hasExisting;
+      if (shouldApply) {
+        pendingFocusDailyGoalApply = { value: validateFocusDailyGoal(singleton.value) };
       }
       const created = !hasExisting ? 1 : 0;
       const overwritten = hasExisting && overwriteDuplicates ? 1 : 0;
@@ -2733,6 +2538,15 @@ export async function importWorkspaceBackupToFirestore(
       overwritten = 1;
     } else {
       keptExisting = 1;
+    }
+
+    if (singleton.key === 'focusSettings' && (!existsInCloud || overwriteDuplicates)) {
+      pendingFocusSettingsApply = {
+        value: {
+          ...validateFocusSettings(singleton.value),
+          activeSession: null,
+        },
+      };
     }
 
     createdCount += created;
@@ -2826,8 +2640,7 @@ export async function importWorkspaceBackupToFirestore(
   const totalOps =
     deletesQueue.length +
     tierAWrites.length +
-    tierBWrites.length +
-    (pendingScratchpadUpdate !== null ? 1 : 0);
+    tierBWrites.length;
 
   let completedOps = 0;
   reportProgress(deletesQueue.length > 0 ? 'clearing-overwrites' : 'writing', 0, totalOps);
@@ -2901,14 +2714,17 @@ export async function importWorkspaceBackupToFirestore(
     reportProgress('writing', completedOps, totalOps);
   }
 
-  // Phase 3: Update root scratchpad if needed
-  if (pendingScratchpadUpdate !== null) {
-    await updateUserScratchpad(uid, pendingScratchpadUpdate);
-    completedOps += 1;
-    reportProgress('finalizing', completedOps, totalOps);
-  } else {
-    reportProgress('finalizing', totalOps, totalOps);
+  // Phase 3: Apply synced settings callbacks
+  if (pendingAppSettingsApply && options.onApplyLocalAppSettings) {
+    options.onApplyLocalAppSettings(pendingAppSettingsApply.value, true);
   }
+  if (pendingFocusSettingsApply && options.onApplyLocalFocusSettings) {
+    options.onApplyLocalFocusSettings(pendingFocusSettingsApply.value, true);
+  }
+  if (pendingFocusDailyGoalApply && options.onApplyLocalFocusDailyGoal) {
+    options.onApplyLocalFocusDailyGoal(pendingFocusDailyGoalApply.value, true);
+  }
+  reportProgress('finalizing', totalOps, totalOps);
 
   return {
     overwriteDuplicates,
@@ -2917,5 +2733,174 @@ export async function importWorkspaceBackupToFirestore(
     keptExistingCount,
     skippedInvalidCount,
     collections: summaryCollections,
+  };
+}
+
+/**
+ * Complete list of Firestore user data subcollections deleted by Reset Workspace.
+ * Intentionally excludes `appSettings` (Reset Settings handles settings separately)
+ * and does NOT delete the `users/{uid}` root profile document.
+ */
+export const WORKSPACE_RESET_COLLECTION_NAMES = [
+  // Dependent collections first
+  'moneySavingsEntries',
+  'moneyWishlist',
+  // Current workspace data collections (25 total, including dependents above)
+  'tasks',
+  'schedule',
+  'habits',
+  'focusSessions',
+  'focusSettings',
+  'notes',
+  'plannerBlocks',
+  'plannerTemplates',
+  'chapters',
+  'countdowns',
+  'visionGoals',
+  'moodRatings',
+  'bodyLogs',
+  'bodySettings',
+  'lifeProfiles',
+  'areaSettings',
+  'yearlyThemes',
+  'journalDocs',
+  'journalStats',
+  'moneySettings',
+  'moneyTransactions',
+  'moneySavingsGoals',
+  'moneyDues',
+  // Legacy collections (9 total)
+  'lifeChapters',
+  'journalEntries',
+  'reviewSuggestions',
+  'activityLogs',
+  'people',
+  'peopleSuggestions',
+  'commitments',
+  'timelineEvents',
+  'vaultItems',
+] as const;
+
+/**
+ * Deletes every document across all 34 user data & legacy subcollections in
+ * bounded batches (<= 400 ops per writeBatch) and resets the `scratchpad`
+ * field on `users/{uid}` to `''`. Safe and idempotent to re-run after partial failures.
+ */
+export async function resetUserWorkspaceInFirestore(
+  uid: string,
+  options?: {
+    onProgress?: (progress: WorkspaceResetProgress) => void;
+  }
+): Promise<{ deletedDocsCount: number; clearedScratchpad: boolean }> {
+  const firestore = getDb();
+  const CHUNK_SIZE = 400;
+  const onProgress = options?.onProgress;
+
+  const reportProgress = (
+    phase: WorkspaceResetProgress['phase'],
+    completedOps: number,
+    totalOps: number,
+    collectionName?: string
+  ) => {
+    if (!onProgress) return;
+    const safeTotal = Math.max(1, totalOps);
+    const percent =
+      totalOps === 0 ? 100 : Math.min(100, Math.round((completedOps / safeTotal) * 100));
+    onProgress({
+      phase,
+      collectionName,
+      completedOps,
+      totalOps,
+      percent,
+    });
+  };
+
+  reportProgress('collecting', 0, WORKSPACE_RESET_COLLECTION_NAMES.length + 1);
+
+  const docsToDelete: Array<{
+    collectionName: string;
+    docId: string;
+    ref: DocumentReference;
+  }> = [];
+
+  for (let i = 0; i < WORKSPACE_RESET_COLLECTION_NAMES.length; i += 1) {
+    const colName = WORKSPACE_RESET_COLLECTION_NAMES[i];
+    const path = `users/${uid}/${colName}`;
+    reportProgress('collecting', i, WORKSPACE_RESET_COLLECTION_NAMES.length + 1, colName);
+    try {
+      const snap = await getDocs(
+        query(collection(firestore, 'users', uid, colName), where('ownerId', '==', uid))
+      );
+      for (const d of snap.docs) {
+        docsToDelete.push({
+          collectionName: colName,
+          docId: d.id,
+          ref: d.ref,
+        });
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  }
+
+  let needsScratchpadClear = false;
+  const userProfilePath = `users/${uid}`;
+  try {
+    const userSnap = await getDoc(doc(firestore, 'users', uid));
+    if (userSnap.exists()) {
+      const data = userSnap.data() as Record<string, unknown> | undefined;
+      if (typeof data?.scratchpad === 'string' && data.scratchpad.length > 0) {
+        needsScratchpadClear = true;
+      }
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, userProfilePath);
+  }
+
+  const totalOps = docsToDelete.length + (needsScratchpadClear ? 1 : 0);
+  if (totalOps === 0) {
+    reportProgress('finalizing', 1, 1);
+    return { deletedDocsCount: 0, clearedScratchpad: false };
+  }
+
+  let completedOps = 0;
+  reportProgress('deleting', 0, totalOps);
+
+  for (let i = 0; i < docsToDelete.length; i += CHUNK_SIZE) {
+    const slice = docsToDelete.slice(i, i + CHUNK_SIZE);
+    const batch = writeBatch(firestore);
+    for (const item of slice) {
+      batch.delete(item.ref);
+    }
+    try {
+      await batch.commit();
+    } catch (error) {
+      const sample = slice[0];
+      handleFirestoreError(
+        error,
+        OperationType.DELETE,
+        sample ? `users/${uid}/${sample.collectionName}/${sample.docId}` : userProfilePath
+      );
+    }
+    completedOps += slice.length;
+    reportProgress('deleting', completedOps, totalOps, slice[0]?.collectionName);
+  }
+
+  if (needsScratchpadClear) {
+    try {
+      await updateDoc(doc(firestore, 'users', uid), {
+        scratchpad: '',
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, userProfilePath);
+    }
+    completedOps += 1;
+  }
+
+  reportProgress('finalizing', totalOps, totalOps);
+  return {
+    deletedDocsCount: docsToDelete.length,
+    clearedScratchpad: needsScratchpadClear,
   };
 }

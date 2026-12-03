@@ -38,6 +38,7 @@ import {
   CategoryItem,
   ColorMode,
   DashboardView,
+  DEFAULT_APP_SETTINGS,
   DEFAULT_AREA_SETTINGS,
   DEFAULT_LIFE_PROFILE,
   DEFAULT_MONEY_SETTINGS,
@@ -48,7 +49,6 @@ import {
   LifeProfileSettings,
   MatrixImportantRule,
   MoneySettings,
-  ScheduleBlock,
   SmartSortMode,
   TaskItem,
   TaskPriority,
@@ -60,6 +60,7 @@ import {
   BackupImportProgress,
   BackupImportSummary,
   BackupParseResult,
+  WorkspaceResetProgress,
   getBackupReminderStatus,
 } from '../utils/backupUtils';
 import {
@@ -69,6 +70,7 @@ import {
   resolvePlannerDayWindow,
 } from '../utils/plannerUtils';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import { ResetWorkspaceModal } from './ResetWorkspaceModal';
 import { useIsDoodleTheme } from '../hooks/useCadenceStyle';
 import { DoodleHeaderScene } from './DoodleKit';
 import { CustomCheckbox } from './ui/CustomCheckbox';
@@ -83,7 +85,6 @@ export type BrowserNotificationStatus = NotificationPermission | 'unsupported';
 interface SettingsViewProps {
   settings: AppSettings;
   tasks: TaskItem[];
-  schedule: ScheduleBlock[];
   isDark?: boolean;
   notificationPermission: BrowserNotificationStatus;
   onRequestNotificationPermission: () => void;
@@ -93,7 +94,14 @@ interface SettingsViewProps {
   onReorderCategories: (nextOrder: CategoryItem[]) => void;
   onDeleteCategory: (id: string, reassignToName: string) => void;
   onResetSettings: () => void;
-  onResetWorkspace: () => void;
+  onResetWorkspace: (
+    onProgress?: (progress: WorkspaceResetProgress) => void,
+    options?: {
+      skipBackupDownload?: boolean;
+      existingBackupFilename?: string | null;
+      onBackupDownloaded?: (filename: string) => void;
+    }
+  ) => Promise<{ backupFilename?: string } | void> | void;
   onExportWorkspace: () => void;
   lastBackupAt: string | null;
   onPreviewBackupFile: (file: File) => Promise<BackupParseResult>;
@@ -113,6 +121,7 @@ interface SettingsViewProps {
   isSigningIn: boolean;
   onSignIn: () => void;
   onSignOut: () => void;
+  initialExpandedSections?: Partial<Record<SettingsSectionId, boolean>>;
 }
 
 const THEME_OPTIONS: Array<{
@@ -216,10 +225,94 @@ const INITIAL_COLLAPSED_SECTIONS: Record<SettingsSectionId, boolean> = {
   pwa: false,
 };
 
+export const MAX_FOCUS_LABEL_LENGTH = 120;
+
+export function normalizeFocusLabelDraft(nextValue: string): string {
+  return nextValue.slice(0, MAX_FOCUS_LABEL_LENGTH);
+}
+
+export function resolveFocusLabelCommit(
+  draftValue: string,
+  previousSavedValue: string
+): {
+  nextDraft: string;
+  valueToSave: string | null;
+} {
+  const trimmed = draftValue.trim().slice(0, MAX_FOCUS_LABEL_LENGTH);
+  if (!trimmed) {
+    const fallback =
+      previousSavedValue.trim().slice(0, MAX_FOCUS_LABEL_LENGTH) ||
+      DEFAULT_APP_SETTINGS.defaultFocusLabel;
+    return { nextDraft: fallback, valueToSave: null };
+  }
+  return {
+    nextDraft: trimmed,
+    valueToSave: trimmed !== previousSavedValue ? trimmed : null,
+  };
+}
+
+interface DefaultFocusLabelFieldProps {
+  value: string;
+  onSave: (nextLabel: string) => void;
+}
+
+export function DefaultFocusLabelField({ value, onSave }: DefaultFocusLabelFieldProps) {
+  const [draft, setDraft] = useState(value);
+  const skipNextBlurRef = useRef(false);
+
+  useEffect(() => {
+    setDraft(value);
+  }, [value]);
+
+  const commit = () => {
+    const { nextDraft, valueToSave } = resolveFocusLabelCommit(draft, value);
+    setDraft(nextDraft);
+    if (valueToSave !== null) {
+      onSave(valueToSave);
+    }
+  };
+
+  return (
+    <div>
+      <label
+        htmlFor="settings-focus-label"
+        className="block text-sm font-medium text-slate-900 dark:text-slate-100 mb-1"
+      >
+        Default Focus Label
+      </label>
+      <input
+        id="settings-focus-label"
+        type="text"
+        maxLength={MAX_FOCUS_LABEL_LENGTH}
+        value={draft}
+        onChange={(e) => setDraft(normalizeFocusLabelDraft(e.target.value))}
+        onBlur={() => {
+          if (skipNextBlurRef.current) {
+            skipNextBlurRef.current = false;
+            return;
+          }
+          commit();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commit();
+            if (typeof document !== 'undefined' && document.activeElement === e.currentTarget) {
+              skipNextBlurRef.current = true;
+              e.currentTarget.blur();
+            }
+          }
+        }}
+        placeholder={DEFAULT_APP_SETTINGS.defaultFocusLabel}
+        className="cadence-input w-full px-3.5 py-2 rounded-lg text-sm text-slate-900 dark:text-slate-100"
+      />
+    </div>
+  );
+}
+
 export function SettingsView({
   settings,
   tasks,
-  schedule,
   isDark = false,
   notificationPermission,
   onRequestNotificationPermission,
@@ -245,24 +338,34 @@ export function SettingsView({
   isSigningIn,
   onSignIn,
   onSignOut,
+  initialExpandedSections,
 }: SettingsViewProps) {
   const isDoodle = useIsDoodleTheme();
-  const [confirmResetWorkspace, setConfirmResetWorkspace] = useState(false);
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [isResettingWorkspace, setIsResettingWorkspace] = useState(false);
+  const [resetProgress, setResetProgress] = useState<WorkspaceResetProgress | null>(null);
+  const [resetErrorMessage, setResetErrorMessage] = useState<string | null>(null);
+  const [downloadedResetBackupFilename, setDownloadedResetBackupFilename] = useState<string | null>(
+    null
+  );
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [expectancyDraft, setExpectancyDraft] = useState(String(lifeProfile.lifeExpectancy));
   const [studyGoalDraft, setStudyGoalDraft] = useState(
     String(areaSettings.studyWeeklyGoalHours)
   );
   const [currencyDraft, setCurrencyDraft] = useState(moneySettings.currencySymbol);
-  const [expandedSections, setExpandedSections] = useState<Record<SettingsSectionId, boolean>>(
-    INITIAL_COLLAPSED_SECTIONS
-  );
+  const [expandedSections, setExpandedSections] = useState<Record<SettingsSectionId, boolean>>(() => ({
+    ...INITIAL_COLLAPSED_SECTIONS,
+    ...(initialExpandedSections ?? {}),
+  }));
 
   // Backup import state
   const backupFileInputRef = useRef<HTMLInputElement | null>(null);
   const [importPreview, setImportPreview] = useState<BackupImportPreview | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [importErrorTitle, setImportErrorTitle] = useState<string>('Backup file refused');
   const [overwriteDuplicates, setOverwriteDuplicates] = useState(false);
+  const [confirmOverwriteImport, setConfirmOverwriteImport] = useState(false);
   const [isParsingBackup, setIsParsingBackup] = useState(false);
   const [isImportingBackup, setIsImportingBackup] = useState(false);
   const [importProgress, setImportProgress] = useState<BackupImportProgress | null>(null);
@@ -354,19 +457,23 @@ export function SettingsView({
 
     setIsParsingBackup(true);
     setImportError(null);
+    setImportErrorTitle('Backup file refused');
     setImportPreview(null);
     setImportSummary(null);
     setOverwriteDuplicates(false);
+    setConfirmOverwriteImport(false);
     setImportProgress(null);
 
     try {
       const result = await onPreviewBackupFile(file);
       if (!result.ok) {
+        setImportErrorTitle('Backup file refused');
         setImportError(result.error);
       } else {
         setImportPreview(result.preview);
       }
     } catch (err) {
+      setImportErrorTitle('Backup file refused');
       setImportError(
         err instanceof Error ? err.message : 'Unable to read the selected backup file.'
       );
@@ -377,6 +484,12 @@ export function SettingsView({
 
   const handleConfirmImport = async () => {
     if (!importPreview || isImportingBackup) return;
+    if (overwriteDuplicates && !confirmOverwriteImport) {
+      setConfirmOverwriteImport(true);
+      return;
+    }
+
+    setConfirmOverwriteImport(false);
     setIsImportingBackup(true);
     setImportError(null);
     setImportProgress({
@@ -394,6 +507,9 @@ export function SettingsView({
       setImportPreview(null);
       showNotice('Backup import complete');
     } catch (err) {
+      setImportErrorTitle(
+        overwriteDuplicates ? 'Overwrite import did not complete' : 'Backup import failed'
+      );
       setImportError(
         err instanceof Error ? err.message : 'Failed to import backup records.'
       );
@@ -1230,39 +1346,6 @@ export function SettingsView({
               );
             })()}
           </div>
-
-          <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Overview Sections
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {[
-                { key: 'showFocusChart' as const, label: '7-Day Focus Output Chart' },
-                { key: 'showFocusTimer' as const, label: 'Compact Focus Timer' },
-                { key: 'showScratchpad' as const, label: 'Quick Scratchpad' },
-                { key: 'showGoogleCard' as const, label: 'Google Workspace Card' },
-              ].map((item) => (
-                <div
-                  key={item.key}
-                  className="editorial-subtle-box flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0B0F17]/50"
-                >
-                  <label
-                    htmlFor={`settings-overview-${item.key}`}
-                    className="text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer flex-1"
-                  >
-                    {item.label}
-                  </label>
-                  <CustomCheckbox
-                    id={`settings-overview-${item.key}`}
-                    size="sm"
-                    checked={settings[item.key]}
-                    onChange={(checked) => onUpdateSettings({ [item.key]: checked })}
-                    ariaLabel={`Show ${item.label}`}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
         )}
       </section>
@@ -1562,22 +1645,10 @@ export function SettingsView({
               />
             </div>
 
-            <div>
-              <label
-                htmlFor="settings-focus-label"
-                className="block text-sm font-medium text-slate-900 dark:text-slate-100 mb-1"
-              >
-                Default Focus Label
-              </label>
-              <input
-                id="settings-focus-label"
-                type="text"
-                value={settings.defaultFocusLabel}
-                onChange={(e) => onUpdateSettings({ defaultFocusLabel: e.target.value })}
-                placeholder="Deep work sprint"
-                className="cadence-input w-full px-3.5 py-2 rounded-lg text-sm text-slate-900 dark:text-slate-100"
-              />
-            </div>
+            <DefaultFocusLabelField
+              value={settings.defaultFocusLabel}
+              onSave={(nextLabel) => onUpdateSettings({ defaultFocusLabel: nextLabel })}
+            />
 
             <div>
               <label
@@ -1839,7 +1910,6 @@ export function SettingsView({
             <CategoryManager
               categories={settings.categories}
               tasks={tasks}
-              schedule={schedule}
               onAddCategory={(cat) => {
                 onAddCategory(cat);
                 showNotice(`Added category "${cat.name}"`);
@@ -2192,7 +2262,7 @@ export function SettingsView({
                 Data
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Export your complete workspace archive, restore from a backup file, or reset local defaults
+                Export your complete workspace archive, restore from a backup file, or reset your workspace
               </p>
             </div>
           </div>
@@ -2296,7 +2366,7 @@ export function SettingsView({
                   <div className="flex items-start gap-2.5">
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                     <div className="space-y-0.5">
-                      <p className="font-semibold">Backup file refused</p>
+                      <p className="font-semibold">{importErrorTitle}</p>
                       <p className="opacity-90">{importError}</p>
                     </div>
                   </div>
@@ -2333,6 +2403,7 @@ export function SettingsView({
                       onClick={() => {
                         setImportPreview(null);
                         setOverwriteDuplicates(false);
+                        setConfirmOverwriteImport(false);
                       }}
                       className="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 self-start sm:self-auto"
                     >
@@ -2434,7 +2505,12 @@ export function SettingsView({
                         id="settings-backup-overwrite"
                         size="sm"
                         checked={overwriteDuplicates}
-                        onChange={setOverwriteDuplicates}
+                        onChange={(checked) => {
+                          setOverwriteDuplicates(checked);
+                          if (!checked) {
+                            setConfirmOverwriteImport(false);
+                          }
+                        }}
                         ariaLabel="Overwrite duplicates"
                       />
                       <span className="text-xs text-slate-700 dark:text-slate-300">
@@ -2445,22 +2521,56 @@ export function SettingsView({
                       </span>
                     </label>
 
-                    <button
-                      type="button"
-                      disabled={isImportingBackup || importPreview.totals.valid === 0}
-                      onClick={() => void handleConfirmImport()}
-                      className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-                    >
-                      <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>
-                        {isImportingBackup
-                          ? 'Importing...'
-                          : `Import (${activePreviewWriteCount} ${
-                              activePreviewWriteCount === 1 ? 'record' : 'records'
-                            } to write)`}
-                      </span>
-                    </button>
+                    {!(overwriteDuplicates && confirmOverwriteImport) && (
+                      <button
+                        type="button"
+                        disabled={isImportingBackup || importPreview.totals.valid === 0}
+                        onClick={() => void handleConfirmImport()}
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                      >
+                        <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>
+                          {isImportingBackup
+                            ? 'Importing...'
+                            : `Import (${activePreviewWriteCount} ${
+                                activePreviewWriteCount === 1 ? 'record' : 'records'
+                              } to write)`}
+                        </span>
+                      </button>
+                    )}
                   </div>
+
+                  {overwriteDuplicates && confirmOverwriteImport && !isImportingBackup && (
+                    <div
+                      role="alertdialog"
+                      aria-label="Confirm overwrite import"
+                      className="p-3.5 rounded-lg border border-amber-300/80 dark:border-amber-800/80 bg-amber-50/80 dark:bg-amber-950/30 space-y-3 text-xs text-amber-950 dark:text-amber-100"
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
+                        <p className="font-medium leading-relaxed">
+                          This will replace matching items. A backup of your current data will be downloaded first.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmOverwriteImport(false)}
+                          className="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-amber-100/80 dark:hover:bg-amber-900/40 transition-colors"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleConfirmImport()}
+                          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium text-white bg-rose-600 hover:bg-rose-700 transition-colors"
+                        >
+                          <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Download backup &amp; overwrite</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {isImportingBackup && importProgress && (
                     <div className="space-y-1.5 pt-1">
@@ -2555,36 +2665,18 @@ export function SettingsView({
                 <span>Reset Settings</span>
               </button>
 
-              {!confirmResetWorkspace ? (
-                <button
-                  type="button"
-                  onClick={() => setConfirmResetWorkspace(true)}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
-                >
-                  <span>Reset Local Workspace</span>
-                </button>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onResetWorkspace();
-                      setConfirmResetWorkspace(false);
-                      showNotice('Local workspace reset to defaults');
-                    }}
-                    className="px-3.5 py-2 rounded-lg text-xs font-medium text-white bg-rose-600 hover:bg-rose-700 transition-colors"
-                  >
-                    Confirm Reset
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmResetWorkspace(false)}
-                    className="px-3 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setResetErrorMessage(null);
+                  setResetProgress(null);
+                  setDownloadedResetBackupFilename(null);
+                  setResetModalOpen(true);
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+              >
+                <span>Reset Workspace</span>
+              </button>
             </div>
           </div>
         )}
@@ -2640,6 +2732,52 @@ export function SettingsView({
         </div>
         )}
       </section>
+
+      <ResetWorkspaceModal
+        isOpen={resetModalOpen}
+        isSignedIn={Boolean(user)}
+        isResetting={isResettingWorkspace}
+        progress={resetProgress}
+        errorMessage={resetErrorMessage}
+        downloadedBackupFilename={downloadedResetBackupFilename}
+        onCancel={() => {
+          if (isResettingWorkspace) return;
+          setResetModalOpen(false);
+          setResetErrorMessage(null);
+          setResetProgress(null);
+          setDownloadedResetBackupFilename(null);
+        }}
+        onConfirmReset={async () => {
+          if (isResettingWorkspace) return;
+          setIsResettingWorkspace(true);
+          setResetErrorMessage(null);
+          setResetProgress({
+            phase: downloadedResetBackupFilename ? 'collecting' : 'backing-up',
+            completedOps: 0,
+            totalOps: 1,
+            percent: 5,
+          });
+          try {
+            await onResetWorkspace(setResetProgress, {
+              skipBackupDownload: Boolean(downloadedResetBackupFilename),
+              existingBackupFilename: downloadedResetBackupFilename,
+              onBackupDownloaded: (filename) => setDownloadedResetBackupFilename(filename),
+            });
+            setResetModalOpen(false);
+            setResetProgress(null);
+            setDownloadedResetBackupFilename(null);
+            showNotice('Workspace reset cleanly');
+          } catch (err) {
+            setResetErrorMessage(
+              err instanceof Error
+                ? err.message
+                : 'Reset did not finish. Your backup was downloaded. Try again.'
+            );
+          } finally {
+            setIsResettingWorkspace(false);
+          }
+        }}
+      />
     </div>
   );
 }

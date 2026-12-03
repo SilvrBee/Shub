@@ -517,8 +517,7 @@ export function DoodleHeaderScene({ tab, mascotOverride }: DoodleHeaderSceneProp
   if (!isDoodle) return null;
 
   switch (tab) {
-    case DashboardView.Home:
-    case DashboardView.Overview: {
+    case DashboardView.Home: {
       const mState: MascotState = mascotOverride ?? 'waving';
       return (
         <div
@@ -605,7 +604,6 @@ export function DoodleHeaderScene({ tab, mascotOverride }: DoodleHeaderSceneProp
     }
 
     case DashboardView.Planner:
-    case DashboardView.Schedule:
       return (
         <div
           aria-hidden="true"
@@ -693,7 +691,6 @@ export function DoodleHeaderScene({ tab, mascotOverride }: DoodleHeaderSceneProp
     }
 
     case DashboardView.Journal:
-    case DashboardView.Notes:
       return (
         <div
           aria-hidden="true"
@@ -712,32 +709,6 @@ export function DoodleHeaderScene({ tab, mascotOverride }: DoodleHeaderSceneProp
               <rect x="91" y="21" width="7" height="11" rx="2" fill="var(--doodle-coral, #fb7185)" stroke={DOODLE_INK} strokeWidth="2.3" />
             </g>
             <path d="M88 45 Q95 40, 102 45" stroke="var(--doodle-accent, #3b82f6)" strokeWidth="2.4" strokeLinecap="round" />
-          </svg>
-        </div>
-      );
-
-    case DashboardView.GoogleWorkspace:
-      return (
-        <div
-          aria-hidden="true"
-          className="doodle-scene-frame hidden sm:flex items-center px-3 py-1.5 shrink-0"
-        >
-          <svg width="108" height="54" viewBox="0 0 114 56" fill="none" className="overflow-visible">
-            <rect x="8" y="13" width="38" height="30" rx="8" fill="#ffffff" stroke={DOODLE_INK} strokeWidth="2.3" />
-            <circle cx="20" cy="24" r="5" fill="var(--doodle-mint, #34d399)" stroke={DOODLE_INK} strokeWidth="1.8" />
-            <line x1="29" y1="24" x2="39" y2="24" stroke={DOODLE_INK} strokeWidth="2" strokeLinecap="round" />
-            <line x1="15" y1="34" x2="36" y2="34" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" />
-            {/* Dotted paper plane loop */}
-            <path d="M50 31 Q64 14, 77 25" stroke={DOODLE_INK} strokeWidth="2" strokeDasharray="3 3" strokeLinecap="round" />
-            <path
-              d="M72 20 L102 14 L87 38 L81 28 Z"
-              fill="var(--doodle-accent-soft, #bfdbfe)"
-              stroke={DOODLE_INK}
-              strokeWidth="2.3"
-              strokeLinejoin="round"
-            />
-            <path d="M81 28 L102 14" stroke={DOODLE_INK} strokeWidth="1.9" />
-            <path d="M57 10 L58.5 6 L60 10 L64 11.5 L60 13 L58.5 17 L57 13 L53 11.5 Z" fill="var(--doodle-sun, #fbbc04)" stroke={DOODLE_INK} strokeWidth="1.4" className="doodle-sparkle-twinkle" />
           </svg>
         </div>
       );
@@ -941,27 +912,6 @@ export function DoodleEmptyScene({ kind }: { kind: EmptyIllustrationKind }) {
         </svg>
       );
 
-    case 'schedule':
-      return (
-        <svg viewBox="0 0 176 112" fill="none" aria-hidden="true" className="w-44 h-28 mx-auto overflow-visible">
-          <DoodleCloud width={52} />
-          <g transform="translate(116, 8)">
-            <DoodleStar size={24} className="doodle-sparkle-twinkle" />
-          </g>
-          <rect x="28" y="24" width="112" height="72" rx="14" fill="#ffffff" stroke={DOODLE_INK} strokeWidth="2.6" />
-          <line x1="28" y1="43" x2="140" y2="43" stroke={DOODLE_INK} strokeWidth="2.4" />
-          <circle cx="45" cy="33.5" r="3.5" fill="var(--doodle-coral, #fb7185)" stroke={DOODLE_INK} strokeWidth="1.8" />
-          <circle cx="58" cy="33.5" r="3.5" fill="var(--doodle-sun, #fbbc04)" stroke={DOODLE_INK} strokeWidth="1.8" />
-          <rect x="40" y="54" width="54" height="14" rx="7" fill="var(--doodle-accent-soft, #bfdbfe)" stroke={DOODLE_INK} strokeWidth="2.2" />
-          <rect x="64" y="74" width="60" height="13" rx="6.5" fill="var(--doodle-mint, #34d399)" stroke={DOODLE_INK} strokeWidth="2.2" strokeDasharray="5 3" />
-          <g transform="translate(122, 48)">
-            <circle cx="18" cy="18" r="17" fill="var(--doodle-sun, #fbbc04)" stroke={DOODLE_INK} strokeWidth="2.5" />
-            <circle cx="18" cy="18" r="11" fill="#fff" stroke={DOODLE_INK} strokeWidth="1.8" />
-            <path d="M18 11 v7 l5 3" stroke={DOODLE_INK} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-          </g>
-        </svg>
-      );
-
     case 'focus':
       return (
         <svg viewBox="0 0 176 112" fill="none" aria-hidden="true" className="w-44 h-28 mx-auto overflow-visible">
@@ -1015,7 +965,6 @@ export function DoodleEmptyScene({ kind }: { kind: EmptyIllustrationKind }) {
       );
 
     case 'journal':
-    case 'notes':
       return (
         <svg viewBox="0 0 176 112" fill="none" aria-hidden="true" className="w-44 h-28 mx-auto overflow-visible">
           <rect x="42" y="18" width="80" height="78" rx="11" transform="rotate(-6 42 18)" fill="var(--doodle-accent-soft, #bfdbfe)" stroke={DOODLE_INK} strokeWidth="2.4" />
@@ -1119,7 +1068,6 @@ export function DoodleEmptyScene({ kind }: { kind: EmptyIllustrationKind }) {
 
     case 'stats':
     case 'reports':
-    case 'workspace':
       return (
         <svg viewBox="0 0 176 112" fill="none" aria-hidden="true" className="w-44 h-28 mx-auto overflow-visible">
           <rect x="16" y="24" width="66" height="52" rx="12" fill="#ffffff" stroke={DOODLE_INK} strokeWidth="2.5" />

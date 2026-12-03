@@ -1,8 +1,6 @@
 import {
   FocusSession,
   HabitItem,
-  NoteItem,
-  ScheduleBlock,
   TaskCategory,
   TaskItem,
   TaskPriority,
@@ -173,49 +171,6 @@ export const INITIAL_TASKS: TaskItem[] = [
   },
 ];
 
-export const INITIAL_SCHEDULE: ScheduleBlock[] = [
-  {
-    id: 'sched-1',
-    title: 'Deep Work: Roadmap & Strategy Brief',
-    startTime: '08:30',
-    endTime: '10:30',
-    category: TaskCategory.Work,
-    location: 'Home Studio',
-  },
-  {
-    id: 'sched-2',
-    title: 'Product & Engineering Sync',
-    startTime: '11:00',
-    endTime: '11:45',
-    category: TaskCategory.Work,
-    location: 'Video Conference',
-  },
-  {
-    id: 'sched-3',
-    title: 'Midday Walk & Lunch',
-    startTime: '12:30',
-    endTime: '13:30',
-    category: TaskCategory.Health,
-    location: 'Neighborhood Park',
-  },
-  {
-    id: 'sched-4',
-    title: 'Quarterly Finance & Budget Review',
-    startTime: '14:30',
-    endTime: '15:30',
-    category: TaskCategory.Finance,
-    location: 'Desk',
-  },
-  {
-    id: 'sched-5',
-    title: '5 km Tempo Run',
-    startTime: '17:45',
-    endTime: '18:30',
-    category: TaskCategory.Health,
-    location: 'Waterfront Trail',
-  },
-];
-
 export const INITIAL_HABITS: HabitItem[] = [
   {
     id: 'habit-1',
@@ -309,33 +264,3 @@ export const INITIAL_FOCUS_SESSIONS: FocusSession[] = [
     dateKey: getOffsetDateKey(-6),
   },
 ];
-
-export const INITIAL_NOTES: NoteItem[] = [
-  {
-    id: 'note-1',
-    title: 'Weekly Priorities & Principles',
-    category: 'Planning',
-    content:
-      '1. Protect the 08:30–10:30 deep work block every morning.\n2. Close open loops on the Q4 product roadmap before Friday afternoon.\n3. Keep meetings concise with written pre-reads.\n\nReading list:\n- Thinking in Systems (Chapters 4–6)\n- Designing Data-Intensive Applications (Replication notes)',
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'note-2',
-    title: 'Q4 Financial Check-In',
-    category: 'Finance',
-    content:
-      'Savings rate target: 28% of net monthly income.\nEmergency reserve: fully funded (6 months).\nUpcoming expenses:\n- Annual insurance renewal (Dec 12)\n- Travel booking for winter break',
-    updatedAt: new Date(Date.now() - 26 * 3600 * 1000).toISOString(),
-  },
-  {
-    id: 'note-3',
-    title: 'Product Architecture Scratchpad',
-    category: 'Work',
-    content:
-      'Key trade-offs to review on Thursday:\n- Keep state persistence deterministic and client-local where latency matters.\n- Avoid unnecessary modal chains; prefer inline edits for high-frequency workflows.\n- Audit keyboard shortcuts for power users.',
-    updatedAt: new Date(Date.now() - 50 * 3600 * 1000).toISOString(),
-  },
-];
-
-export const DEFAULT_SCRATCHPAD =
-  'Call Elena after the 11:00 sync regarding Q4 budget sign-off.\nPick up dark roast beans on the walk back.';

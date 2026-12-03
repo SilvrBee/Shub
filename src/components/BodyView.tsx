@@ -470,7 +470,7 @@ export function BodyView({
         aria-label="Walk streak and body goals"
         className="editorial-rise editorial-rise-3 cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800"
       >
-        <div className="aurora-kpi-card p-5">
+        <div className="p-5">
           <div className="flex items-center justify-between gap-2">
             <p className="editorial-kpi-label text-xs font-medium text-slate-500 dark:text-slate-400">
               Walk streak
@@ -495,7 +495,7 @@ export function BodyView({
           </p>
         </div>
 
-        <div className="aurora-kpi-card p-5">
+        <div className="p-5">
           <div className="flex items-center justify-between gap-2">
             <p className="editorial-kpi-label text-xs font-medium text-slate-500 dark:text-slate-400">
               Active days (7d)
@@ -513,7 +513,7 @@ export function BodyView({
           </p>
         </div>
 
-        <div className="aurora-kpi-card p-5">
+        <div className="p-5">
           <div className="flex items-center justify-between gap-2">
             <p className="editorial-kpi-label text-xs font-medium text-slate-500 dark:text-slate-400">
               Daily steps goal

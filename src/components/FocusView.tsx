@@ -42,6 +42,7 @@ import {
   stopAmbientSound,
 } from '../utils/ambientAudio';
 import {
+  DEFAULT_FOCUS_DAILY_GOAL,
   FOCUS_EXTEND_MINUTES,
   FOCUS_GIVE_UP_MIN_LOG_SECONDS,
   FOCUS_JUST_5_MINUTES,
@@ -54,7 +55,10 @@ import {
   getPhaseDurationMinutes,
   isCompletedWorkSession,
   isFocusWorkSession,
+  readSavedDailyGoal,
   resolveNextPomodoroPhase,
+  validateFocusDailyGoal,
+  writeSavedDailyGoal,
 } from '../utils/focusUtils';
 import { deriveForestPlants } from '../utils/forestUtils';
 import { playFocusChime } from '../utils/notificationSound';
@@ -84,9 +88,11 @@ interface FocusViewProps {
   notificationPermission?: FocusNotificationPermission;
   defaultFocusMinutes?: 15 | 25 | 50;
   defaultFocusLabel?: string;
+  dailyGoalMinutes?: number;
   style?: AppStyleId;
   reducedMotion?: boolean;
   onUpdateFocusSettings?: (patch: Partial<FocusSettings>) => void;
+  onUpdateDailyGoal?: (minutes: number) => void;
   onStartFocusSession?: (params: {
     mode: FocusTimerMode;
     phase: FocusPhase;
@@ -115,25 +121,9 @@ const MODE_OPTIONS: Array<{ id: FocusTimerMode; label: string }> = [
 
 const CUSTOM_PRESETS = [15, 30, 45, 60, 90];
 const DAILY_GOAL_PRESETS = [60, 90, 120, 180, 240];
-const DAILY_GOAL_STORAGE_KEY = 'cadence_focus_daily_goal';
 
 type SessionLogFilter = 'all' | 'work' | 'breaks' | 'cancelled';
 type StudioPanelTab = 'stats' | 'log' | 'forest';
-
-function readSavedDailyGoal(): number {
-  if (typeof window === 'undefined') return 120;
-  try {
-    const raw = window.localStorage.getItem(DAILY_GOAL_STORAGE_KEY);
-    if (!raw) return 120;
-    const parsed = Number.parseInt(raw, 10);
-    if (Number.isFinite(parsed) && parsed >= 15 && parsed <= 600) {
-      return parsed;
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return 120;
-}
 
 function formatModeLabel(mode?: FocusTimerMode): string {
   if (mode === 'pomodoro') return 'Pomodoro';
@@ -159,9 +149,11 @@ export function FocusView({
   notificationPermission = 'default',
   defaultFocusMinutes = 25,
   defaultFocusLabel = 'Deep work sprint',
+  dailyGoalMinutes: externalDailyGoalMinutes,
   style = 'classic',
   reducedMotion = false,
   onUpdateFocusSettings,
+  onUpdateDailyGoal,
   onStartFocusSession,
   onUpdateActiveIntention,
   onStopStopwatchComplete,
@@ -197,7 +189,13 @@ export function FocusView({
   const [studioTab, setStudioTab] = useState<StudioPanelTab>('stats');
   const [zenMode, setZenMode] = useState(false);
   const enteredFullscreenRef = useRef(false);
-  const [dailyGoalMinutes, setDailyGoalMinutes] = useState<number>(() => readSavedDailyGoal());
+  const [internalDailyGoalMinutes, setInternalDailyGoalMinutes] = useState<number>(() =>
+    readSavedDailyGoal()
+  );
+  const dailyGoalMinutes =
+    externalDailyGoalMinutes !== undefined
+      ? validateFocusDailyGoal(externalDailyGoalMinutes)
+      : internalDailyGoalMinutes;
   const [editingGoal, setEditingGoal] = useState(false);
 
   const [ambientPreset, setAmbientPreset] = useState<AmbientSoundId>('off');
@@ -278,14 +276,11 @@ export function FocusView({
 
   // Persist daily goal locally
   const handleUpdateDailyGoal = (minutes: number) => {
-    const clamped = Math.max(15, Math.min(600, Math.round(minutes || 120)));
-    setDailyGoalMinutes(clamped);
-    if (typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem(DAILY_GOAL_STORAGE_KEY, String(clamped));
-      } catch {
-        // ignore storage failures
-      }
+    const clamped = validateFocusDailyGoal(minutes || DEFAULT_FOCUS_DAILY_GOAL);
+    if (onUpdateDailyGoal) {
+      onUpdateDailyGoal(clamped);
+    } else {
+      setInternalDailyGoalMinutes(writeSavedDailyGoal(clamped));
     }
   };
 

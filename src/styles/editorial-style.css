@@ -97,14 +97,6 @@ html[data-style="editorial-style"]:not(.high-contrast) .cadence-shell {
   background-size: 160px 160px;
 }
 
-/* Broadsheet masthead framing on top page hero */
-html[data-style="editorial-style"]:not(.high-contrast) .aurora-hero-header {
-  border-top: 3px solid var(--editorial-ink-rule);
-  border-bottom: 1px solid var(--editorial-ink-rule);
-  padding-top: 1.125rem;
-  padding-bottom: 1.125rem;
-}
-
 /* Strong print magazine typographic hierarchy */
 html[data-style="editorial-style"] main h1 {
   font-family: var(--cadence-font-display);
@@ -241,10 +233,6 @@ html[data-style="editorial-style"] section[aria-label$="Metrics Summary"].cadenc
 html[data-style="editorial-style"] .cadence-card.editorial-toolbar {
   border-bottom: 1px solid var(--cadence-border-color);
   padding: 0.875rem 0;
-}
-
-html[data-style="editorial-style"] .cadence-card.editorial-split-pane {
-  border-bottom: 1px solid var(--cadence-border-color);
 }
 
 /* Modals and toasts stay solid archival paper with sharp ink frame */

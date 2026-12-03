@@ -165,6 +165,49 @@ export function validateFocusSettings(raw: unknown): FocusSettings {
   };
 }
 
+export const DAILY_GOAL_STORAGE_KEY = 'cadence_focus_daily_goal';
+export const DEFAULT_FOCUS_DAILY_GOAL = 120;
+
+export function validateFocusDailyGoal(raw: unknown): number {
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return Math.max(15, Math.min(600, Math.round(raw)));
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    const parsed = Number(raw.trim());
+    if (Number.isFinite(parsed)) {
+      return Math.max(15, Math.min(600, Math.round(parsed)));
+    }
+  }
+  return DEFAULT_FOCUS_DAILY_GOAL;
+}
+
+export function readSavedDailyGoal(): number {
+  if (typeof window === 'undefined') return DEFAULT_FOCUS_DAILY_GOAL;
+  try {
+    const raw = window.localStorage.getItem(DAILY_GOAL_STORAGE_KEY);
+    if (!raw) return DEFAULT_FOCUS_DAILY_GOAL;
+    const parsed = Number.parseInt(raw, 10);
+    if (Number.isFinite(parsed) && parsed >= 15 && parsed <= 600) {
+      return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_FOCUS_DAILY_GOAL;
+}
+
+export function writeSavedDailyGoal(minutes: number): number {
+  const clamped = validateFocusDailyGoal(minutes);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(DAILY_GOAL_STORAGE_KEY, String(clamped));
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return clamped;
+}
+
 export interface TimerSnapshot {
   elapsedSeconds: number;
   remainingSeconds: number | null;

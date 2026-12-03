@@ -73,22 +73,36 @@ export function normalizeCategoryIcon(icon: unknown): string {
   return 'Folder';
 }
 
-export function normalizeCategories(raw: unknown): CategoryItem[] {
+export const MAX_CATEGORIES = 30;
+
+export interface NormalizeCategoriesOptions {
+  maxCount?: number;
+}
+
+export function normalizeCategories(
+  raw: unknown,
+  options?: NormalizeCategoriesOptions
+): CategoryItem[] {
   if (!Array.isArray(raw) || raw.length === 0) {
     return DEFAULT_CATEGORIES.map((c) => ({ ...c }));
   }
+
+  const maxCount =
+    options?.maxCount !== undefined ? Math.max(1, options.maxCount) : MAX_CATEGORIES;
 
   const seenNames = new Set<string>();
   const seenIds = new Set<string>();
   const result: CategoryItem[] = [];
 
-  raw.forEach((item, index) => {
-    if (!item || typeof item !== 'object') return;
+  for (let index = 0; index < raw.length; index += 1) {
+    if (result.length >= maxCount) break;
+    const item = raw[index];
+    if (!item || typeof item !== 'object') continue;
     const candidate = item as Partial<CategoryItem>;
     const rawName = typeof candidate.name === 'string' ? candidate.name.trim().slice(0, 60) : '';
-    if (!rawName) return;
+    if (!rawName) continue;
     const nameKey = rawName.toLowerCase();
-    if (seenNames.has(nameKey)) return;
+    if (seenNames.has(nameKey)) continue;
     seenNames.add(nameKey);
 
     let id =
@@ -106,7 +120,7 @@ export function normalizeCategories(raw: unknown): CategoryItem[] {
       icon: normalizeCategoryIcon(candidate.icon),
       color: normalizeCategoryColor(candidate.color, index),
     });
-  });
+  }
 
   if (result.length === 0) {
     return DEFAULT_CATEGORIES.map((c) => ({ ...c }));

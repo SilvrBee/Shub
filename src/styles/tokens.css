@@ -186,10 +186,6 @@ html[data-density="compact"] main {
   -webkit-backdrop-filter: blur(var(--cadence-blur-card));
 }
 
-.cadence-card-pad {
-  padding: var(--cadence-space-card);
-}
-
 .cadence-stack > * + * {
   margin-top: var(--cadence-space-section);
 }

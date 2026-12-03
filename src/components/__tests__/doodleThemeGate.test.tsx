@@ -24,24 +24,18 @@ import {
   DoodleStar,
 } from '../DoodleKit';
 import { EmptyIllustrationKind, EmptyStateIllustration } from '../EmptyStateIllustration';
-import { FocusTimerCard } from '../FocusTimerCard';
 import { FocusView } from '../FocusView';
 import { HabitsView } from '../HabitsView';
 import { HomeView } from '../HomeView';
 import { JournalView } from '../JournalView';
 import { LifeView } from '../LifeView';
 import { MoneyView } from '../MoneyView';
-import { NotesView } from '../NotesView';
-import { OverviewView } from '../OverviewView';
-import { PlaceholderPageView } from '../PlaceholderPageView';
 import { PlannerView } from '../PlannerView';
 import { ReportsView } from '../ReportsView';
-import { ScheduleView } from '../ScheduleView';
 import { SettingsView } from '../SettingsView';
 import { StatsView } from '../StatsView';
 import { TasksView } from '../TasksView';
 import { VisionView } from '../VisionView';
-import { WorkspaceView } from '../WorkspaceView';
 
 const ORIGINAL_DOCUMENT = globalThis.document;
 
@@ -97,11 +91,8 @@ const PRIMARY_NON_DOODLE_STYLES: AppStyleId[] = [
 const EMPTY_KINDS: EmptyIllustrationKind[] = [
   'tasks',
   'planner',
-  'schedule',
   'focus',
   'habits',
-  'notes',
-  'workspace',
   'journal',
   'body',
   'money',
@@ -113,14 +104,10 @@ const EMPTY_KINDS: EmptyIllustrationKind[] = [
 
 const HEADER_TABS: DashboardView[] = [
   DashboardView.Home,
-  DashboardView.Overview,
   DashboardView.Tasks,
   DashboardView.Planner,
-  DashboardView.Schedule,
   DashboardView.Focus,
   DashboardView.Habits,
-  DashboardView.Notes,
-  DashboardView.GoogleWorkspace,
   DashboardView.Journal,
   DashboardView.Body,
   DashboardView.Money,
@@ -244,30 +231,6 @@ describe('doodle theme gating', () => {
             ),
           ],
           [
-            'OverviewView',
-            renderToStaticMarkup(
-              <OverviewView
-                tasks={[]}
-                schedule={[]}
-                habits={[]}
-                focusSessions={[]}
-                scratchpad=""
-                settings={settings}
-                isSignedIn={false}
-                hasWorkspaceToken={false}
-                isSigningIn={false}
-                onSignIn={noop}
-                onUpdateScratchpad={noop}
-                onToggleTask={noop}
-                onQuickAddTask={noop}
-                onOpenMultiAddWithText={noop}
-                onCompleteFocusSession={noop}
-                onNavigate={noop}
-                onOpenNewTaskModal={noop}
-              />
-            ),
-          ],
-          [
             'PlannerView',
             renderToStaticMarkup(
               <PlannerView
@@ -317,12 +280,6 @@ describe('doodle theme gating', () => {
             ),
           ],
           [
-            'FocusTimerCard',
-            renderToStaticMarkup(
-              <FocusTimerCard style={style} onCompleteSession={noop} />
-            ),
-          ],
-          [
             'HabitsView',
             renderToStaticMarkup(
               <HabitsView
@@ -332,44 +289,6 @@ describe('doodle theme gating', () => {
                 onToggleHabitDate={noop}
                 onAddHabit={noop}
                 onDeleteHabit={noop}
-              />
-            ),
-          ],
-          [
-            'NotesView',
-            renderToStaticMarkup(
-              <NotesView
-                notes={[]}
-                onCreateNote={() => 'note-1'}
-                onUpdateNote={noop}
-                onDeleteNote={noop}
-              />
-            ),
-          ],
-          [
-            'ScheduleView',
-            renderToStaticMarkup(
-              <ScheduleView
-                schedule={[]}
-                categories={settings.categories}
-                onOpenCategoryManager={noop}
-                onAddBlock={noop}
-                onDeleteBlock={noop}
-              />
-            ),
-          ],
-          [
-            'WorkspaceView',
-            renderToStaticMarkup(
-              <WorkspaceView
-                user={null}
-                accessToken={null}
-                isSigningIn={false}
-                authError={null}
-                onSignIn={noop}
-                onSignOut={noop}
-                onTokenExpired={noop}
-                onImportCalendarEvent={noop}
               />
             ),
           ],
@@ -520,16 +439,11 @@ describe('doodle theme gating', () => {
             ),
           ],
           [
-            'PlaceholderPageView',
-            renderToStaticMarkup(<PlaceholderPageView view={DashboardView.Reports} />),
-          ],
-          [
             'SettingsView',
             renderToStaticMarkup(
               <SettingsView
                 settings={settings}
                 tasks={[]}
-                schedule={[]}
                 notificationPermission="default"
                 onRequestNotificationPermission={noop}
                 onUpdateSettings={noop}

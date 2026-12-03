@@ -507,6 +507,45 @@ export function computeSavingsGoalMetrics(goal: MoneySavingsGoal): {
   };
 }
 
+export interface SavingsEntryValidationResult {
+  valid: boolean;
+  amount: number;
+  error?: string;
+}
+
+export function validateSavingsGoalEntry(
+  goal: Pick<MoneySavingsGoal, 'savedAmount'>,
+  kind: MoneySavingsEntryKind,
+  rawAmount: number,
+  currencySymbol = '₹'
+): SavingsEntryValidationResult {
+  const cleanAmount = Math.min(1_000_000_000, roundMoney(rawAmount));
+  if (!Number.isFinite(cleanAmount) || cleanAmount <= 0) {
+    return {
+      valid: false,
+      amount: 0,
+      error: 'Enter an amount greater than 0.',
+    };
+  }
+
+  const currentBalance = Math.max(0, roundMoney(goal.savedAmount));
+  if (kind === 'withdraw' && cleanAmount > currentBalance) {
+    return {
+      valid: false,
+      amount: cleanAmount,
+      error:
+        currentBalance <= 0
+          ? 'Nothing saved yet to withdraw from this goal.'
+          : `Cannot withdraw more than your current saved balance (${formatMoney(currentBalance, currencySymbol)}).`,
+    };
+  }
+
+  return {
+    valid: true,
+    amount: cleanAmount,
+  };
+}
+
 export function computeDuesTotals(dues: MoneyDueItem[]): {
   owedToMe: number;
   iOwe: number;

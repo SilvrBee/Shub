@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
+  DashboardView,
   DEFAULT_APP_SETTINGS,
   DEFAULT_AREA_SETTINGS,
   DEFAULT_BODY_SETTINGS,
+  DEFAULT_CHAPTER_COLOR,
+  DEFAULT_FOCUS_SETTINGS,
+  DEFAULT_LIFE_CHAPTER,
   DEFAULT_LIFE_PROFILE,
   DEFAULT_MONEY_SETTINGS,
   TaskPriority,
@@ -12,14 +16,26 @@ import {
   BACKUP_OVERDUE_DAYS,
   BACKUP_SCHEMA_VERSION,
   buildBackupFilename,
+  buildPreImportBackupFilename,
+  buildPreResetBackupFilename,
   buildWorkspaceBackupPayload,
   CadenceWorkspaceSnapshot,
+  executeSafeBackupImport,
+  executeSafeWorkspaceReset,
   getBackupReminderStatus,
   MAX_BACKUP_FILE_BYTES,
   MAX_BACKUP_RECORDS_PER_COLLECTION,
   parseAndPreviewBackup,
+  resetLocalWorkspaceStorage,
   serializeWorkspaceBackup,
 } from '../backupUtils';
+import { DEFAULT_FOCUS_DAILY_GOAL } from '../focusUtils';
+import { detectLocalUserDataForImport } from '../localImportPrompt';
+import {
+  INITIAL_FOCUS_SESSIONS,
+  INITIAL_HABITS,
+  INITIAL_TASKS,
+} from '../../data/initialData';
 
 function createEmptySnapshot(): CadenceWorkspaceSnapshot {
   return {
@@ -36,12 +52,9 @@ function createEmptySnapshot(): CadenceWorkspaceSnapshot {
       categories: [...DEFAULT_MONEY_SETTINGS.categories],
       categoryBudgets: { ...DEFAULT_MONEY_SETTINGS.categoryBudgets },
     },
-    scratchpad: '',
     tasks: [],
     habits: [],
     focusSessions: [],
-    schedule: [],
-    notes: [],
     moodRatings: [],
     chapters: [],
     countdowns: [],
@@ -62,7 +75,6 @@ function createPopulatedSnapshot(): CadenceWorkspaceSnapshot {
   const base = createEmptySnapshot();
   return {
     ...base,
-    scratchpad: 'Weekly intentions',
     tasks: [
       {
         id: 'task-1',
@@ -92,24 +104,6 @@ function createPopulatedSnapshot(): CadenceWorkspaceSnapshot {
         minutes: 25,
         completedAt: '2026-11-29T10:00:00.000Z',
         dateKey: '2026-11-29',
-      },
-    ],
-    schedule: [
-      {
-        id: 'sched-1',
-        title: 'Architecture sync',
-        startTime: '10:00',
-        endTime: '11:00',
-        category: 'Work',
-      },
-    ],
-    notes: [
-      {
-        id: 'note-1',
-        title: 'Reading notes',
-        category: 'Personal',
-        content: 'Key takeaways',
-        updatedAt: '2026-11-28T12:00:00.000Z',
       },
     ],
     moodRatings: [
@@ -292,16 +286,15 @@ describe('backupUtils export shape and filename', () => {
       'schemaVersion',
       'exportedAt',
       'settings',
+      'focusSettings',
+      'focusDailyGoal',
       'lifeProfile',
       'areaSettings',
       'bodySettings',
       'moneySettings',
-      'scratchpad',
       'tasks',
       'habits',
       'focusSessions',
-      'schedule',
-      'notes',
       'moodRatings',
       'chapters',
       'countdowns',
@@ -581,7 +574,6 @@ describe('backupUtils strict import validation & preview counts', () => {
       lifeProfile: false,
       bodySettings: false,
       moneySettings: false,
-      scratchpad: false,
     });
 
     expect(res.ok).toBe(true);
@@ -754,6 +746,100 @@ describe('backupUtils merge and overwrite behavior', () => {
       expect(nextWorkspace.settings.style).toBe('classic');
     }
   });
+
+  it('silently falls back legacy defaultView values (overview, schedule, notes, workspace) in imported backup settings to home', () => {
+    const existing = createPopulatedSnapshot();
+    const legacyViews = ['overview', 'schedule', 'notes', 'workspace'] as const;
+
+    for (const legacyView of legacyViews) {
+      const backup = {
+        schemaVersion: 2,
+        exportedAt: '2026-11-29T12:00:00.000Z',
+        settings: {
+          ...DEFAULT_APP_SETTINGS,
+          defaultView: legacyView,
+        },
+      };
+
+      const parsed = parseAndPreviewBackup(JSON.stringify(backup), existing);
+      expect(parsed.ok, `Expected backup with defaultView "${legacyView}" to parse`).toBe(true);
+      if (!parsed.ok) continue;
+
+      const settingsPreview = parsed.preview.singletons.find((s) => s.key === 'settings');
+      expect(settingsPreview?.valid).toBe(true);
+      expect((settingsPreview?.value as { defaultView?: string } | undefined)?.defaultView).toBe(
+        DashboardView.Home
+      );
+
+      const { nextWorkspace } = applyBackupMergeToWorkspace(existing, parsed.preview, true);
+      expect(nextWorkspace.settings.defaultView).toBe(DashboardView.Home);
+    }
+
+    const activeBackup = {
+      schemaVersion: 2,
+      exportedAt: '2026-11-29T12:00:00.000Z',
+      settings: {
+        ...DEFAULT_APP_SETTINGS,
+        defaultView: DashboardView.Planner,
+      },
+    };
+    const activeParsed = parseAndPreviewBackup(JSON.stringify(activeBackup), existing);
+    expect(activeParsed.ok).toBe(true);
+    if (activeParsed.ok) {
+      const { nextWorkspace } = applyBackupMergeToWorkspace(existing, activeParsed.preview, true);
+      expect(nextWorkspace.settings.defaultView).toBe(DashboardView.Planner);
+    }
+  });
+
+  it('accepts older backups containing removed scratchpad, schedule, and notes fields without errors and ignores them', () => {
+    const existing = createEmptySnapshot();
+    const legacyBackup = JSON.stringify({
+      schemaVersion: 2,
+      exportedAt: '2026-11-15T10:00:00.000Z',
+      scratchpad: 'Old quick thoughts that should be ignored',
+      schedule: [
+        {
+          id: 'sched-legacy-1',
+          title: 'Morning standup',
+          startTime: '09:00',
+          endTime: '09:30',
+          category: 'Work',
+        },
+      ],
+      notes: [
+        {
+          id: 'note-legacy-1',
+          title: 'Old note',
+          category: 'General',
+          content: 'Legacy note body',
+          updatedAt: '2026-11-15T09:00:00.000Z',
+        },
+      ],
+      tasks: [
+        {
+          id: 'task-kept-1',
+          title: 'Task from older backup',
+          priority: TaskPriority.Medium,
+          completed: false,
+          createdAt: '2026-11-15T08:00:00.000Z',
+        },
+      ],
+    });
+
+    const parsed = parseAndPreviewBackup(legacyBackup, existing);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    expect(parsed.preview.totals.invalidRecords).toBe(0);
+    expect(parsed.preview.totals.valid).toBe(1);
+    expect(parsed.preview.collections.some((c) => c.key === ('schedule' as string))).toBe(false);
+    expect(parsed.preview.collections.some((c) => c.key === ('notes' as string))).toBe(false);
+    expect(parsed.preview.singletons.some((s) => s.key === ('scratchpad' as string))).toBe(false);
+
+    const { nextWorkspace, summary } = applyBackupMergeToWorkspace(existing, parsed.preview, false);
+    expect(summary.createdCount).toBe(1);
+    expect(nextWorkspace.tasks.some((t) => t.id === 'task-kept-1')).toBe(true);
+  });
 });
 
 describe('backupUtils reminder nudge status', () => {
@@ -795,3 +881,491 @@ describe('backupUtils reminder nudge status', () => {
     });
   });
 });
+
+describe('backupUtils safe overwrite import', () => {
+  it('formats pre-import filenames as cadence-pre-import-YYYY-MM-DD-HHMM.json', () => {
+    const dt = new Date(2026, 11, 1, 3, 7, 45);
+    expect(buildPreImportBackupFilename(dt)).toBe('cadence-pre-import-2026-12-01-0307.json');
+  });
+
+  it('downloads a full pre-import backup before running overwrite import', async () => {
+    const snapshot = createPopulatedSnapshot();
+    const fixedNow = new Date(2026, 11, 1, 9, 45, 0);
+    const callOrder: string[] = [];
+    let downloadedContent = '';
+    let downloadedFilename = '';
+
+    const summary = await executeSafeBackupImport({
+      overwriteDuplicates: true,
+      now: () => fixedNow,
+      getWorkspaceSnapshot: () => snapshot,
+      downloadBackupFile: (serialized, filename) => {
+        callOrder.push('download');
+        downloadedContent = serialized;
+        downloadedFilename = filename;
+      },
+      onBackupDownloaded: (_iso, filename) => {
+        callOrder.push(`recorded:${filename}`);
+      },
+      onErrorToast: vi.fn(),
+      runImport: async () => {
+        callOrder.push('import');
+        return {
+          overwriteDuplicates: true,
+          createdCount: 0,
+          overwrittenCount: 1,
+          keptExistingCount: 0,
+          skippedInvalidCount: 0,
+          collections: [],
+        };
+      },
+    });
+
+    expect(downloadedFilename).toBe('cadence-pre-import-2026-12-01-0945.json');
+    expect(callOrder).toEqual([
+      'download',
+      'recorded:cadence-pre-import-2026-12-01-0945.json',
+      'import',
+    ]);
+    expect(summary.overwrittenCount).toBe(1);
+
+    const parsed = parseAndPreviewBackup(downloadedContent, createEmptySnapshot());
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.preview.totals.valid).toBeGreaterThan(15);
+    }
+  });
+
+  it('stops before importing and shows error toast if pre-import backup download fails', async () => {
+    const snapshot = createPopulatedSnapshot();
+    const runImport = vi.fn();
+    const onBackupDownloaded = vi.fn();
+    const onErrorToast = vi.fn();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      await expect(
+        executeSafeBackupImport({
+          overwriteDuplicates: true,
+          getWorkspaceSnapshot: () => snapshot,
+          downloadBackupFile: () => {
+            throw new Error('Blob download blocked');
+          },
+          onBackupDownloaded,
+          onErrorToast,
+          runImport,
+        })
+      ).rejects.toThrow("Couldn't generate the pre-import backup file");
+
+      expect(runImport).not.toHaveBeenCalled();
+      expect(onBackupDownloaded).not.toHaveBeenCalled();
+      expect(onErrorToast).toHaveBeenCalledTimes(1);
+      expect(onErrorToast.mock.calls[0][0]).toContain("Couldn't generate the pre-import backup file");
+    } finally {
+      consoleErrorSpy.mockRestore();
+    }
+  });
+
+  it('surfaces a recovery message naming the pre-import backup file when overwrite import fails midway', async () => {
+    const snapshot = createPopulatedSnapshot();
+    const fixedNow = new Date(2026, 11, 1, 14, 5, 0);
+    const onErrorToast = vi.fn();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      await expect(
+        executeSafeBackupImport({
+          overwriteDuplicates: true,
+          now: () => fixedNow,
+          getWorkspaceSnapshot: () => snapshot,
+          downloadBackupFile: vi.fn(),
+          onErrorToast,
+          runImport: async () => {
+            throw new Error('Batch write interrupted');
+          },
+        })
+      ).rejects.toThrow('cadence-pre-import-2026-12-01-1405.json');
+
+      expect(onErrorToast).toHaveBeenCalledTimes(1);
+      expect(onErrorToast.mock.calls[0][0]).toContain('The import did not finish');
+      expect(onErrorToast.mock.calls[0][0]).toContain('cadence-pre-import-2026-12-01-1405.json');
+    } finally {
+      consoleErrorSpy.mockRestore();
+    }
+  });
+
+  it('keeps non-overwrite merge imports unchanged without downloading a pre-import backup', async () => {
+    const downloadBackupFile = vi.fn();
+    const onBackupDownloaded = vi.fn();
+    const onErrorToast = vi.fn();
+    const expectedSummary = {
+      overwriteDuplicates: false,
+      createdCount: 2,
+      overwrittenCount: 0,
+      keptExistingCount: 1,
+      skippedInvalidCount: 0,
+      collections: [],
+    };
+
+    const result = await executeSafeBackupImport({
+      overwriteDuplicates: false,
+      getWorkspaceSnapshot: createPopulatedSnapshot,
+      downloadBackupFile,
+      onBackupDownloaded,
+      onErrorToast,
+      runImport: async () => expectedSummary,
+    });
+
+    expect(result).toEqual(expectedSummary);
+    expect(downloadBackupFile).not.toHaveBeenCalled();
+    expect(onBackupDownloaded).not.toHaveBeenCalled();
+    expect(onErrorToast).not.toHaveBeenCalled();
+
+    const originalError = new Error('Merge network error');
+    await expect(
+      executeSafeBackupImport({
+        overwriteDuplicates: false,
+        getWorkspaceSnapshot: createPopulatedSnapshot,
+        downloadBackupFile,
+        onErrorToast,
+        runImport: async () => {
+          throw originalError;
+        },
+      })
+    ).rejects.toBe(originalError);
+    expect(onErrorToast).not.toHaveBeenCalled();
+  });
+});
+
+describe('backupUtils v2 focusSettings & focusDailyGoal coverage + v1 compatibility', () => {
+  it('round-trips focusSettings (always forcing activeSession: null) and focusDailyGoal', () => {
+    const customFocusSettings = {
+      ...DEFAULT_FOCUS_SETTINGS,
+      pomodoroWorkMinutes: 45,
+      pomodoroShortBreakMinutes: 10,
+      pomodoroAutoStartNext: true,
+      chimeVolume: 0.4,
+      activeSession: {
+        id: 'active-1',
+        mode: 'pomodoro' as const,
+        phase: 'work' as const,
+        startTimestampMs: 1_764_583_200_000,
+        targetDurationSeconds: 2700,
+        intention: 'Sensitive active sprint',
+      },
+    };
+    const snapshot: CadenceWorkspaceSnapshot = {
+      ...createEmptySnapshot(),
+      focusSettings: customFocusSettings,
+      focusDailyGoal: 180,
+    };
+
+    const payload = buildWorkspaceBackupPayload(snapshot, new Date('2026-12-01T10:10:00.000Z'));
+    expect(payload.schemaVersion).toBe(2);
+    expect(payload.focusSettings).toEqual({
+      ...customFocusSettings,
+      activeSession: null,
+    });
+    expect(payload.focusDailyGoal).toBe(180);
+
+    const existing = {
+      ...createEmptySnapshot(),
+      focusSettings: { ...DEFAULT_FOCUS_SETTINGS, activeSession: null },
+      focusDailyGoal: DEFAULT_FOCUS_DAILY_GOAL,
+    };
+    const parsed = parseAndPreviewBackup(JSON.stringify(payload), existing, {
+      focusSettings: false,
+      focusDailyGoal: false,
+    });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    const fsPreview = parsed.preview.singletons.find((s) => s.key === 'focusSettings');
+    const goalPreview = parsed.preview.singletons.find((s) => s.key === 'focusDailyGoal');
+    expect(fsPreview).toMatchObject({ present: true, valid: true });
+    expect(goalPreview).toMatchObject({ present: true, valid: true, value: 180 });
+
+    const { nextWorkspace } = applyBackupMergeToWorkspace(existing, parsed.preview, false);
+    expect(nextWorkspace.focusSettings).toEqual({
+      ...customFocusSettings,
+      activeSession: null,
+    });
+    expect(nextWorkspace.focusDailyGoal).toBe(180);
+  });
+
+  it('strips any activeSession inside imported focusSettings and rejects invalid daily goals', () => {
+    const existing = createEmptySnapshot();
+    const rawBackup = JSON.stringify({
+      schemaVersion: 2,
+      exportedAt: '2026-12-01T10:00:00.000Z',
+      focusSettings: {
+        ...DEFAULT_FOCUS_SETTINGS,
+        pomodoroWorkMinutes: 35,
+        pomodoroShortBreakMinutes: 7,
+        chimeVolume: 0.85,
+        activeSession: {
+          id: 'injected-active',
+          mode: 'custom',
+          phase: 'work',
+          startTimestampMs: 1_764_583_200_000,
+          targetDurationSeconds: 1800,
+          intention: 'Injected',
+        },
+      },
+      focusDailyGoal: 9000, // out of bounds (15..600)
+    });
+
+    const parsed = parseAndPreviewBackup(rawBackup, existing);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    const fsPreview = parsed.preview.singletons.find((s) => s.key === 'focusSettings');
+    const goalPreview = parsed.preview.singletons.find((s) => s.key === 'focusDailyGoal');
+    expect(fsPreview?.valid).toBe(true);
+    expect((fsPreview?.value as { activeSession: unknown })?.activeSession).toBeNull();
+    expect(goalPreview?.valid).toBe(false);
+    expect(goalPreview?.reason).toContain('focusDailyGoal');
+  });
+
+  it('imports older schemaVersion 1 backups without focusSettings or focusDailyGoal cleanly', () => {
+    const customExistingFocus = {
+      ...DEFAULT_FOCUS_SETTINGS,
+      pomodoroWorkMinutes: 50,
+      pomodoroShortBreakMinutes: 10,
+      pomodoroAutoStartNext: true,
+      activeSession: null,
+    };
+    const existing: CadenceWorkspaceSnapshot = {
+      ...createEmptySnapshot(),
+      focusSettings: customExistingFocus,
+      focusDailyGoal: 210,
+    };
+
+    const legacyV1Backup = JSON.stringify({
+      schemaVersion: 1,
+      exportedAt: '2026-11-01T08:00:00.000Z',
+      tasks: [
+        {
+          id: 'legacy-task-1',
+          title: 'Imported from v1',
+          priority: TaskPriority.Medium,
+          completed: false,
+          createdAt: '2026-11-01T08:00:00.000Z',
+        },
+      ],
+    });
+
+    const parsed = parseAndPreviewBackup(legacyV1Backup, existing);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    const fsPreview = parsed.preview.singletons.find((s) => s.key === 'focusSettings');
+    const goalPreview = parsed.preview.singletons.find((s) => s.key === 'focusDailyGoal');
+    expect(fsPreview?.present).toBe(false);
+    expect(goalPreview?.present).toBe(false);
+
+    const { nextWorkspace, summary } = applyBackupMergeToWorkspace(existing, parsed.preview, true);
+    expect(summary.createdCount).toBe(1);
+    expect(nextWorkspace.tasks.some((t) => t.id === 'legacy-task-1')).toBe(true);
+    expect(nextWorkspace.focusSettings).toEqual(existing.focusSettings);
+    expect(nextWorkspace.focusDailyGoal).toBe(210);
+  });
+});
+
+describe('backupUtils safe workspace reset and local reset helper', () => {
+  it('formats pre-reset filenames as cadence-pre-reset-YYYY-MM-DD-HHMM.json', () => {
+    const dt = new Date(2026, 11, 2, 5, 9, 30);
+    expect(buildPreResetBackupFilename(dt)).toBe('cadence-pre-reset-2026-12-02-0509.json');
+  });
+
+  it('downloads full backup before resetting, aborts if backup fails, and supports retry without re-downloading', async () => {
+    const snapshot = createPopulatedSnapshot();
+    const fixedNow = new Date(2026, 11, 2, 8, 15, 0);
+    const callOrder: string[] = [];
+    let downloadedName = '';
+    let downloadedJson = '';
+
+    const okResult = await executeSafeWorkspaceReset({
+      now: () => fixedNow,
+      getWorkspaceSnapshot: () => snapshot,
+      downloadBackupFile: (serialized, filename) => {
+        callOrder.push('download');
+        downloadedJson = serialized;
+        downloadedName = filename;
+      },
+      onBackupDownloaded: (_iso, filename) => callOrder.push(`recorded:${filename}`),
+      runReset: async () => {
+        callOrder.push('reset');
+      },
+    });
+
+    expect(okResult.backupFilename).toBe('cadence-pre-reset-2026-12-02-0815.json');
+    expect(downloadedName).toBe('cadence-pre-reset-2026-12-02-0815.json');
+    expect(callOrder).toEqual([
+      'download',
+      'recorded:cadence-pre-reset-2026-12-02-0815.json',
+      'reset',
+    ]);
+    expect(parseAndPreviewBackup(downloadedJson, createEmptySnapshot()).ok).toBe(true);
+
+    // Failure during backup stops reset
+    const runResetFailBackup = vi.fn();
+    const onErrorToast = vi.fn();
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await expect(
+        executeSafeWorkspaceReset({
+          getWorkspaceSnapshot: () => snapshot,
+          downloadBackupFile: () => {
+            throw new Error('Download blocked');
+          },
+          onErrorToast,
+          runReset: runResetFailBackup,
+        })
+      ).rejects.toThrow("Couldn't generate the pre-reset backup file");
+      expect(runResetFailBackup).not.toHaveBeenCalled();
+
+      // Partial reset failure surfaces exact recovery message and retry can skip re-download
+      await expect(
+        executeSafeWorkspaceReset({
+          now: () => fixedNow,
+          getWorkspaceSnapshot: () => snapshot,
+          downloadBackupFile: vi.fn(),
+          onErrorToast,
+          runReset: async () => {
+            throw new Error('Network interrupted');
+          },
+        })
+      ).rejects.toThrow('Reset did not finish. Your backup was downloaded. Try again.');
+
+      const downloadOnRetry = vi.fn();
+      const retryRes = await executeSafeWorkspaceReset({
+        getWorkspaceSnapshot: () => snapshot,
+        downloadBackupFile: downloadOnRetry,
+        skipBackupDownload: true,
+        existingBackupFilename: 'cadence-pre-reset-2026-12-02-0815.json',
+        runReset: async () => {},
+      });
+      expect(downloadOnRetry).not.toHaveBeenCalled();
+      expect(retryRes.backupFilename).toBe('cadence-pre-reset-2026-12-02-0815.json');
+    } finally {
+      consoleSpy.mockRestore();
+    }
+  });
+
+  it('resets all signed-out localStorage workspace keys while preserving app settings and avoiding local import prompt', () => {
+    const store = new Map<string, string>([
+      ['cadence_settings', JSON.stringify({ ...DEFAULT_APP_SETTINGS, theme: 'rose' })],
+      ['cadence_tasks', JSON.stringify([{ id: 'user-task', title: 'Custom' }])],
+      ['cadence_habits', JSON.stringify([{ id: 'user-habit' }])],
+      ['cadence_focus_sessions', JSON.stringify([{ id: 'user-focus' }])],
+      ['cadence_focus_settings', JSON.stringify({ workDuration: 55, breakDuration: 15, soundEnabled: false, activeSession: null })],
+      ['cadence_focus_daily_goal', '240'],
+      ['cadence_chapters', JSON.stringify([{ id: 'chap-custom' }])],
+      ['cadence_life_chapter', JSON.stringify({ id: 'legacy' })],
+      ['cadence_life_profile', JSON.stringify({ birthDate: '1995-05-05', lifeExpectancy: 90 })],
+      ['cadence_mood_ratings', JSON.stringify([{ id: '2026-12-01', dateKey: '2026-12-01', rating: 5 }])],
+      ['cadence_area_settings', JSON.stringify({ studyWeeklyGoalHours: 20, categoryAreaMap: {}, journalOpenedDates: [] })],
+      ['cadence_countdowns', JSON.stringify([{ id: 'cd-1' }])],
+      ['cadence_body_logs', JSON.stringify([{ id: '2026-12-01', dateKey: '2026-12-01', source: 'manual', steps: 5000 }])],
+      ['cadence_body_settings', JSON.stringify({ dailyStepsGoal: 12000 })],
+      ['cadence_journal_docs', JSON.stringify([{ id: '2026', year: 2026, docId: 'abc' }])],
+      ['cadence_journal_stats', JSON.stringify([{ id: '2026-12-01', dateKey: '2026-12-01', year: 2026, words: 100, letters: 400, characters: 500, paragraphs: 2 }])],
+      ['cadence_yearly_themes', JSON.stringify([{ id: '2026', year: 2026, phrase: 'Bold', description: '', color: 'amber' }])],
+      ['cadence_vision_goals', JSON.stringify([{ id: 'vg-1', title: 'Run marathon' }])],
+      ['cadence_money_settings', JSON.stringify({ ...DEFAULT_MONEY_SETTINGS, currencySymbol: '€' })],
+      ['cadence_money_transactions', JSON.stringify([{ id: 'tx-1' }])],
+      ['cadence_money_savings_goals', JSON.stringify([{ id: 'g-1' }])],
+      ['cadence_money_savings_entries', JSON.stringify([{ id: 'e-1' }])],
+      ['cadence_money_dues', JSON.stringify([{ id: 'd-1' }])],
+      ['cadence_money_wishlist', JSON.stringify([{ id: 'w-1' }])],
+      ['cadence_planner_blocks', JSON.stringify([{ id: 'pb-1' }])],
+      ['cadence_planner_templates', JSON.stringify([{ id: 'pt-1' }])],
+      ['cadence_reminder_records', JSON.stringify([{ triggerKey: 'r-1' }])],
+      ['cadence_fired_reminders', JSON.stringify({ 'r-1': 123 })],
+    ]);
+
+    const fakeStorage = {
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+    };
+
+    const freshChapter = {
+      id: 'drop_year',
+      name: DEFAULT_LIFE_CHAPTER.name,
+      theme: DEFAULT_LIFE_CHAPTER.theme,
+      startDate: DEFAULT_LIFE_CHAPTER.startDate,
+      endDate: DEFAULT_LIFE_CHAPTER.endDate,
+      color: DEFAULT_CHAPTER_COLOR,
+      goals: [...DEFAULT_LIFE_CHAPTER.goals],
+    };
+
+    resetLocalWorkspaceStorage(fakeStorage, {
+      tasks: INITIAL_TASKS,
+      habits: INITIAL_HABITS,
+      focusSessions: INITIAL_FOCUS_SESSIONS,
+      focusSettings: DEFAULT_FOCUS_SETTINGS,
+      focusDailyGoal: DEFAULT_FOCUS_DAILY_GOAL,
+      chapters: [freshChapter],
+      lifeProfile: DEFAULT_LIFE_PROFILE,
+      areaSettings: DEFAULT_AREA_SETTINGS,
+      bodySettings: DEFAULT_BODY_SETTINGS,
+      moneySettings: DEFAULT_MONEY_SETTINGS,
+    });
+
+    // App settings stayed intact!
+    expect(JSON.parse(store.get('cadence_settings')!).theme).toBe('rose');
+    // Legacy & reminder keys removed / cleared
+    expect(store.has('cadence_life_chapter')).toBe(false);
+    expect(store.has('cadence_fired_reminders')).toBe(false);
+    expect(store.get('cadence_chapters_migrated')).toBe('1');
+    expect(JSON.parse(store.get('cadence_reminder_records')!)).toEqual([]);
+    // Focus settings & daily goal reset cleanly
+    expect(JSON.parse(store.get('cadence_focus_settings')!)).toEqual(DEFAULT_FOCUS_SETTINGS);
+    expect(JSON.parse(store.get('cadence_focus_daily_goal')!)).toBe(DEFAULT_FOCUS_DAILY_GOAL);
+    // All collections reset to fresh starter/empty defaults
+    expect(JSON.parse(store.get('cadence_tasks')!)).toEqual(INITIAL_TASKS);
+    expect(JSON.parse(store.get('cadence_planner_blocks')!)).toEqual([]);
+    expect(JSON.parse(store.get('cadence_planner_templates')!)).toEqual([]);
+    expect(JSON.parse(store.get('cadence_mood_ratings')!)).toEqual([]);
+    expect(JSON.parse(store.get('cadence_body_logs')!)).toEqual([]);
+    expect(JSON.parse(store.get('cadence_money_transactions')!)).toEqual([]);
+    expect(JSON.parse(store.get('cadence_money_wishlist')!)).toEqual([]);
+
+    // Verify detectLocalUserDataForImport will not offer deleted data after reset
+    const postResetDetection = detectLocalUserDataForImport({
+      localSnapshot: {
+        settings: DEFAULT_APP_SETTINGS,
+        focusSettings: DEFAULT_FOCUS_SETTINGS,
+        focusDailyGoal: DEFAULT_FOCUS_DAILY_GOAL,
+        lifeProfile: DEFAULT_LIFE_PROFILE,
+        areaSettings: DEFAULT_AREA_SETTINGS,
+        bodySettings: DEFAULT_BODY_SETTINGS,
+        moneySettings: DEFAULT_MONEY_SETTINGS,
+        tasks: INITIAL_TASKS,
+        habits: INITIAL_HABITS,
+        focusSessions: INITIAL_FOCUS_SESSIONS,
+        moodRatings: [],
+        chapters: [freshChapter],
+        countdowns: [],
+        bodyLogs: [],
+        journalDocs: [],
+        journalStats: [],
+        yearlyThemes: [],
+        visionGoals: [],
+        moneyTransactions: [],
+        moneySavingsGoals: [],
+        moneySavingsEntries: [],
+        moneyDues: [],
+        moneyWishlist: [],
+      },
+    });
+    expect(postResetDetection.hasData).toBe(false);
+  });
+});
+
+

@@ -30,10 +30,6 @@ const VIEW_LABELS: Record<DashboardView, string> = {
   [DashboardView.Stats]: 'Stats',
   [DashboardView.Reports]: 'Reports',
   [DashboardView.Settings]: 'Settings',
-  [DashboardView.Overview]: 'Overview',
-  [DashboardView.Schedule]: 'Schedule',
-  [DashboardView.Notes]: 'Notes',
-  [DashboardView.GoogleWorkspace]: 'Google Apps',
 };
 
 export function Header({

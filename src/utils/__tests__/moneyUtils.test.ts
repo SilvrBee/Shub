@@ -25,6 +25,7 @@ import {
   validateMoneySettings,
   validateMoneyTransactions,
   validateMoneyWishlist,
+  validateSavingsGoalEntry,
 } from '../moneyUtils';
 
 describe('moneyUtils formatting and settings', () => {
@@ -236,5 +237,28 @@ describe('savings, dues, and wishlist', () => {
       topCategory: { category: 'Food', amount: 2200 },
       transactionCount: 3,
     });
+  });
+
+  it('validates savings deposits, valid withdrawals, and blocks withdrawals larger than balance', () => {
+    const goal = { savedAmount: 1500 };
+
+    expect(validateSavingsGoalEntry(goal, 'add', 5000, '₹')).toEqual({
+      valid: true,
+      amount: 5000,
+    });
+
+    expect(validateSavingsGoalEntry(goal, 'withdraw', 1500, '₹')).toEqual({
+      valid: true,
+      amount: 1500,
+    });
+
+    const overWithdraw = validateSavingsGoalEntry(goal, 'withdraw', 1800, '₹');
+    expect(overWithdraw.valid).toBe(false);
+    expect(overWithdraw.error).toContain('Cannot withdraw more than your current saved balance');
+    expect(overWithdraw.error).toContain('₹1,500');
+
+    const emptyWithdraw = validateSavingsGoalEntry({ savedAmount: 0 }, 'withdraw', 100, '₹');
+    expect(emptyWithdraw.valid).toBe(false);
+    expect(emptyWithdraw.error).toBe('Nothing saved yet to withdraw from this goal.');
   });
 });

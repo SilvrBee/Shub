@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { FolderCog, X } from 'lucide-react';
-import { CategoryItem, ScheduleBlock, TaskItem } from '../../types/dashboard';
+import { CategoryItem, TaskItem } from '../../types/dashboard';
 import { CategoryManager } from './CategoryManager';
 
 interface CategoryManagerModalProps {
@@ -8,7 +8,6 @@ interface CategoryManagerModalProps {
   onClose: () => void;
   categories: CategoryItem[];
   tasks: TaskItem[];
-  schedule: ScheduleBlock[];
   onAddCategory: (category: CategoryItem) => void;
   onUpdateCategory: (id: string, patch: Partial<CategoryItem>) => void;
   onReorderCategories: (nextOrder: CategoryItem[]) => void;
@@ -20,7 +19,6 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
   onClose,
   categories,
   tasks,
-  schedule,
   onAddCategory,
   onUpdateCategory,
   onReorderCategories,
@@ -64,7 +62,7 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                 Manage Categories
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Add, rename, reorder, or reassign categories across tasks and schedule blocks.
+                Add, rename, reorder, or reassign categories across tasks.
               </p>
             </div>
           </div>
@@ -82,7 +80,6 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
           <CategoryManager
             categories={categories}
             tasks={tasks}
-            schedule={schedule}
             onAddCategory={onAddCategory}
             onUpdateCategory={onUpdateCategory}
             onReorderCategories={onReorderCategories}

@@ -3,13 +3,10 @@ import {
   BarChart3,
   BookOpen,
   CalendarCheck2,
-  CalendarClock,
   CalendarRange,
   ClipboardList,
-  Cloud,
   Compass,
   FileBarChart2,
-  FileText,
   HeartPulse,
   Target,
   Timer,
@@ -21,11 +18,8 @@ import { DoodleEmptyScene } from './DoodleKit';
 export type EmptyIllustrationKind =
   | 'tasks'
   | 'planner'
-  | 'schedule'
   | 'focus'
   | 'habits'
-  | 'notes'
-  | 'workspace'
   | 'journal'
   | 'body'
   | 'money'
@@ -48,11 +42,8 @@ const LINE_ICON_BY_KIND: Record<
 > = {
   tasks: ClipboardList,
   planner: CalendarRange,
-  schedule: CalendarClock,
   focus: Timer,
   habits: CalendarCheck2,
-  notes: FileText,
-  workspace: Cloud,
   journal: BookOpen,
   body: HeartPulse,
   money: Wallet,

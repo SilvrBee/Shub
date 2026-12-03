@@ -138,8 +138,7 @@ html[data-style="doodle"] main h1 {
   letter-spacing: -0.015em;
 }
 
-html[data-style="doodle"] .cadence-card h2,
-html[data-style="doodle"] .doodle-heading {
+html[data-style="doodle"] .cadence-card h2 {
   font-family: var(--cadence-font-display);
   font-weight: 600;
   letter-spacing: -0.01em;

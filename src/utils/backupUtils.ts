@@ -16,10 +16,12 @@ import {
   DEFAULT_APP_SETTINGS,
   DEFAULT_AREA_SETTINGS,
   DEFAULT_BODY_SETTINGS,
+  DEFAULT_FOCUS_SETTINGS,
   DEFAULT_LIFE_PROFILE,
   DEFAULT_MONEY_SETTINGS,
   DefaultReminderOffset,
   FocusSession,
+  FocusSettings,
   HabitItem,
   JournalDayStat,
   JournalDocConnection,
@@ -41,8 +43,6 @@ import {
   MoneyWishlistPriority,
   MoneyWishlistStatus,
   MoodRatingRecord,
-  NoteItem,
-  ScheduleBlock,
   SmartSortMode,
   SubtaskItem,
   TaskItem,
@@ -55,13 +55,14 @@ import {
   VisionMilestone,
   YearlyTheme,
 } from '../types/dashboard';
+import { DEFAULT_FOCUS_DAILY_GOAL, validateFocusDailyGoal, validateFocusSettings } from './focusUtils';
 import { VALID_CHAPTER_COLORS, VALID_COUNTDOWN_ICONS } from './lifeUtils';
 import { roundMoney, sanitizeMoneyLink } from './moneyUtils';
 import { isValidTimeHHMM, parseDateKeyLocal } from './taskUtils';
 import { VALID_STYLES } from '../styles/stylesConfig';
 
-export const BACKUP_SCHEMA_VERSION = 1;
-export const SUPPORTED_BACKUP_SCHEMA_VERSIONS: readonly number[] = [BACKUP_SCHEMA_VERSION];
+export const BACKUP_SCHEMA_VERSION = 2;
+export const SUPPORTED_BACKUP_SCHEMA_VERSIONS: readonly number[] = [1, 2];
 export const MAX_BACKUP_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 export const MAX_BACKUP_RECORDS_PER_COLLECTION = 10_000;
 export const MAX_BACKUP_TOTAL_RECORDS = 50_000;
@@ -71,8 +72,6 @@ export type BackupArrayCollectionKey =
   | 'tasks'
   | 'habits'
   | 'focusSessions'
-  | 'schedule'
-  | 'notes'
   | 'moodRatings'
   | 'chapters'
   | 'countdowns'
@@ -89,24 +88,24 @@ export type BackupArrayCollectionKey =
 
 export type BackupSingletonKey =
   | 'settings'
+  | 'focusSettings'
+  | 'focusDailyGoal'
   | 'lifeProfile'
   | 'areaSettings'
   | 'bodySettings'
-  | 'moneySettings'
-  | 'scratchpad';
+  | 'moneySettings';
 
 export interface CadenceWorkspaceSnapshot {
   settings: AppSettings;
+  focusSettings?: FocusSettings;
+  focusDailyGoal?: number;
   lifeProfile: LifeProfileSettings;
   areaSettings: AreaSettings;
   bodySettings: BodySettings;
   moneySettings: MoneySettings;
-  scratchpad: string;
   tasks: TaskItem[];
   habits: HabitItem[];
   focusSessions: FocusSession[];
-  schedule: ScheduleBlock[];
-  notes: NoteItem[];
   moodRatings: MoodRatingRecord[];
   chapters: ChapterItem[];
   countdowns: CountdownItem[];
@@ -134,8 +133,6 @@ export const BACKUP_COLLECTION_META: ReadonlyArray<{
   { key: 'tasks', label: 'Tasks' },
   { key: 'habits', label: 'Habits' },
   { key: 'focusSessions', label: 'Focus sessions' },
-  { key: 'schedule', label: 'Schedule blocks' },
-  { key: 'notes', label: 'Notes' },
   { key: 'moodRatings', label: 'Mood ratings' },
   { key: 'chapters', label: 'Life chapters' },
   { key: 'countdowns', label: 'Countdowns' },
@@ -156,11 +153,12 @@ export const BACKUP_SINGLETON_META: ReadonlyArray<{
   label: string;
 }> = [
   { key: 'settings', label: 'App settings' },
+  { key: 'focusSettings', label: 'Focus settings' },
+  { key: 'focusDailyGoal', label: 'Focus daily goal' },
   { key: 'areaSettings', label: 'Area settings' },
   { key: 'lifeProfile', label: 'Life profile' },
   { key: 'bodySettings', label: 'Body settings' },
   { key: 'moneySettings', label: 'Money settings' },
-  { key: 'scratchpad', label: 'Scratchpad' },
 ];
 
 export interface BackupInvalidRecord {
@@ -250,6 +248,12 @@ const VALID_COLOR_MODES = new Set<string>(['light', 'dark', 'system']);
 const VALID_THEMES = new Set<string>(['cobalt', 'emerald', 'indigo', 'amber', 'rose', 'nord']);
 const VALID_DENSITIES = new Set<string>(['comfortable', 'compact']);
 const VALID_VIEWS = new Set<string>(Object.values(DashboardView));
+const LEGACY_VIEWS = new Set<string>([
+  'overview',
+  'schedule',
+  'notes',
+  'workspace',
+]);
 const VALID_TIME_FORMATS = new Set<string>(['24h', '12h']);
 const VALID_FOCUS_MINUTES = new Set<number>([15, 25, 50]);
 const VALID_PRIORITIES = new Set<string>(Object.values(TaskPriority));
@@ -276,16 +280,15 @@ const ROOT_ALLOWED_KEYS = new Set<string>([
   'schemaVersion',
   'exportedAt',
   'settings',
+  'focusSettings',
+  'focusDailyGoal',
   'lifeProfile',
   'areaSettings',
   'bodySettings',
   'moneySettings',
-  'scratchpad',
   'tasks',
   'habits',
   'focusSessions',
-  'schedule',
-  'notes',
   'moodRatings',
   'chapters',
   'countdowns',
@@ -299,6 +302,13 @@ const ROOT_ALLOWED_KEYS = new Set<string>([
   'moneySavingsEntries',
   'moneyDues',
   'moneyWishlist',
+]);
+
+// Older backup files may still include these removed top-level keys; accept and ignore them.
+const LEGACY_IGNORED_ROOT_KEYS = new Set<string>([
+  'scratchpad',
+  'schedule',
+  'notes',
 ]);
 
 const FORBIDDEN_EXPORT_OR_IMPORT_KEYS = new Set<string>([
@@ -317,6 +327,7 @@ const FORBIDDEN_EXPORT_OR_IMPORT_KEYS = new Set<string>([
 ]);
 
 const SETTINGS_ALLOWED_KEYS = new Set<string>(Object.keys(DEFAULT_APP_SETTINGS));
+const FOCUS_SETTINGS_KEYS = new Set<string>(Object.keys(DEFAULT_FOCUS_SETTINGS));
 const CATEGORY_ITEM_KEYS = new Set<string>(['id', 'name', 'icon', 'color']);
 const LIFE_PROFILE_KEYS = new Set<string>(['id', 'birthDate', 'lifeExpectancy']);
 const AREA_SETTINGS_KEYS = new Set<string>([
@@ -360,14 +371,6 @@ const TASK_ALLOWED_KEYS = new Set<string>([
   'createdAt',
 ]);
 const SUBTASK_KEYS = new Set<string>(['id', 'title', 'completed']);
-const SCHEDULE_KEYS = new Set<string>([
-  'id',
-  'title',
-  'startTime',
-  'endTime',
-  'category',
-  'location',
-]);
 const HABIT_KEYS = new Set<string>([
   'id',
   'name',
@@ -389,7 +392,6 @@ const FOCUS_KEYS = new Set<string>([
   'plannedMinutes',
   'note',
 ]);
-const NOTE_KEYS = new Set<string>(['id', 'title', 'category', 'content', 'updatedAt']);
 const MOOD_KEYS = new Set<string>(['id', 'dateKey', 'rating', 'updatedAt']);
 const CHAPTER_KEYS = new Set<string>([
   'id',
@@ -533,9 +535,17 @@ function isPlainObject(val: unknown): val is Record<string, unknown> {
   return Boolean(val && typeof val === 'object' && !Array.isArray(val));
 }
 
-function findDisallowedKey(rec: Record<string, unknown>, allowed: Set<string>): string | null {
+function findDisallowedKey(
+  rec: Record<string, unknown>,
+  allowed: Set<string>,
+  ignored?: Set<string>
+): string | null {
   for (const key of Object.keys(rec)) {
-    if (FORBIDDEN_EXPORT_OR_IMPORT_KEYS.has(key) || !allowed.has(key)) {
+    if (FORBIDDEN_EXPORT_OR_IMPORT_KEYS.has(key)) {
+      return key;
+    }
+    if (ignored?.has(key)) continue;
+    if (!allowed.has(key)) {
       return key;
     }
   }
@@ -583,6 +593,24 @@ function sanitizeOptionalTimestamp(val: unknown): string | undefined {
 export function buildBackupFilename(dateKey = getTodayKey()): string {
   const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(dateKey) ? dateKey : getTodayKey();
   return `cadence-backup-${safeDate}.json`;
+}
+
+export function buildPreImportBackupFilename(now = new Date()): string {
+  const yyyy = String(now.getFullYear());
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  const hh = String(now.getHours()).padStart(2, '0');
+  const min = String(now.getMinutes()).padStart(2, '0');
+  return `cadence-pre-import-${yyyy}-${mm}-${dd}-${hh}${min}.json`;
+}
+
+export function buildPreResetBackupFilename(now = new Date()): string {
+  const yyyy = String(now.getFullYear());
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  const hh = String(now.getHours()).padStart(2, '0');
+  const min = String(now.getMinutes()).padStart(2, '0');
+  return `cadence-pre-reset-${yyyy}-${mm}-${dd}-${hh}${min}.json`;
 }
 
 /**
@@ -634,10 +662,20 @@ export function buildWorkspaceBackupPayload(
     plannerDayEnd: snapshot.settings.plannerDayEnd ?? DEFAULT_APP_SETTINGS.plannerDayEnd,
   };
 
+  const cleanFocusSettings: FocusSettings = {
+    ...validateFocusSettings(snapshot.focusSettings ?? DEFAULT_FOCUS_SETTINGS),
+    activeSession: null,
+  };
+  const cleanFocusDailyGoal = validateFocusDailyGoal(
+    snapshot.focusDailyGoal ?? DEFAULT_FOCUS_DAILY_GOAL
+  );
+
   return {
     schemaVersion: BACKUP_SCHEMA_VERSION,
     exportedAt: now.toISOString(),
     settings: cleanSettings,
+    focusSettings: cleanFocusSettings,
+    focusDailyGoal: cleanFocusDailyGoal,
     lifeProfile: {
       birthDate: snapshot.lifeProfile.birthDate,
       lifeExpectancy: snapshot.lifeProfile.lifeExpectancy,
@@ -657,7 +695,6 @@ export function buildWorkspaceBackupPayload(
       categoryBudgets: { ...(snapshot.moneySettings.categoryBudgets ?? {}) },
       coolingOffDays: snapshot.moneySettings.coolingOffDays,
     },
-    scratchpad: typeof snapshot.scratchpad === 'string' ? snapshot.scratchpad.slice(0, 20000) : '',
     tasks: (snapshot.tasks ?? []).map((t) => ({
       id: t.id,
       title: t.title,
@@ -710,21 +747,6 @@ export function buildWorkspaceBackupPayload(
       ...(sanitizeOptionalTimestamp(f.startedAt) ? { startedAt: sanitizeOptionalTimestamp(f.startedAt) } : {}),
       ...(typeof f.plannedMinutes === 'number' ? { plannedMinutes: f.plannedMinutes } : {}),
       ...(f.note ? { note: f.note } : {}),
-    })),
-    schedule: (snapshot.schedule ?? []).map((s) => ({
-      id: s.id,
-      title: s.title,
-      startTime: s.startTime,
-      endTime: s.endTime,
-      category: s.category,
-      ...(s.location !== undefined ? { location: s.location } : {}),
-    })),
-    notes: (snapshot.notes ?? []).map((n) => ({
-      id: n.id,
-      title: n.title,
-      category: n.category,
-      content: n.content,
-      updatedAt: sanitizeOptionalTimestamp(n.updatedAt) ?? now.toISOString(),
     })),
     moodRatings: (snapshot.moodRatings ?? []).map((m) => ({
       id: m.id,
@@ -1110,40 +1132,6 @@ function validateTaskRecord(raw: unknown): ValidationResult<TaskItem> {
   };
 }
 
-function validateScheduleRecord(raw: unknown): ValidationResult<ScheduleBlock> {
-  if (!isPlainObject(raw)) return { valid: false, reason: 'Record must be an object' };
-  const badKey = findDisallowedKey(raw, SCHEDULE_KEYS);
-  if (badKey) return { valid: false, reason: `Disallowed field "${badKey}"` };
-
-  if (!isValidFirestoreId(raw.id)) return { valid: false, reason: 'Invalid or missing id' };
-  if (typeof raw.title !== 'string' || !raw.title.trim() || raw.title.trim().length > 200) {
-    return { valid: false, reason: 'title must be 1–200 chars' };
-  }
-  if (!isValidTimeHHMM(raw.startTime) || !isValidTimeHHMM(raw.endTime)) {
-    return { valid: false, reason: 'startTime and endTime must be HH:MM (24h)' };
-  }
-  if (typeof raw.category !== 'string' || !raw.category.trim() || raw.category.trim().length > 60) {
-    return { valid: false, reason: 'category must be 1–60 chars' };
-  }
-  if (raw.location !== undefined && (typeof raw.location !== 'string' || raw.location.length > 200)) {
-    return { valid: false, reason: 'location must be a string <= 200 chars' };
-  }
-
-  return {
-    valid: true,
-    value: {
-      id: raw.id,
-      title: raw.title.trim(),
-      startTime: raw.startTime,
-      endTime: raw.endTime,
-      category: raw.category.trim(),
-      ...(typeof raw.location === 'string' && raw.location.trim()
-        ? { location: raw.location.trim() }
-        : {}),
-    },
-  };
-}
-
 function validateHabitRecord(raw: unknown): ValidationResult<HabitItem> {
   if (!isPlainObject(raw)) return { valid: false, reason: 'Record must be an object' };
   const badKey = findDisallowedKey(raw, HABIT_KEYS);
@@ -1251,37 +1239,6 @@ function validateFocusSessionRecord(raw: unknown): ValidationResult<FocusSession
       ...(raw.startedAt ? { startedAt: raw.startedAt as string } : {}),
       ...(typeof raw.plannedMinutes === 'number' ? { plannedMinutes: raw.plannedMinutes } : {}),
       ...(typeof raw.note === 'string' && raw.note.trim() ? { note: raw.note.trim() } : {}),
-    },
-  };
-}
-
-function validateNoteRecord(raw: unknown): ValidationResult<NoteItem> {
-  if (!isPlainObject(raw)) return { valid: false, reason: 'Record must be an object' };
-  const badKey = findDisallowedKey(raw, NOTE_KEYS);
-  if (badKey) return { valid: false, reason: `Disallowed field "${badKey}"` };
-
-  if (!isValidFirestoreId(raw.id)) return { valid: false, reason: 'Invalid or missing id' };
-  if (typeof raw.title !== 'string' || raw.title.length > 300) {
-    return { valid: false, reason: 'title must be a string <= 300 chars' };
-  }
-  if (typeof raw.category !== 'string' || raw.category.length > 80) {
-    return { valid: false, reason: 'category must be a string <= 80 chars' };
-  }
-  if (typeof raw.content !== 'string' || raw.content.length > 50000) {
-    return { valid: false, reason: 'content must be a string <= 50000 chars' };
-  }
-  if (!isValidIsoTimestamp(raw.updatedAt, 64)) {
-    return { valid: false, reason: 'updatedAt must be a valid timestamp' };
-  }
-
-  return {
-    valid: true,
-    value: {
-      id: raw.id,
-      title: raw.title,
-      category: raw.category,
-      content: raw.content,
-      updatedAt: raw.updatedAt,
     },
   };
 }
@@ -1986,9 +1943,15 @@ function validateStrictAppSettings(raw: unknown): ValidationResult<AppSettings> 
   if (typeof raw.reducedMotion !== 'boolean') {
     return { valid: false, reason: 'reducedMotion must be a boolean' };
   }
-  if (typeof raw.defaultView !== 'string' || !VALID_VIEWS.has(raw.defaultView)) {
+  if (
+    typeof raw.defaultView !== 'string' ||
+    (!VALID_VIEWS.has(raw.defaultView) && !LEGACY_VIEWS.has(raw.defaultView))
+  ) {
     return { valid: false, reason: 'Invalid defaultView' };
   }
+  const safeDefaultView: DashboardView = LEGACY_VIEWS.has(raw.defaultView)
+    ? DashboardView.Home
+    : (raw.defaultView as DashboardView);
   if (typeof raw.timeFormat !== 'string' || !VALID_TIME_FORMATS.has(raw.timeFormat)) {
     return { valid: false, reason: 'Invalid timeFormat' };
   }
@@ -2101,7 +2064,7 @@ function validateStrictAppSettings(raw: unknown): ValidationResult<AppSettings> 
       highContrast: raw.highContrast as boolean,
       density: raw.density as LayoutDensity,
       reducedMotion: raw.reducedMotion as boolean,
-      defaultView: raw.defaultView as DashboardView,
+      defaultView: safeDefaultView,
       timeFormat: raw.timeFormat as '24h' | '12h',
       defaultFocusMinutes: raw.defaultFocusMinutes as 15 | 25 | 50,
       defaultFocusLabel: (raw.defaultFocusLabel as string).trim() || DEFAULT_APP_SETTINGS.defaultFocusLabel,
@@ -2132,6 +2095,67 @@ function validateStrictAppSettings(raw: unknown): ValidationResult<AppSettings> 
       plannerDayEnd,
     },
   };
+}
+
+function validateStrictFocusSettings(raw: unknown): ValidationResult<FocusSettings> {
+  if (!isPlainObject(raw)) return { valid: false, reason: 'focusSettings must be an object' };
+  const badKey = findDisallowedKey(raw, FOCUS_SETTINGS_KEYS);
+  if (badKey) return { valid: false, reason: `Disallowed focusSettings field "${badKey}"` };
+
+  if (!isIntInRange(raw.pomodoroWorkMinutes, 1, 180)) {
+    return { valid: false, reason: 'pomodoroWorkMinutes must be an integer 1–180' };
+  }
+  if (!isIntInRange(raw.pomodoroShortBreakMinutes, 1, 60)) {
+    return { valid: false, reason: 'pomodoroShortBreakMinutes must be an integer 1–60' };
+  }
+  if (!isIntInRange(raw.pomodoroLongBreakMinutes, 1, 90)) {
+    return { valid: false, reason: 'pomodoroLongBreakMinutes must be an integer 1–90' };
+  }
+  if (!isIntInRange(raw.pomodoroLongBreakInterval, 2, 12)) {
+    return { valid: false, reason: 'pomodoroLongBreakInterval must be an integer 2–12' };
+  }
+  if (typeof raw.pomodoroAutoStartNext !== 'boolean') {
+    return { valid: false, reason: 'pomodoroAutoStartNext must be a boolean' };
+  }
+  if (!isIntInRange(raw.customMinutes, 1, 240)) {
+    return { valid: false, reason: 'customMinutes must be an integer 1–240' };
+  }
+  if (!isNumInRange(raw.chimeVolume, 0, 1)) {
+    return { valid: false, reason: 'chimeVolume must be a number 0–1' };
+  }
+  if (!isIntInRange(raw.pomodoroCompletedInCycle, 0, 10_000)) {
+    return { valid: false, reason: 'pomodoroCompletedInCycle must be an integer 0–10000' };
+  }
+  if (
+    raw.activeSession !== undefined &&
+    raw.activeSession !== null &&
+    !isPlainObject(raw.activeSession)
+  ) {
+    return { valid: false, reason: 'activeSession must be null or an object' };
+  }
+
+  return {
+    valid: true,
+    value: {
+      pomodoroWorkMinutes: raw.pomodoroWorkMinutes,
+      pomodoroShortBreakMinutes: raw.pomodoroShortBreakMinutes,
+      pomodoroLongBreakMinutes: raw.pomodoroLongBreakMinutes,
+      pomodoroLongBreakInterval: raw.pomodoroLongBreakInterval,
+      pomodoroAutoStartNext: raw.pomodoroAutoStartNext,
+      customMinutes: raw.customMinutes,
+      chimeVolume: Math.round(raw.chimeVolume * 100) / 100,
+      pomodoroCompletedInCycle: raw.pomodoroCompletedInCycle,
+      // Never restore an active running timer from backup
+      activeSession: null,
+    },
+  };
+}
+
+function validateStrictFocusDailyGoal(raw: unknown): ValidationResult<number> {
+  if (!isIntInRange(raw, 15, 600)) {
+    return { valid: false, reason: 'focusDailyGoal must be an integer 15–600' };
+  }
+  return { valid: true, value: raw };
 }
 
 function validateStrictLifeProfile(raw: unknown): ValidationResult<LifeProfileSettings> {
@@ -2396,7 +2420,7 @@ export function parseAndPreviewBackup(
       ok: false,
       error: `Unsupported or missing schemaVersion (${String(
         parsed.schemaVersion ?? 'missing'
-      )}). Expected schemaVersion ${BACKUP_SCHEMA_VERSION}.`,
+      )}). Expected schemaVersion ${SUPPORTED_BACKUP_SCHEMA_VERSIONS.join(' or ')}.`,
     };
   }
 
@@ -2407,7 +2431,7 @@ export function parseAndPreviewBackup(
     };
   }
 
-  const unknownRootKey = findDisallowedKey(parsed, ROOT_ALLOWED_KEYS);
+  const unknownRootKey = findDisallowedKey(parsed, ROOT_ALLOWED_KEYS, LEGACY_IGNORED_ROOT_KEYS);
   if (unknownRootKey) {
     return {
       ok: false,
@@ -2465,6 +2489,20 @@ export function parseAndPreviewBackup(
     validateStrictAppSettings
   );
   checkSingleton(
+    'focusSettings',
+    'Focus settings',
+    parsed.focusSettings,
+    existingSingletons?.focusSettings ?? true,
+    validateStrictFocusSettings
+  );
+  checkSingleton(
+    'focusDailyGoal',
+    'Focus daily goal',
+    parsed.focusDailyGoal,
+    existingSingletons?.focusDailyGoal ?? true,
+    validateStrictFocusDailyGoal
+  );
+  checkSingleton(
     'areaSettings',
     'Area settings',
     parsed.areaSettings,
@@ -2491,18 +2529,6 @@ export function parseAndPreviewBackup(
     parsed.moneySettings,
     existingSingletons?.moneySettings ?? true,
     validateStrictMoneySettings
-  );
-  checkSingleton(
-    'scratchpad',
-    'Scratchpad',
-    parsed.scratchpad,
-    existingSingletons?.scratchpad ??
-      Boolean(existingWorkspace.scratchpad && existingWorkspace.scratchpad.trim()),
-    (v): ValidationResult<string> => {
-      if (typeof v !== 'string') return { valid: false, reason: 'scratchpad must be a string' };
-      if (v.length > 20000) return { valid: false, reason: 'scratchpad exceeds 20000 chars' };
-      return { valid: true, value: v };
-    }
   );
 
   // Validate array collections (note: moneySavingsGoals before moneySavingsEntries)
@@ -2546,28 +2572,6 @@ export function parseAndPreviewBackup(
       parsed.focusSessions,
       existingWorkspace.focusSessions,
       validateFocusSessionRecord
-    )
-  );
-  if (err) return { ok: false, error: err };
-
-  err = pushResult(
-    validateArrayCollection(
-      'schedule',
-      'Schedule blocks',
-      parsed.schedule,
-      existingWorkspace.schedule,
-      validateScheduleRecord
-    )
-  );
-  if (err) return { ok: false, error: err };
-
-  err = pushResult(
-    validateArrayCollection(
-      'notes',
-      'Notes',
-      parsed.notes,
-      existingWorkspace.notes,
-      validateNoteRecord
     )
   );
   if (err) return { ok: false, error: err };
@@ -2899,6 +2903,190 @@ export function applyBackupMergeToWorkspace(
   };
 }
 
+export function triggerBackupJsonDownload(serialized: string, filename: string): void {
+  if (!serialized || typeof serialized !== 'string') {
+    throw new Error('Generated backup payload is empty.');
+  }
+  if (
+    typeof document === 'undefined' ||
+    typeof Blob === 'undefined' ||
+    typeof URL === 'undefined' ||
+    typeof URL.createObjectURL !== 'function'
+  ) {
+    throw new Error('Browser file download is unavailable.');
+  }
+  const blob = new Blob([serialized], {
+    type: 'application/json',
+  });
+  const url = URL.createObjectURL(blob);
+  if (!url) {
+    throw new Error('Could not create backup download URL.');
+  }
+  const link = document.createElement('a');
+  try {
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+  } finally {
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+}
+
+export interface ExecuteSafeBackupImportOptions {
+  overwriteDuplicates: boolean;
+  getWorkspaceSnapshot: () => CadenceWorkspaceSnapshot;
+  runImport: () => Promise<BackupImportSummary>;
+  downloadBackupFile?: (serialized: string, filename: string) => void;
+  onBackupDownloaded?: (exportedIso: string, filename: string) => void;
+  onErrorToast: (message: string) => void;
+  now?: () => Date;
+}
+
+export async function executeSafeBackupImport(
+  options: ExecuteSafeBackupImportOptions
+): Promise<BackupImportSummary> {
+  let preImportBackupFilename: string | null = null;
+
+  if (options.overwriteDuplicates) {
+    try {
+      const now = (options.now ?? (() => new Date()))();
+      const filename = buildPreImportBackupFilename(now);
+      const serialized = serializeWorkspaceBackup(options.getWorkspaceSnapshot(), now);
+      (options.downloadBackupFile ?? triggerBackupJsonDownload)(serialized, filename);
+      preImportBackupFilename = filename;
+      options.onBackupDownloaded?.(now.toISOString(), filename);
+    } catch (backupError) {
+      console.error('Failed to generate pre-import backup:', backupError);
+      const message =
+        "Couldn't generate the pre-import backup file. Import stopped so your current data was not changed.";
+      options.onErrorToast(message);
+      throw new Error(message);
+    }
+  }
+
+  try {
+    return await options.runImport();
+  } catch (importError) {
+    if (preImportBackupFilename) {
+      console.error('Overwrite backup import failed after pre-import backup:', importError);
+      const message = `The import did not finish and may have left partial changes. Use your pre-import backup file (${preImportBackupFilename}) to restore your data.`;
+      options.onErrorToast(message);
+      throw new Error(message);
+    }
+    throw importError;
+  }
+}
+
+export interface WorkspaceResetProgress {
+  phase: 'backing-up' | 'collecting' | 'deleting' | 'finalizing';
+  collectionName?: string;
+  completedOps: number;
+  totalOps: number;
+  percent: number;
+}
+
+export interface ExecuteSafeWorkspaceResetOptions {
+  getWorkspaceSnapshot: () => CadenceWorkspaceSnapshot;
+  runReset: () => Promise<void>;
+  downloadBackupFile?: (serialized: string, filename: string) => void;
+  onBackupDownloaded?: (exportedIso: string, filename: string) => void;
+  skipBackupDownload?: boolean;
+  existingBackupFilename?: string | null;
+  onErrorToast?: (message: string) => void;
+  now?: () => Date;
+}
+
+export async function executeSafeWorkspaceReset(
+  options: ExecuteSafeWorkspaceResetOptions
+): Promise<{ backupFilename: string }> {
+  let preResetBackupFilename =
+    options.skipBackupDownload && options.existingBackupFilename
+      ? options.existingBackupFilename
+      : null;
+
+  if (!preResetBackupFilename) {
+    try {
+      const now = (options.now ?? (() => new Date()))();
+      const filename = buildPreResetBackupFilename(now);
+      const serialized = serializeWorkspaceBackup(options.getWorkspaceSnapshot(), now);
+      (options.downloadBackupFile ?? triggerBackupJsonDownload)(serialized, filename);
+      preResetBackupFilename = filename;
+      options.onBackupDownloaded?.(now.toISOString(), filename);
+    } catch (backupError) {
+      console.error('Failed to generate pre-reset backup:', backupError);
+      const message =
+        "Couldn't generate the pre-reset backup file. Reset stopped so your data was not changed.";
+      options.onErrorToast?.(message);
+      throw new Error(message);
+    }
+  }
+
+  try {
+    await options.runReset();
+    return { backupFilename: preResetBackupFilename };
+  } catch (resetError) {
+    console.error('Workspace reset failed after pre-reset backup:', resetError);
+    const message = 'Reset did not finish. Your backup was downloaded. Try again.';
+    options.onErrorToast?.(message);
+    throw new Error(message);
+  }
+}
+
+export interface LocalWorkspaceResetDefaults {
+  tasks: TaskItem[];
+  habits: HabitItem[];
+  focusSessions: FocusSession[];
+  focusSettings: FocusSettings;
+  focusDailyGoal: number;
+  chapters: ChapterItem[];
+  lifeProfile: LifeProfileSettings;
+  areaSettings: AreaSettings;
+  bodySettings: BodySettings;
+  moneySettings: MoneySettings;
+}
+
+export function resetLocalWorkspaceStorage(
+  storage: Pick<Storage, 'setItem' | 'removeItem'> | null | undefined,
+  defaults: LocalWorkspaceResetDefaults
+): void {
+  if (!storage) return;
+  try {
+    storage.removeItem('cadence_life_chapter');
+    storage.setItem('cadence_chapters_migrated', '1');
+    storage.removeItem('cadence_fired_reminders');
+
+    storage.setItem('cadence_tasks', JSON.stringify(defaults.tasks));
+    storage.setItem('cadence_habits', JSON.stringify(defaults.habits));
+    storage.setItem('cadence_focus_sessions', JSON.stringify(defaults.focusSessions));
+    storage.setItem('cadence_focus_settings', JSON.stringify(defaults.focusSettings));
+    storage.setItem('cadence_focus_daily_goal', JSON.stringify(defaults.focusDailyGoal));
+    storage.setItem('cadence_chapters', JSON.stringify(defaults.chapters));
+    storage.setItem('cadence_life_profile', JSON.stringify(defaults.lifeProfile));
+    storage.setItem('cadence_mood_ratings', JSON.stringify([]));
+    storage.setItem('cadence_area_settings', JSON.stringify(defaults.areaSettings));
+    storage.setItem('cadence_countdowns', JSON.stringify([]));
+    storage.setItem('cadence_body_logs', JSON.stringify([]));
+    storage.setItem('cadence_body_settings', JSON.stringify(defaults.bodySettings));
+    storage.setItem('cadence_journal_docs', JSON.stringify([]));
+    storage.setItem('cadence_journal_stats', JSON.stringify([]));
+    storage.setItem('cadence_yearly_themes', JSON.stringify([]));
+    storage.setItem('cadence_vision_goals', JSON.stringify([]));
+    storage.setItem('cadence_money_settings', JSON.stringify(defaults.moneySettings));
+    storage.setItem('cadence_money_transactions', JSON.stringify([]));
+    storage.setItem('cadence_money_savings_goals', JSON.stringify([]));
+    storage.setItem('cadence_money_savings_entries', JSON.stringify([]));
+    storage.setItem('cadence_money_dues', JSON.stringify([]));
+    storage.setItem('cadence_money_wishlist', JSON.stringify([]));
+    storage.setItem('cadence_planner_blocks', JSON.stringify([]));
+    storage.setItem('cadence_planner_templates', JSON.stringify([]));
+    storage.setItem('cadence_reminder_records', JSON.stringify([]));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 /* ---------------- Last Backup Reminder Helpers ---------------- */
 
 export function getLastBackupStorageKey(uid?: string | null): string {
@@ -2960,6 +3148,8 @@ export function getBackupReminderStatus(
 
 export const BACKUP_DEFAULTS = {
   DEFAULT_APP_SETTINGS,
+  DEFAULT_FOCUS_SETTINGS,
+  DEFAULT_FOCUS_DAILY_GOAL,
   DEFAULT_AREA_SETTINGS,
   DEFAULT_BODY_SETTINGS,
   DEFAULT_LIFE_PROFILE,

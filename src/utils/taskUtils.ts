@@ -12,8 +12,6 @@ import {
   HabitItem,
   LayoutDensity,
   MatrixImportantRule,
-  NoteItem,
-  ScheduleBlock,
   SmartSortMode,
   SubtaskItem,
   TaskItem,
@@ -247,7 +245,14 @@ export function migrateTasks(items: unknown): TaskItem[] {
   return result;
 }
 
-export function validateAndMigrateSettings(raw: unknown): AppSettings {
+export interface ValidateSettingsOptions {
+  preserveCategoryOverflow?: boolean;
+}
+
+export function validateAndMigrateSettings(
+  raw: unknown,
+  options?: ValidateSettingsOptions
+): AppSettings {
   const rec = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const styleRaw = typeof rec.style === 'string' ? rec.style : DEFAULT_APP_SETTINGS.style;
   const validStyles = new Set<string>([
@@ -273,16 +278,24 @@ export function validateAndMigrateSettings(raw: unknown): AppSettings {
       : DEFAULT_APP_SETTINGS.theme;
 
   const density: LayoutDensity = rec.density === 'compact' ? 'compact' : 'comfortable';
+  const legacyViews = new Set<string>([
+    'overview',
+    'schedule',
+    'notes',
+    'workspace',
+  ]);
   const validViews = new Set<string>(Object.values(DashboardView));
   const rawView = typeof rec.defaultView === 'string' ? rec.defaultView : '';
-  const defaultView: DashboardView =
-    rawView === 'overview'
-      ? DashboardView.Home
-      : validViews.has(rawView)
-        ? (rawView as DashboardView)
-        : DEFAULT_APP_SETTINGS.defaultView;
+  const defaultView: DashboardView = legacyViews.has(rawView)
+    ? DashboardView.Home
+    : validViews.has(rawView)
+      ? (rawView as DashboardView)
+      : DEFAULT_APP_SETTINGS.defaultView;
 
-  const categories = normalizeCategories(rec.categories);
+  const categories = normalizeCategories(
+    rec.categories,
+    options?.preserveCategoryOverflow ? { maxCount: Infinity } : undefined
+  );
   const defaultTaskCategory =
     typeof rec.defaultTaskCategory === 'string' &&
     categories.some((c) => c.name === rec.defaultTaskCategory)
@@ -404,37 +417,6 @@ export function validateAndMigrateSettings(raw: unknown): AppSettings {
   };
 }
 
-export function validateAndMigrateSchedule(raw: unknown): ScheduleBlock[] {
-  if (!Array.isArray(raw)) return [];
-  const out: ScheduleBlock[] = [];
-  raw.forEach((item, idx) => {
-    if (!item || typeof item !== 'object') return;
-    const rec = item as Record<string, unknown>;
-    const startTime = normalizeTimeHHMM(rec.startTime) ?? '09:00';
-    const endTime = normalizeTimeHHMM(rec.endTime) ?? '10:00';
-    const title =
-      typeof rec.title === 'string' && rec.title.trim()
-        ? rec.title.trim().slice(0, 200)
-        : 'Untitled Block';
-    const category =
-      typeof rec.category === 'string' && rec.category.trim()
-        ? rec.category.trim().slice(0, 60)
-        : 'Work';
-    out.push({
-      id: typeof rec.id === 'string' && rec.id.trim() ? rec.id.trim() : `sched_m_${idx}`,
-      title,
-      startTime,
-      endTime,
-      category,
-      location:
-        typeof rec.location === 'string' && rec.location.trim()
-          ? rec.location.trim().slice(0, 200)
-          : undefined,
-    });
-  });
-  return out;
-}
-
 export function validateAndMigrateHabits(raw: unknown): HabitItem[] {
   if (!Array.isArray(raw)) return [];
   const out: HabitItem[] = [];
@@ -507,34 +489,6 @@ export function validateAndMigrateFocusSessions(raw: unknown): FocusSession[] {
     });
   });
   return out;
-}
-
-export function validateAndMigrateNotes(raw: unknown): NoteItem[] {
-  if (!Array.isArray(raw)) return [];
-  const out: NoteItem[] = [];
-  raw.forEach((item, idx) => {
-    if (!item || typeof item !== 'object') return;
-    const rec = item as Record<string, unknown>;
-    out.push({
-      id: typeof rec.id === 'string' && rec.id.trim() ? rec.id.trim() : `note_m_${idx}`,
-      title:
-        typeof rec.title === 'string' ? rec.title.slice(0, 300) : 'Untitled Note',
-      category:
-        typeof rec.category === 'string' && rec.category.trim()
-          ? rec.category.trim().slice(0, 80)
-          : 'General',
-      content: typeof rec.content === 'string' ? rec.content.slice(0, 50000) : '',
-      updatedAt:
-        typeof rec.updatedAt === 'string' && !Number.isNaN(Date.parse(rec.updatedAt))
-          ? rec.updatedAt
-          : new Date().toISOString(),
-    });
-  });
-  return out;
-}
-
-export function validateScratchpad(raw: unknown): string {
-  return typeof raw === 'string' ? raw.slice(0, 20000) : '';
 }
 
 export function diffDaysFromToday(dateKey: string, todayKey = getTodayKey()): number | null {
@@ -654,6 +608,34 @@ export function buildNextRecurrenceTask(
   };
 }
 
+const MAX_RECURRING_TASK_ID_LENGTH = 120;
+
+function hashTaskIdHex(input: string): string {
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+/**
+ * Generates a deterministic Firestore-safe task ID (<= 120 chars, [a-zA-Z0-9_-] only)
+ * from the parent task ID and next due date so concurrent completions target the same document.
+ */
+export function buildRecurringTaskChildId(parentTaskId: string, nextDueDate: string): string {
+  const safeParent = parentTaskId.replace(/[^a-zA-Z0-9_-]/g, '_') || 'task';
+  const safeDate = nextDueDate.replace(/[^a-zA-Z0-9_-]/g, '_') || 'next';
+  const suffix = `_${safeDate}`;
+  const maxPrefixLen = MAX_RECURRING_TASK_ID_LENGTH - suffix.length;
+  if (safeParent.length <= maxPrefixLen) {
+    return `${safeParent}${suffix}`;
+  }
+  const hashSuffix = `_${hashTaskIdHex(parentTaskId)}`;
+  const truncatedLen = Math.max(1, maxPrefixLen - hashSuffix.length);
+  return `${safeParent.slice(0, truncatedLen)}${hashSuffix}${suffix}`;
+}
+
 export interface CompleteRecurrenceResult {
   tasks: TaskItem[];
   updatedTask: TaskItem | null;
@@ -662,14 +644,14 @@ export interface CompleteRecurrenceResult {
 
 /**
  * Pure, idempotent completion helper for repeating & regular tasks.
- * Completing a repeating task twice quickly creates at most ONE next occurrence:
+ * Completing a repeating task twice creates at most ONE next occurrence:
  * - If task is already completed when targetCompleted=true, returns no-op.
- * - If task already holds `recurrenceChildId` pointing to an active child in `tasks`, skips creating a duplicate.
+ * - If task already holds `recurrenceChildId`, or the deterministic child ID already exists in `tasks`, skips creating a duplicate.
  */
 export function completeTaskWithRecurrence(
   tasks: TaskItem[],
   taskId: string,
-  createId: () => string,
+  createId: (parentTaskId: string, nextDueDate: string) => string = buildRecurringTaskChildId,
   options?: {
     targetCompleted?: boolean;
     todayKey?: string;
@@ -688,24 +670,32 @@ export function completeTaskWithRecurrence(
     return { tasks, updatedTask: target, nextOccurrence: null };
   }
 
-  const hasActiveChild =
-    Boolean(target.recurrenceChildId) &&
-    tasks.some((t) => t.id === target.recurrenceChildId && !t.completed);
+  const todayKey = options?.todayKey ?? getTodayKey();
+  const nowIso = options?.nowIso ?? new Date().toISOString();
+  const hasExistingChildRef = Boolean(target.recurrenceChildId);
 
   let nextOccurrence: TaskItem | null = null;
-  if (nextCompleted && (target.repeat ?? 'none') !== 'none' && !hasActiveChild) {
-    nextOccurrence = buildNextRecurrenceTask(
-      target,
-      createId(),
-      options?.todayKey ?? getTodayKey(),
-      options?.nowIso ?? new Date().toISOString()
-    );
+  let linkedChildId: string | undefined;
+
+  if (nextCompleted && (target.repeat ?? 'none') !== 'none' && !hasExistingChildRef) {
+    const draft = buildNextRecurrenceTask(target, '__pending__', todayKey, nowIso);
+    if (draft) {
+      const nextDateKey = draft.dueDate ?? draft.deadlineDate ?? todayKey;
+      const nextId = createId(target.id, nextDateKey);
+      linkedChildId = nextId;
+      if (!tasks.some((t) => t.id === nextId)) {
+        nextOccurrence = {
+          ...draft,
+          id: nextId,
+        };
+      }
+    }
   }
 
   const updatedTask: TaskItem = {
     ...target,
     completed: nextCompleted,
-    ...(nextOccurrence ? { recurrenceChildId: nextOccurrence.id } : {}),
+    ...(linkedChildId ? { recurrenceChildId: linkedChildId } : {}),
   };
 
   const mapped = tasks.map((t) => (t.id === taskId ? updatedTask : t));
@@ -714,6 +704,88 @@ export function completeTaskWithRecurrence(
     updatedTask,
     nextOccurrence,
   };
+}
+
+export interface PerformTaskToggleOptions {
+  taskId: string;
+  uid: string | null;
+  tasks: TaskItem[];
+  completeInCloudBatch: (
+    uid: string,
+    parentTaskId: string,
+    parentPatch: Pick<TaskItem, 'completed' | 'recurrenceChildId'>,
+    nextOccurrence: TaskItem
+  ) => Promise<void>;
+  updateInCloud: (uid: string, id: string, patch: Partial<TaskItem>) => Promise<void>;
+  runCloudWrite: (operation: () => Promise<unknown>, itemLabel?: string) => Promise<boolean>;
+  setLocalTasks: (updater: (prev: TaskItem[]) => TaskItem[]) => void;
+  todayKey?: string;
+  nowIso?: string;
+}
+
+export function performTaskToggle(options: PerformTaskToggleOptions): Promise<boolean> | null {
+  const {
+    taskId,
+    uid,
+    tasks,
+    completeInCloudBatch,
+    updateInCloud,
+    runCloudWrite,
+    setLocalTasks,
+    todayKey,
+    nowIso,
+  } = options;
+
+  if (uid) {
+    const targetTask = tasks.find((t) => t.id === taskId);
+    const outcome = completeTaskWithRecurrence(tasks, taskId, buildRecurringTaskChildId, {
+      todayKey,
+      nowIso,
+    });
+    if (!outcome.updatedTask || outcome.updatedTask === targetTask) {
+      return null;
+    }
+
+    const nextOccurrence = outcome.nextOccurrence;
+    if (nextOccurrence) {
+      return runCloudWrite(
+        () =>
+          completeInCloudBatch(
+            uid,
+            taskId,
+            {
+              completed: outcome.updatedTask!.completed,
+              recurrenceChildId: nextOccurrence.id,
+            },
+            nextOccurrence
+          ),
+        'task'
+      );
+    }
+
+    const linkedChildId =
+      outcome.updatedTask.recurrenceChildId &&
+      outcome.updatedTask.recurrenceChildId !== targetTask?.recurrenceChildId
+        ? outcome.updatedTask.recurrenceChildId
+        : undefined;
+
+    return runCloudWrite(
+      () =>
+        updateInCloud(uid, taskId, {
+          completed: outcome.updatedTask!.completed,
+          ...(linkedChildId ? { recurrenceChildId: linkedChildId } : {}),
+        }),
+      'task'
+    );
+  }
+
+  setLocalTasks((prev) =>
+    completeTaskWithRecurrence(prev, taskId, buildRecurringTaskChildId, {
+      todayKey,
+      nowIso,
+    }).tasks
+  );
+  return null;
 }
 
 export interface DurationEstimate {
@@ -1037,12 +1109,11 @@ export function undoAutoPriorityEscalation(task: TaskItem): Partial<TaskItem> {
 
 /**
  * Pure category deletion helper: removes a category (if > 1 remains) and reassigns all
- * tasks and schedule blocks referencing it to a valid remaining category.
+ * tasks referencing it to a valid remaining category.
  */
 export function computeCategoryDeletion(
   categories: CategoryItem[],
   tasks: TaskItem[],
-  schedule: ScheduleBlock[],
   defaultTaskCategory: string,
   categoryIdToDelete: string,
   reassignToName?: string
@@ -1050,7 +1121,6 @@ export function computeCategoryDeletion(
   deleted: boolean;
   categories: CategoryItem[];
   tasks: TaskItem[];
-  schedule: ScheduleBlock[];
   defaultTaskCategory: string;
   deletedName?: string;
   reassignedTo?: string;
@@ -1060,7 +1130,6 @@ export function computeCategoryDeletion(
       deleted: false,
       categories,
       tasks,
-      schedule,
       defaultTaskCategory,
     };
   }
@@ -1071,7 +1140,6 @@ export function computeCategoryDeletion(
       deleted: false,
       categories,
       tasks,
-      schedule,
       defaultTaskCategory,
     };
   }
@@ -1089,12 +1157,6 @@ export function computeCategoryDeletion(
       : t
   );
 
-  const nextSchedule = schedule.map((b) =>
-    b.category && b.category.trim().toLowerCase() === targetNameLower
-      ? { ...b, category: fallbackTarget }
-      : b
-  );
-
   const nextDefault =
     defaultTaskCategory.trim().toLowerCase() === targetNameLower
       ? fallbackTarget
@@ -1104,7 +1166,6 @@ export function computeCategoryDeletion(
     deleted: true,
     categories: remaining,
     tasks: nextTasks,
-    schedule: nextSchedule,
     defaultTaskCategory: nextDefault,
     deletedName: target.name,
     reassignedTo: fallbackTarget,

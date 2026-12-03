@@ -9,11 +9,12 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { CategoryItem, ScheduleBlock, TaskItem } from '../../types/dashboard';
+import { CategoryItem, TaskItem } from '../../types/dashboard';
 import {
   CATEGORY_COLOR_OPTIONS,
   CATEGORY_ICON_OPTIONS,
   makeCategoryId,
+  MAX_CATEGORIES,
 } from '../../utils/categoryUtils';
 import { CategoryIcon } from './CategoryBadge';
 import { CustomSelect } from './CustomSelect';
@@ -22,7 +23,6 @@ import { PortalPopover } from './PortalPopover';
 interface CategoryManagerProps {
   categories: CategoryItem[];
   tasks: TaskItem[];
-  schedule: ScheduleBlock[];
   onAddCategory: (category: CategoryItem) => void;
   onUpdateCategory: (id: string, patch: Partial<CategoryItem>) => void;
   onReorderCategories: (nextOrder: CategoryItem[]) => void;
@@ -222,7 +222,7 @@ interface CategoryRowEditorProps {
   category: CategoryItem;
   index: number;
   totalCount: number;
-  usageCount: { tasks: number; schedule: number };
+  usageCount: number;
   allCategories: CategoryItem[];
   onRename: (id: string, nextName: string) => string | null;
   onUpdate: (id: string, patch: Partial<CategoryItem>) => void;
@@ -279,7 +279,7 @@ const CategoryRowEditor: React.FC<CategoryRowEditorProps> = ({
     }
   };
 
-  const totalUsed = usageCount.tasks + usageCount.schedule;
+  const totalUsed = usageCount;
   const canDelete = totalCount > 1;
 
   const handleDeleteClick = () => {
@@ -335,12 +335,7 @@ const CategoryRowEditor: React.FC<CategoryRowEditorProps> = ({
         <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 px-1.5 whitespace-nowrap">
           {totalUsed === 0
             ? 'Unused'
-            : [
-                usageCount.tasks > 0 ? `${usageCount.tasks} task${usageCount.tasks === 1 ? '' : 's'}` : '',
-                usageCount.schedule > 0 ? `${usageCount.schedule} block${usageCount.schedule === 1 ? '' : 's'}` : '',
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+            : `${totalUsed} task${totalUsed === 1 ? '' : 's'}`}
         </span>
 
         <div className="flex items-center gap-1 shrink-0 ml-auto">
@@ -439,7 +434,6 @@ const CategoryRowEditor: React.FC<CategoryRowEditorProps> = ({
 export const CategoryManager: React.FC<CategoryManagerProps> = ({
   categories,
   tasks,
-  schedule,
   onAddCategory,
   onUpdateCategory,
   onReorderCategories,
@@ -449,25 +443,21 @@ export const CategoryManager: React.FC<CategoryManagerProps> = ({
   const [newIcon, setNewIcon] = useState('Folder');
   const [newColor, setNewColor] = useState(CATEGORY_COLOR_OPTIONS[0].value);
   const [addError, setAddError] = useState<string | null>(null);
+  const isAtCategoryLimit = categories.length >= MAX_CATEGORIES;
+  const hasCategoryOverflow = categories.length > MAX_CATEGORIES;
 
   const usageMap = useMemo(() => {
-    const map = new Map<string, { tasks: number; schedule: number }>();
-    categories.forEach((c) => map.set(c.name.toLowerCase(), { tasks: 0, schedule: 0 }));
+    const map = new Map<string, number>();
+    categories.forEach((c) => map.set(c.name.toLowerCase(), 0));
 
     tasks.forEach((t) => {
       if (!t.category) return;
       const key = t.category.trim().toLowerCase();
-      const entry = map.get(key);
-      if (entry) entry.tasks += 1;
-    });
-    schedule.forEach((b) => {
-      if (!b.category) return;
-      const key = b.category.trim().toLowerCase();
-      const entry = map.get(key);
-      if (entry) entry.schedule += 1;
+      const count = map.get(key);
+      if (count !== undefined) map.set(key, count + 1);
     });
     return map;
-  }, [categories, tasks, schedule]);
+  }, [categories, tasks]);
 
   const handleRename = (id: string, nextName: string): string | null => {
     const trimmed = nextName.trim();
@@ -491,6 +481,10 @@ export const CategoryManager: React.FC<CategoryManagerProps> = ({
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (categories.length >= MAX_CATEGORIES) {
+      setAddError(`You've reached the limit of ${MAX_CATEGORIES} categories.`);
+      return;
+    }
     const trimmed = newName.trim().slice(0, 60);
     if (!trimmed) {
       setAddError('Enter a category name.');
@@ -523,7 +517,7 @@ export const CategoryManager: React.FC<CategoryManagerProps> = ({
             category={cat}
             index={idx}
             totalCount={categories.length}
-            usageCount={usageMap.get(cat.name.trim().toLowerCase()) ?? { tasks: 0, schedule: 0 }}
+            usageCount={usageMap.get(cat.name.trim().toLowerCase()) ?? 0}
             allCategories={categories}
             onRename={handleRename}
             onUpdate={onUpdateCategory}
@@ -563,16 +557,31 @@ export const CategoryManager: React.FC<CategoryManagerProps> = ({
           />
           <button
             type="submit"
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
+            disabled={isAtCategoryLimit}
+            aria-describedby={isAtCategoryLimit ? 'category-limit-message' : undefined}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 disabled:text-slate-500 dark:disabled:text-slate-400 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             Add
           </button>
         </div>
-        {addError && (
-          <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">
-            {addError}
+        {isAtCategoryLimit ? (
+          <p
+            id="category-limit-message"
+            role="status"
+            className="text-xs text-amber-700 dark:text-amber-300"
+          >
+            You&apos;ve reached the limit of {MAX_CATEGORIES} categories.
+            {hasCategoryOverflow
+              ? ` Only the first ${MAX_CATEGORIES} will sync.`
+              : ''}
           </p>
+        ) : (
+          addError && (
+            <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">
+              {addError}
+            </p>
+          )
         )}
       </form>
     </div>
