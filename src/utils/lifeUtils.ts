@@ -538,6 +538,7 @@ export interface LifeAreaMeta {
   description: string;
   icon: string;
   colorVar: string;
+  textColorVar: string;
 }
 
 export const LIFE_AREA_META: Record<LifeAreaId, LifeAreaMeta> = {
@@ -547,6 +548,7 @@ export const LIFE_AREA_META: Record<LifeAreaId, LifeAreaMeta> = {
     description: 'Focus hours vs your weekly study goal',
     icon: 'BookOpen',
     colorVar: 'var(--cadence-area-study)',
+    textColorVar: 'var(--cadence-area-study-text)',
   },
   body: {
     id: 'body',
@@ -554,6 +556,7 @@ export const LIFE_AREA_META: Record<LifeAreaId, LifeAreaMeta> = {
     description: 'Days with steps or a walk logged this week',
     icon: 'HeartPulse',
     colorVar: 'var(--cadence-area-body)',
+    textColorVar: 'var(--cadence-area-body-text)',
   },
   mind: {
     id: 'mind',
@@ -561,6 +564,7 @@ export const LIFE_AREA_META: Record<LifeAreaId, LifeAreaMeta> = {
     description: 'Journal entries written, mood check-ins, and average mood',
     icon: 'Brain',
     colorVar: 'var(--cadence-area-mind)',
+    textColorVar: 'var(--cadence-area-mind-text)',
   },
   people: {
     id: 'people',
@@ -568,6 +572,7 @@ export const LIFE_AREA_META: Record<LifeAreaId, LifeAreaMeta> = {
     description: 'Relationships and shared moments',
     icon: 'Users',
     colorVar: 'var(--cadence-area-people)',
+    textColorVar: 'var(--cadence-area-people-text)',
   },
   skills: {
     id: 'skills',
@@ -575,6 +580,7 @@ export const LIFE_AREA_META: Record<LifeAreaId, LifeAreaMeta> = {
     description: 'Completed vs planned tasks in Skills categories',
     icon: 'Wrench',
     colorVar: 'var(--cadence-area-skills)',
+    textColorVar: 'var(--cadence-area-skills-text)',
   },
   projects: {
     id: 'projects',
@@ -582,6 +588,7 @@ export const LIFE_AREA_META: Record<LifeAreaId, LifeAreaMeta> = {
     description: 'Completed vs planned tasks in Projects categories',
     icon: 'FolderKanban',
     colorVar: 'var(--cadence-area-projects)',
+    textColorVar: 'var(--cadence-area-projects-text)',
   },
 };
 
@@ -617,6 +624,7 @@ export interface AreaPulseResult {
   description: string;
   icon: string;
   colorVar: string;
+  textColorVar: string;
   score: number | null; // 0..100 or null if no data
   previousScore: number | null;
   delta: number | null;

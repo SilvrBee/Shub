@@ -132,9 +132,9 @@ const PRIORITY_META: Record<
   MoneyWishlistPriority,
   { label: string; colorClass: string }
 > = {
-  high: { label: 'High', colorClass: 'text-rose-600 dark:text-rose-400' },
-  medium: { label: 'Medium', colorClass: 'text-amber-600 dark:text-amber-400' },
-  low: { label: 'Low', colorClass: 'text-slate-500 dark:text-slate-400' },
+  high: { label: 'High', colorClass: 'cadence-status-danger' },
+  medium: { label: 'Medium', colorClass: 'cadence-status-warning' },
+  low: { label: 'Low', colorClass: 'cadence-text-muted' },
 };
 
 export function MoneyView({
@@ -455,6 +455,7 @@ export function MoneyView({
   const [wishNotes, setWishNotes] = useState('');
   const [wishFilter, setWishFilter] = useState<'active' | 'bought' | 'dropped' | 'all'>('active');
   const [editingWishId, setEditingWishId] = useState<string | null>(null);
+  const [expandedAffordId, setExpandedAffordId] = useState<string | null>(null);
   const [coolingDaysDraft, setCoolingDaysDraft] = useState(String(moneySettings.coolingOffDays));
 
   useEffect(() => {
@@ -548,8 +549,12 @@ export function MoneyView({
 
         <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
           {notice && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200">
-              <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <div
+              role="status"
+              aria-live="polite"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200"
+            >
+              <Check className="w-3.5 h-3.5 cadence-status-success" aria-hidden="true" />
               <span>{notice}</span>
             </div>
           )}
@@ -612,9 +617,9 @@ export function MoneyView({
                     <button
                       type="button"
                       onClick={() => setSubTab('expenses')}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+                      className="cadence-btn-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium transition-colors"
                     >
-                      <Plus className="w-3.5 h-3.5" />
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Log first expense</span>
                     </button>
                     <button
@@ -622,7 +627,7 @@ export function MoneyView({
                       onClick={() => setSubTab('savings')}
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                     >
-                      <PiggyBank className="w-3.5 h-3.5" />
+                      <PiggyBank className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Add savings goal</span>
                     </button>
                   </div>
@@ -636,12 +641,12 @@ export function MoneyView({
                 <div className="cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5">
                   <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                     <span>Income · {formatMonthTitle(selectedMonth, 'short')}</span>
-                    <TrendingUp className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <TrendingUp className="w-3.5 h-3.5 cadence-status-success" aria-hidden="true" />
                   </div>
                   <p className="mt-2 font-mono tabular-nums text-xl font-semibold text-slate-900 dark:text-slate-100">
                     {overview.income > 0 ? formatMoney(overview.income, currency) : '—'}
                   </p>
-                  <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
+                  <p className="text-[11px] cadence-text-muted mt-1">
                     {overview.income > 0 ? 'Logged this month' : 'No income logged'}
                   </p>
                 </div>
@@ -649,12 +654,12 @@ export function MoneyView({
                 <div className="cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5">
                   <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                     <span>Spending · {formatMonthTitle(selectedMonth, 'short')}</span>
-                    <TrendingDown className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                    <TrendingDown className="w-3.5 h-3.5 cadence-status-danger" aria-hidden="true" />
                   </div>
                   <p className="mt-2 font-mono tabular-nums text-xl font-semibold text-slate-900 dark:text-slate-100">
                     {overview.spending > 0 ? formatMoney(overview.spending, currency) : '—'}
                   </p>
-                  <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 tabular-nums">
+                  <p className="text-[11px] cadence-text-muted mt-1 tabular-nums">
                     {overview.overallLimit > 0
                       ? `${budgetSummary.overall.percent}% of ${formatMoney(overview.overallLimit, currency)} limit`
                       : overview.spending > 0
@@ -666,22 +671,22 @@ export function MoneyView({
                 <div className="cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5">
                   <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                     <span>Net</span>
-                    <Wallet className="w-3.5 h-3.5 text-slate-400" />
+                    <Wallet className="w-3.5 h-3.5 cadence-text-muted" aria-hidden="true" />
                   </div>
                   <p
                     className={`mt-2 font-mono tabular-nums text-xl font-semibold ${
                       !overview.hasData
-                        ? 'text-slate-400 dark:text-slate-500'
+                        ? 'cadence-text-muted'
                         : overview.net >= 0
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-rose-600 dark:text-rose-400'
+                          ? 'cadence-status-success'
+                          : 'cadence-status-danger'
                     }`}
                   >
                     {overview.hasData
                       ? `${overview.net > 0 ? '+' : ''}${formatMoney(overview.net, currency)}`
                       : '—'}
                   </p>
-                  <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
+                  <p className="text-[11px] cadence-text-muted mt-1">
                     {overview.hasData ? `${overview.transactionCount} transactions` : 'No cashflow data'}
                   </p>
                 </div>
@@ -689,12 +694,12 @@ export function MoneyView({
                 <div className="cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5">
                   <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                     <span>Total saved</span>
-                    <PiggyBank className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <PiggyBank className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
                   </div>
                   <p className="mt-2 font-mono tabular-nums text-xl font-semibold text-slate-900 dark:text-slate-100">
                     {savingsGoals.length > 0 ? formatMoney(totalSavedAllGoals, currency) : '—'}
                   </p>
-                  <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 tabular-nums">
+                  <p className="text-[11px] cadence-text-muted mt-1 tabular-nums">
                     {savingsGoals.length > 0
                       ? `of ${formatMoney(totalTargetsAllGoals, currency)} across ${savingsGoals.length} ${
                           savingsGoals.length === 1 ? 'goal' : 'goals'
@@ -727,7 +732,7 @@ export function MoneyView({
 
                   {overview.categorySlices.length === 0 ? (
                     <div className="py-10 text-center rounded-lg border border-dashed border-slate-200 dark:border-slate-800">
-                      <p className="text-xs text-slate-400 dark:text-slate-500">
+                      <p className="text-xs cadence-text-muted">
                         No expenses logged in {formatMonthTitle(selectedMonth, 'long')}.
                       </p>
                     </div>
@@ -755,7 +760,7 @@ export function MoneyView({
                                 cy="75"
                                 r={r}
                                 fill="none"
-                                stroke="var(--cadence-border-color)"
+                                stroke="var(--cadence-svg-gridline)"
                                 strokeWidth="18"
                               />
                               {overview.categorySlices.map((slice) => {
@@ -785,7 +790,7 @@ export function MoneyView({
                               })}
                             </svg>
                             <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 pointer-events-none">
-                              <span className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 truncate max-w-[90px]">
+                              <span className="text-[10px] uppercase tracking-wider cadence-text-muted truncate max-w-[90px]">
                                 {hovered ? hovered.category : 'Total'}
                               </span>
                               <span className="font-mono tabular-nums text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -822,7 +827,7 @@ export function MoneyView({
                             </span>
                             <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100 shrink-0">
                               {formatMoney(slice.amount, currency)}{' '}
-                              <span className="text-slate-400 dark:text-slate-500">
+                              <span className="cadence-text-muted">
                                 ({slice.percent}%)
                               </span>
                             </span>
@@ -848,7 +853,7 @@ export function MoneyView({
 
                   {overview.topExpenses.length === 0 ? (
                     <div className="py-10 text-center rounded-lg border border-dashed border-slate-200 dark:border-slate-800">
-                      <p className="text-xs text-slate-400 dark:text-slate-500">
+                      <p className="text-xs cadence-text-muted">
                         No expenses recorded this month.
                       </p>
                     </div>
@@ -861,7 +866,7 @@ export function MoneyView({
                         >
                           <div className="min-w-0">
                             <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
-                              <span className="text-slate-400 font-mono mr-1.5">
+                              <span className="cadence-text-muted font-mono mr-1.5">
                                 #{idx + 1}
                               </span>
                               {tx.note || tx.category}
@@ -898,7 +903,7 @@ export function MoneyView({
                   </div>
 
                   {savingsGoals.length === 0 ? (
-                    <p className="text-xs text-slate-400 dark:text-slate-500 py-4">
+                    <p className="text-xs cadence-text-muted py-4">
                       No savings goals added yet.
                     </p>
                   ) : (
@@ -915,7 +920,14 @@ export function MoneyView({
                                 {m.percentDone}%
                               </span>
                             </div>
-                            <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                            <div
+                              role="progressbar"
+                              aria-label={`${goal.title} savings progress`}
+                              aria-valuenow={m.percentDone}
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                              className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
+                            >
                               <div
                                 className="h-full rounded-full transition-[width]"
                                 style={{
@@ -924,7 +936,7 @@ export function MoneyView({
                                 }}
                               />
                             </div>
-                            <p className="text-[11px] font-mono tabular-nums text-slate-400 dark:text-slate-500">
+                            <p className="text-[11px] font-mono tabular-nums cadence-text-muted">
                               {formatMoney(goal.savedAmount, currency)} /{' '}
                               {formatMoney(goal.targetAmount, currency)}
                             </p>
@@ -951,7 +963,7 @@ export function MoneyView({
                   </div>
 
                   {dues.length === 0 ? (
-                    <p className="text-xs text-slate-400 dark:text-slate-500 py-4">
+                    <p className="text-xs cadence-text-muted py-4">
                       No pending lent or borrowed entries.
                     </p>
                   ) : (
@@ -960,7 +972,7 @@ export function MoneyView({
                         <span className="text-slate-600 dark:text-slate-400">
                           I&apos;m owed (lent)
                         </span>
-                        <span className="font-mono tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">
+                        <span className="font-mono tabular-nums font-semibold cadence-status-success">
                           {formatMoney(duesTotals.owedToMe, currency)}
                         </span>
                       </div>
@@ -968,7 +980,7 @@ export function MoneyView({
                         <span className="text-slate-600 dark:text-slate-400">
                           I owe (borrowed)
                         </span>
-                        <span className="font-mono tabular-nums font-semibold text-rose-600 dark:text-rose-400">
+                        <span className="font-mono tabular-nums font-semibold cadence-status-danger">
                           {formatMoney(duesTotals.iOwe, currency)}
                         </span>
                       </div>
@@ -1001,7 +1013,7 @@ export function MoneyView({
                   </div>
 
                   {activeWishlistPreview.length === 0 ? (
-                    <p className="text-xs text-slate-400 dark:text-slate-500 py-4">
+                    <p className="text-xs cadence-text-muted py-4">
                       No active wishlist items.
                     </p>
                   ) : (
@@ -1021,7 +1033,7 @@ export function MoneyView({
                               <p className="font-medium text-slate-800 dark:text-slate-200 truncate">
                                 {item.name}
                               </p>
-                              <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                              <p className="text-[11px] cadence-text-muted">
                                 {PRIORITY_META[item.priority].label} · {cool.label}
                               </p>
                             </div>
@@ -1046,9 +1058,14 @@ export function MoneyView({
           {/* Fast Add Card */}
           <section className="cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/80">
+              <div
+                role="group"
+                aria-label="Transaction type"
+                className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/80"
+              >
                 <button
                   type="button"
+                  aria-pressed={txType === 'expense'}
                   onClick={() => handleSwitchTxType('expense')}
                   className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
                     txType === 'expense'
@@ -1060,10 +1077,11 @@ export function MoneyView({
                 </button>
                 <button
                   type="button"
+                  aria-pressed={txType === 'income'}
                   onClick={() => handleSwitchTxType('income')}
                   className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
                     txType === 'income'
-                      ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-xs'
+                      ? 'bg-white dark:bg-slate-900 cadence-status-success shadow-xs'
                       : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
@@ -1073,10 +1091,11 @@ export function MoneyView({
 
               <button
                 type="button"
+                aria-expanded={categoryPanelOpen}
                 onClick={() => setCategoryPanelOpen((v) => !v)}
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400"
               >
-                <Tag className="w-3.5 h-3.5" />
+                <Tag className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{categoryPanelOpen ? 'Done editing categories' : 'Edit categories'}</span>
               </button>
             </div>
@@ -1098,9 +1117,9 @@ export function MoneyView({
                           type="button"
                           onClick={() => handleRemoveMoneyCategory(cat)}
                           aria-label={`Remove ${cat}`}
-                          className="text-slate-400 hover:text-rose-500"
+                          className="cadence-text-muted hover:text-[color:var(--cadence-status-danger)]"
                         >
-                          <X className="w-3 h-3" />
+                          <X className="w-3 h-3" aria-hidden="true" />
                         </button>
                       )}
                     </span>
@@ -1192,9 +1211,10 @@ export function MoneyView({
               <div className="sm:col-span-1">
                 <button
                   type="submit"
-                  className="w-full inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+                  aria-label={txType === 'expense' ? 'Add expense' : 'Add income'}
+                  className="cadence-btn-primary w-full inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-medium transition-colors"
                 >
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-4 h-4" aria-hidden="true" />
                   <span className="sm:hidden">Add</span>
                 </button>
               </div>
@@ -1214,11 +1234,16 @@ export function MoneyView({
                 </span>
               </div>
 
-              <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/80">
+              <div
+                role="group"
+                aria-label="Filter transactions by type"
+                className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/80"
+              >
                 {(['all', 'expense', 'income'] as const).map((kind) => (
                   <button
                     key={kind}
                     type="button"
+                    aria-pressed={txTypeFilter === kind}
                     onClick={() => setTxTypeFilter(kind)}
                     className={`px-2.5 py-1 rounded-md text-xs font-medium capitalize transition-colors ${
                       txTypeFilter === kind
@@ -1234,7 +1259,7 @@ export function MoneyView({
 
             {groupedTransactions.length === 0 ? (
               <div className="py-10 text-center rounded-lg border border-dashed border-slate-200 dark:border-slate-800">
-                <p className="text-xs text-slate-400 dark:text-slate-500">
+                <p className="text-xs cadence-text-muted">
                   No entries for {formatMonthTitle(selectedMonth, 'long')}.
                 </p>
               </div>
@@ -1342,7 +1367,7 @@ export function MoneyView({
                                         setEditTxDraft(null);
                                         flashNotice('Entry updated');
                                       }}
-                                      className="px-2.5 py-1 rounded text-xs font-medium bg-blue-600 text-white"
+                                      className="cadence-btn-primary px-2.5 py-1 rounded text-xs font-medium"
                                     >
                                       Save
                                     </button>
@@ -1369,16 +1394,17 @@ export function MoneyView({
                             >
                               <div className="min-w-0 flex items-center gap-3">
                                 <span
+                                  aria-hidden="true"
                                   className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
                                     tx.type === 'income'
-                                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                      ? 'bg-emerald-500/10 cadence-status-success'
                                       : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                                   }`}
                                 >
                                   {tx.type === 'income' ? (
-                                    <ArrowDownLeft className="w-3.5 h-3.5" />
+                                    <ArrowDownLeft className="w-3.5 h-3.5" aria-hidden="true" />
                                   ) : (
-                                    <ArrowUpRight className="w-3.5 h-3.5" />
+                                    <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                                   )}
                                 </span>
                                 <div className="min-w-0">
@@ -1395,7 +1421,7 @@ export function MoneyView({
                                 <span
                                   className={`font-mono tabular-nums text-sm font-semibold ${
                                     tx.type === 'income'
-                                      ? 'text-emerald-600 dark:text-emerald-400'
+                                      ? 'cadence-status-success'
                                       : 'text-slate-900 dark:text-slate-100'
                                   }`}
                                 >
@@ -1416,17 +1442,17 @@ export function MoneyView({
                                       note: tx.note ?? '',
                                     });
                                   }}
-                                  className="p-1.5 rounded text-slate-400 hover:text-slate-800 dark:hover:text-slate-100"
+                                  className="p-1.5 rounded cadence-text-muted hover:text-slate-800 dark:hover:text-slate-100"
                                 >
-                                  <Pencil className="w-3.5 h-3.5" />
+                                  <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                                 </button>
                                 <button
                                   type="button"
                                   aria-label={`Delete ${tx.note || tx.category}`}
                                   onClick={() => onDeleteTransaction(tx.id)}
-                                  className="p-1.5 rounded text-slate-400 hover:text-rose-500"
+                                  className="p-1.5 rounded cadence-text-muted hover:text-[color:var(--cadence-status-danger)]"
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                                 </button>
                               </div>
                             </li>
@@ -1492,10 +1518,10 @@ export function MoneyView({
                 <div
                   className={`h-full rounded-full transition-[width] duration-300 ${
                     budgetSummary.overall.state === 'red'
-                      ? 'bg-rose-500'
+                      ? 'bg-[color:var(--cadence-status-danger)]'
                       : budgetSummary.overall.state === 'amber'
-                        ? 'bg-amber-500'
-                        : 'bg-slate-400 dark:bg-slate-500'
+                        ? 'bg-[color:var(--cadence-status-warning)]'
+                        : 'bg-slate-500 dark:bg-slate-400'
                   }`}
                   style={{
                     width: `${
@@ -1511,9 +1537,9 @@ export function MoneyView({
                 <p
                   className={`text-xs font-mono tabular-nums ${
                     budgetSummary.overall.state === 'red'
-                      ? 'text-rose-600 dark:text-rose-400'
+                      ? 'cadence-status-danger'
                       : budgetSummary.overall.state === 'amber'
-                        ? 'text-amber-600 dark:text-amber-400'
+                        ? 'cadence-status-warning'
                         : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
@@ -1542,16 +1568,16 @@ export function MoneyView({
               {budgetSummary.categories.map((row) => {
                 const barClass =
                   row.state === 'red'
-                    ? 'bg-rose-500'
+                    ? 'bg-[color:var(--cadence-status-danger)]'
                     : row.state === 'amber'
-                      ? 'bg-amber-500'
-                      : 'bg-slate-400 dark:bg-slate-500';
+                      ? 'bg-[color:var(--cadence-status-warning)]'
+                      : 'bg-slate-500 dark:bg-slate-400';
 
                 const textStateClass =
                   row.state === 'red'
-                    ? 'text-rose-600 dark:text-rose-400'
+                    ? 'cadence-status-danger'
                     : row.state === 'amber'
-                      ? 'text-amber-600 dark:text-amber-400'
+                      ? 'cadence-status-warning'
                       : 'text-slate-500 dark:text-slate-400';
 
                 return (
@@ -1716,7 +1742,7 @@ export function MoneyView({
               <div className="sm:col-span-1">
                 <button
                   type="submit"
-                  className="w-full px-3 py-2 rounded-lg text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+                  className="cadence-btn-primary w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors"
                 >
                   {editingGoalId ? 'Save' : 'Add'}
                 </button>
@@ -1781,17 +1807,17 @@ export function MoneyView({
                             type="button"
                             onClick={() => startEditGoal(goal)}
                             aria-label={`Edit ${goal.title}`}
-                            className="p-1.5 rounded text-slate-400 hover:text-slate-800 dark:hover:text-slate-100"
+                            className="p-1.5 rounded cadence-text-muted hover:text-slate-800 dark:hover:text-slate-100"
                           >
-                            <Pencil className="w-3.5 h-3.5" />
+                            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
                           <button
                             type="button"
                             onClick={() => onDeleteSavingsGoal(goal.id)}
                             aria-label={`Delete ${goal.title}`}
-                            className="p-1.5 rounded text-slate-400 hover:text-rose-500"
+                            className="p-1.5 rounded cadence-text-muted hover:text-[color:var(--cadence-status-danger)]"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
                         </div>
                       </div>
@@ -1800,16 +1826,23 @@ export function MoneyView({
                         <div className="flex items-baseline justify-between gap-2">
                           <span className="font-mono tabular-nums text-lg font-semibold text-slate-900 dark:text-slate-100">
                             {formatMoney(goal.savedAmount, currency)}
-                            <span className="text-xs font-normal text-slate-400 dark:text-slate-500">
+                            <span className="text-xs font-normal cadence-text-muted">
                               {' '}
                               / {formatMoney(goal.targetAmount, currency)}
                             </span>
                           </span>
-                          <span className="font-mono tabular-nums text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                          <span className="font-mono tabular-nums text-xs font-semibold cadence-status-success">
                             {metrics.percentDone}%
                           </span>
                         </div>
-                        <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div
+                          role="progressbar"
+                          aria-label={`${goal.title} savings progress`}
+                          aria-valuenow={metrics.percentDone}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
+                        >
                           <div
                             className="h-full rounded-full transition-[width] duration-300"
                             style={{
@@ -1932,7 +1965,7 @@ export function MoneyView({
                         {goalActionErrors[goal.id] && (
                           <p
                             role="alert"
-                            className="w-full text-xs font-medium text-rose-600 dark:text-rose-400"
+                            className="w-full text-xs font-medium cadence-status-danger"
                           >
                             {goalActionErrors[goal.id]}
                           </p>
@@ -1942,7 +1975,7 @@ export function MoneyView({
 
                     {goalEntries.length > 0 && (
                       <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-1">
-                        <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                        <p className="text-[11px] font-medium cadence-text-muted">
                           Recent activity
                         </p>
                         <ul className="space-y-1">
@@ -1958,8 +1991,8 @@ export function MoneyView({
                               <span
                                 className={`font-mono tabular-nums font-medium shrink-0 ${
                                   entry.kind === 'add'
-                                    ? 'text-emerald-600 dark:text-emerald-400'
-                                    : 'text-rose-600 dark:text-rose-400'
+                                    ? 'cadence-status-success'
+                                    : 'cadence-status-danger'
                                 }`}
                               >
                                 {entry.kind === 'add' ? '+' : '-'}
@@ -1985,13 +2018,13 @@ export function MoneyView({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl p-4">
               <p className="text-xs text-slate-500 dark:text-slate-400">I&apos;m owed (lent)</p>
-              <p className="mt-1 font-mono tabular-nums text-xl font-semibold text-emerald-600 dark:text-emerald-400">
+              <p className="mt-1 font-mono tabular-nums text-xl font-semibold cadence-status-success">
                 {formatMoney(duesTotals.owedToMe, currency)}
               </p>
             </div>
             <div className="cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl p-4">
               <p className="text-xs text-slate-500 dark:text-slate-400">I owe (borrowed)</p>
-              <p className="mt-1 font-mono tabular-nums text-xl font-semibold text-rose-600 dark:text-rose-400">
+              <p className="mt-1 font-mono tabular-nums text-xl font-semibold cadence-status-danger">
                 {formatMoney(duesTotals.iOwe, currency)}
               </p>
             </div>
@@ -2007,13 +2040,18 @@ export function MoneyView({
           {/* Add / Edit Due */}
           <section className="cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/80">
+              <div
+                role="group"
+                aria-label="Due direction"
+                className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/80"
+              >
                 <button
                   type="button"
+                  aria-pressed={dueDirection === 'lent'}
                   onClick={() => setDueDirection('lent')}
                   className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
                     dueDirection === 'lent'
-                      ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-xs'
+                      ? 'bg-white dark:bg-slate-900 cadence-status-success shadow-xs'
                       : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
@@ -2021,10 +2059,11 @@ export function MoneyView({
                 </button>
                 <button
                   type="button"
+                  aria-pressed={dueDirection === 'borrowed'}
                   onClick={() => setDueDirection('borrowed')}
                   className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
                     dueDirection === 'borrowed'
-                      ? 'bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 shadow-xs'
+                      ? 'bg-white dark:bg-slate-900 cadence-status-danger shadow-xs'
                       : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
@@ -2110,7 +2149,7 @@ export function MoneyView({
               <div className="sm:col-span-1">
                 <button
                   type="submit"
-                  className="w-full px-3 py-2 rounded-lg text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+                  className="cadence-btn-primary w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors"
                 >
                   {editingDueId ? 'Save' : 'Add'}
                 </button>
@@ -2124,11 +2163,16 @@ export function MoneyView({
               <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
                 Entries
               </h2>
-              <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/80">
+              <div
+                role="group"
+                aria-label="Filter dues"
+                className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/80"
+              >
                 {(['pending', 'settled', 'all'] as const).map((st) => (
                   <button
                     key={st}
                     type="button"
+                    aria-pressed={dueFilter === st}
                     onClick={() => setDueFilter(st)}
                     className={`px-2.5 py-1 rounded-md text-xs font-medium capitalize ${
                       dueFilter === st
@@ -2144,7 +2188,7 @@ export function MoneyView({
 
             {filteredDues.length === 0 ? (
               <div className="py-10 text-center rounded-lg border border-dashed border-slate-200 dark:border-slate-800">
-                <p className="text-xs text-slate-400 dark:text-slate-500">
+                <p className="text-xs cadence-text-muted">
                   No {dueFilter === 'all' ? '' : dueFilter} dues entries.
                 </p>
               </div>
@@ -2157,13 +2201,14 @@ export function MoneyView({
                   >
                     <div className="min-w-0 flex items-center gap-3">
                       <span
+                        aria-hidden="true"
                         className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
                           due.direction === 'lent'
-                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                            : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                            ? 'bg-emerald-500/10 cadence-status-success'
+                            : 'bg-rose-500/10 cadence-status-danger'
                         }`}
                       >
-                        <HandCoins className="w-3.5 h-3.5" />
+                        <HandCoins className="w-3.5 h-3.5" aria-hidden="true" />
                       </span>
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
@@ -2185,10 +2230,10 @@ export function MoneyView({
                       <span
                         className={`font-mono tabular-nums text-sm font-semibold ${
                           due.status === 'settled'
-                            ? 'line-through text-slate-400 dark:text-slate-500'
+                            ? 'line-through cadence-text-muted'
                             : due.direction === 'lent'
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-rose-600 dark:text-rose-400'
+                              ? 'cadence-status-success'
+                              : 'cadence-status-danger'
                         }`}
                       >
                         {formatMoney(due.amount, currency)}
@@ -2217,17 +2262,17 @@ export function MoneyView({
                           setDueDate(due.dateKey);
                           setDueNote(due.note ?? '');
                         }}
-                        className="p-1.5 rounded text-slate-400 hover:text-slate-800 dark:hover:text-slate-100"
+                        className="p-1.5 rounded cadence-text-muted hover:text-slate-800 dark:hover:text-slate-100"
                       >
-                        <Pencil className="w-3.5 h-3.5" />
+                        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
                         aria-label={`Delete due with ${due.personName}`}
                         onClick={() => onDeleteDue(due.id)}
-                        className="p-1.5 rounded text-slate-400 hover:text-rose-500"
+                        className="p-1.5 rounded cadence-text-muted hover:text-[color:var(--cadence-status-danger)]"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                     </div>
                   </li>
@@ -2248,7 +2293,7 @@ export function MoneyView({
               <p className="mt-1 font-mono tabular-nums text-xl font-semibold text-slate-900 dark:text-slate-100">
                 {formatMoney(totalWantedCost, currency)}
               </p>
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+              <p className="text-[11px] cadence-text-muted mt-0.5">
                 {wishlist.filter((w) => w.status === 'wanted').length} wanted items
               </p>
             </div>
@@ -2258,7 +2303,7 @@ export function MoneyView({
               <p className="mt-1 font-mono tabular-nums text-sm font-semibold text-slate-900 dark:text-slate-100">
                 Savings: {formatMoney(totalSavedAllGoals, currency)}
               </p>
-              <p className="text-[11px] font-mono tabular-nums text-slate-400 dark:text-slate-500 mt-0.5">
+              <p className="text-[11px] font-mono tabular-nums cadence-text-muted mt-0.5">
                 {currentMonthOverview.budgetRemaining !== null
                   ? `Month budget left: ${formatMoney(Math.max(0, currentMonthOverview.budgetRemaining), currency)}`
                   : 'No monthly overall limit set'}
@@ -2270,7 +2315,7 @@ export function MoneyView({
                 <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
                   Cooling-off lock
                 </p>
-                <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+                <p className="text-[11px] cadence-text-muted mt-0.5">
                   Days as &ldquo;thinking&rdquo; before Buy unlocks
                 </p>
               </div>
@@ -2384,7 +2429,7 @@ export function MoneyView({
               <div className="sm:col-span-2">
                 <button
                   type="submit"
-                  className="w-full px-3 py-2 rounded-lg text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+                  className="cadence-btn-primary w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors"
                 >
                   {editingWishId ? 'Save changes' : 'Add item'}
                 </button>
@@ -2420,7 +2465,11 @@ export function MoneyView({
               <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
                 Items
               </h2>
-              <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/80">
+              <div
+                role="group"
+                aria-label="Filter wishlist items"
+                className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/80"
+              >
                 {(
                   [
                     { id: 'active', label: 'Active' },
@@ -2432,6 +2481,7 @@ export function MoneyView({
                   <button
                     key={f.id}
                     type="button"
+                    aria-pressed={wishFilter === f.id}
                     onClick={() => setWishFilter(f.id)}
                     className={`px-2.5 py-1 rounded-md text-xs font-medium ${
                       wishFilter === f.id
@@ -2447,7 +2497,7 @@ export function MoneyView({
 
             {filteredWishlist.length === 0 ? (
               <div className="py-10 text-center rounded-lg border border-dashed border-slate-200 dark:border-slate-800">
-                <p className="text-xs text-slate-400 dark:text-slate-500">
+                <p className="text-xs cadence-text-muted">
                   No wishlist items in this view.
                 </p>
               </div>
@@ -2487,9 +2537,9 @@ export function MoneyView({
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   aria-label={`Open link for ${item.name}`}
-                                  className="text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 shrink-0"
+                                  className="cadence-text-muted hover:text-blue-600 dark:hover:text-blue-400 shrink-0"
                                 >
-                                  <ExternalLink className="w-3.5 h-3.5" />
+                                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                                 </a>
                               )}
                             </div>
@@ -2516,48 +2566,73 @@ export function MoneyView({
                         {/* Status, Cooling-off & Affordability row */}
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] pt-1">
                           <span className="inline-flex items-center gap-1 font-medium text-slate-600 dark:text-slate-300 capitalize">
-                            <Target className="w-3 h-3 text-slate-400" />
+                            <Target className="w-3 h-3 cadence-text-muted" aria-hidden="true" />
                             {item.status}
                             {item.status === 'bought' && item.boughtDate
                               ? ` (${formatShortMonthDay(item.boughtDate)})`
                               : ''}
                           </span>
 
-                          {isActive && (
-                            <>
-                              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                                ·
-                              </span>
-                              <span
-                                className={`inline-flex items-center gap-1 font-medium ${
-                                  cool.isCoolingOff
-                                    ? 'text-amber-600 dark:text-amber-400'
-                                    : 'text-emerald-600 dark:text-emerald-400'
-                                }`}
-                              >
-                                <Clock className="w-3 h-3" />
-                                {cool.label}
-                              </span>
+                          {isActive && (() => {
+                            const affordDetailId = `wishlist-afford-detail-${item.id}`;
+                            const isAffordOpen = expandedAffordId === item.id;
+                            return (
+                              <>
+                                <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                                  ·
+                                </span>
+                                <span
+                                  className={`inline-flex items-center gap-1 font-medium ${
+                                    cool.isCoolingOff
+                                      ? 'cadence-status-warning'
+                                      : 'cadence-status-success'
+                                  }`}
+                                >
+                                  <Clock className="w-3 h-3" aria-hidden="true" />
+                                  {cool.label}
+                                </span>
 
-                              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                                ·
-                              </span>
-                              <span
-                                title={afford.detail}
-                                className={`inline-flex items-center gap-1 font-medium ${
-                                  afford.verdict === 'yes-budget' || afford.verdict === 'yes-savings'
-                                    ? 'text-emerald-600 dark:text-emerald-400'
-                                    : afford.verdict === 'stretch'
-                                      ? 'text-rose-600 dark:text-rose-400'
-                                      : 'text-slate-400 dark:text-slate-500'
-                                }`}
-                              >
-                                <Sparkles className="w-3 h-3" />
-                                {afford.label}
-                              </span>
-                            </>
-                          )}
+                                <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                                  ·
+                                </span>
+                                <button
+                                  type="button"
+                                  title={afford.detail}
+                                  aria-expanded={isAffordOpen}
+                                  aria-describedby={affordDetailId}
+                                  onClick={() =>
+                                    setExpandedAffordId((prev) =>
+                                      prev === item.id ? null : item.id
+                                    )
+                                  }
+                                  className={`inline-flex items-center gap-1 font-medium text-left hover:underline ${
+                                    afford.verdict === 'yes-budget' || afford.verdict === 'yes-savings'
+                                      ? 'cadence-status-success'
+                                      : afford.verdict === 'stretch'
+                                        ? 'cadence-status-danger'
+                                        : 'cadence-text-muted'
+                                  }`}
+                                >
+                                  <Sparkles className="w-3 h-3" aria-hidden="true" />
+                                  <span>{afford.label}</span>
+                                </button>
+                                {!isAffordOpen && (
+                                  <span id={affordDetailId} className="sr-only">
+                                    {afford.detail}
+                                  </span>
+                                )}
+                              </>
+                            );
+                          })()}
                         </div>
+                        {isActive && expandedAffordId === item.id && (
+                          <p
+                            id={`wishlist-afford-detail-${item.id}`}
+                            className="text-[11px] text-slate-500 dark:text-slate-400"
+                          >
+                            {afford.detail}
+                          </p>
+                        )}
                       </div>
 
                       {/* Actions */}
@@ -2572,7 +2647,7 @@ export function MoneyView({
                               }}
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border border-blue-200 dark:border-blue-800/70 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/30"
                             >
-                              <PiggyBank className="w-3 h-3" />
+                              <PiggyBank className="w-3 h-3" aria-hidden="true" />
                               <span>Move to Savings</span>
                             </button>
                           )}
@@ -2583,7 +2658,7 @@ export function MoneyView({
                               onClick={() => setSubTab('savings')}
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
                             >
-                              <PiggyBank className="w-3 h-3" />
+                              <PiggyBank className="w-3 h-3" aria-hidden="true" />
                               <span>View in Savings</span>
                             </button>
                           )}
@@ -2603,11 +2678,11 @@ export function MoneyView({
                               }}
                               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
                                 cool.canBuy
-                                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed'
+                                  ? 'cadence-btn-success'
+                                  : 'bg-slate-100 dark:bg-slate-800 cadence-text-muted cursor-not-allowed'
                               }`}
                             >
-                              <ShoppingBag className="w-3 h-3" />
+                              <ShoppingBag className="w-3 h-3" aria-hidden="true" />
                               <span>
                                 {cool.canBuy ? 'Mark Bought' : `Buy (${cool.daysRemaining}d)`}
                               </span>
@@ -2655,17 +2730,17 @@ export function MoneyView({
                               setWishPriority(item.priority);
                               setWishNotes(item.notes ?? '');
                             }}
-                            className="p-1.5 rounded text-slate-400 hover:text-slate-800 dark:hover:text-slate-100"
+                            className="p-1.5 rounded cadence-text-muted hover:text-slate-800 dark:hover:text-slate-100"
                           >
-                            <Pencil className="w-3.5 h-3.5" />
+                            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
                           <button
                             type="button"
                             aria-label={`Delete ${item.name}`}
                             onClick={() => onDeleteWishlistItem(item.id)}
-                            className="p-1.5 rounded text-slate-400 hover:text-rose-500"
+                            className="p-1.5 rounded cadence-text-muted hover:text-[color:var(--cadence-status-danger)]"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
                         </div>
                       </div>

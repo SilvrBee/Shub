@@ -91,7 +91,7 @@ const IconPickerButton: React.FC<IconPickerButtonProps> = ({
           <div className="relative shrink-0">
             <Search
               aria-hidden="true"
-              className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+              className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 cadence-text-muted pointer-events-none"
             />
             <input
               ref={searchInputRef}
@@ -120,7 +120,7 @@ const IconPickerButton: React.FC<IconPickerButtonProps> = ({
                   }}
                   className={`h-8 rounded-[var(--cadence-radius-sm)] flex items-center justify-center transition-colors cursor-pointer ${
                     selected
-                      ? 'bg-blue-600 text-white'
+                      ? 'cadence-btn-primary'
                       : 'cadence-popover-item'
                   }`}
                 >
@@ -129,7 +129,7 @@ const IconPickerButton: React.FC<IconPickerButtonProps> = ({
               );
             })}
             {filtered.length === 0 && (
-              <p className="col-span-6 py-4 text-center text-xs text-slate-400">
+              <p className="col-span-6 py-4 text-center text-xs cadence-text-muted">
                 No icons match &ldquo;{query}&rdquo;
               </p>
             )}
@@ -189,7 +189,7 @@ const ColorPickerButton: React.FC<ColorPickerButtonProps> = ({
       >
         <div className="p-2.5">
           <div className="flex items-center gap-1.5 mb-2">
-            <Palette className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+            <Palette className="w-3.5 h-3.5 cadence-text-muted" aria-hidden="true" />
             <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--cadence-popover-muted)' }}>
               Category Color
             </span>
@@ -390,7 +390,7 @@ const CategoryRowEditor: React.FC<CategoryRowEditorProps> = ({
       </div>
 
       {nameError && (
-        <p role="alert" className="text-xs text-rose-600 dark:text-rose-400 pl-1">
+        <p role="alert" className="text-xs cadence-status-danger pl-1">
           {nameError}
         </p>
       )}
@@ -568,7 +568,7 @@ export const CategoryManager: React.FC<CategoryManagerProps> = ({
             type="submit"
             disabled={isAtCategoryLimit}
             aria-describedby={isAtCategoryLimit ? 'category-limit-message' : undefined}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 disabled:text-slate-500 dark:disabled:text-slate-400 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
+            className="cadence-btn-primary inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg disabled:bg-slate-300 dark:disabled:bg-slate-700 disabled:text-slate-500 dark:disabled:text-slate-400 disabled:cursor-not-allowed text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             Add
@@ -578,7 +578,7 @@ export const CategoryManager: React.FC<CategoryManagerProps> = ({
           <p
             id="category-limit-message"
             role="status"
-            className="text-xs text-amber-700 dark:text-amber-300"
+            className="text-xs cadence-status-warning"
           >
             You&apos;ve reached the limit of {MAX_CATEGORIES} categories.
             {hasCategoryOverflow
@@ -587,7 +587,7 @@ export const CategoryManager: React.FC<CategoryManagerProps> = ({
           </p>
         ) : (
           addError && (
-            <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">
+            <p role="alert" className="text-xs cadence-status-danger">
               {addError}
             </p>
           )

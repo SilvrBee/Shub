@@ -113,9 +113,9 @@ export function drawIsometricIsland(
   ctx.fillStyle = soilGrad;
   ctx.fill();
 
-  if (palette.isDoodle) {
+  if (palette.isDoodle || palette.isHighContrast) {
     ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = palette.isHighContrast ? 1.9 : 1.6;
     ctx.stroke();
   }
 
@@ -159,10 +159,11 @@ export function drawIsometricIsland(
   ctx.fill();
 
   // Grass lip / subtle rim bevel
-  ctx.strokeStyle = palette.isDoodle
-    ? ink
-    : shadeHex(palette.groundMidHex, palette.isDark ? -0.35 : -0.18);
-  ctx.lineWidth = palette.isDoodle ? 1.6 : 1.25;
+  ctx.strokeStyle =
+    palette.isDoodle || palette.isHighContrast
+      ? ink
+      : shadeHex(palette.groundMidHex, palette.isDark ? -0.35 : -0.18);
+  ctx.lineWidth = palette.isHighContrast ? 1.9 : palette.isDoodle ? 1.6 : 1.25;
   ctx.stroke();
 
   // 4. Subtle concentric meadow contour rings (gentle craft texture without noise)
@@ -210,7 +211,13 @@ export function drawTerrainStone(
   ctx.lineTo(w * 0.72, h * 0.2);
   ctx.lineTo(-w * 0.55, h * 0.2);
   ctx.closePath();
-  fillAndMaybeInk(ctx, palette.stoneDarkHex, palette.inkOutlineHex, palette.isDoodle, 1.1);
+  fillAndMaybeInk(
+    ctx,
+    palette.stoneDarkHex,
+    palette.inkOutlineHex,
+    palette.isDoodle || palette.isHighContrast,
+    palette.isHighContrast ? 1.5 : 1.1
+  );
 
   // Sunlit top facet
   ctx.beginPath();
@@ -249,7 +256,7 @@ export function drawPlant2D(
   const baseColors = wilted ? palette.wilted : palette.species[species];
   const colors = adjustPalette(baseColors, shadeOffset);
   const ink = palette.inkOutlineHex;
-  const doodle = palette.isDoodle;
+  const doodle = palette.isDoodle || palette.isHighContrast;
 
   // Canonical height scale (world unit scale ~0.44..1.56 mapped into clean pixel height)
   const pxScale = scale * 46;
@@ -283,7 +290,8 @@ export function drawPlant2D(
   }
 
   // Hairline ink thickness adjusted inversely to pxScale so outlines stay crisp
-  const strokeW = Math.max(0.024, Math.min(0.052, 1.45 / Math.max(18, pxScale)));
+  const strokeMultiplier = palette.isHighContrast ? 1.85 : 1.45;
+  const strokeW = Math.max(0.024, Math.min(0.064, strokeMultiplier / Math.max(18, pxScale)));
   const canopySway = wilted ? swayRad * 0.25 : swayRad;
 
   switch (species) {

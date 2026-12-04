@@ -773,6 +773,7 @@ export function StatsForest({
               <button
                 key={mode}
                 type="button"
+                aria-pressed={periodMode === mode}
                 onClick={() => handleChangeMode(mode)}
                 className={`px-3 py-1 text-xs font-medium rounded-md capitalize transition-colors whitespace-nowrap shrink-0 ${
                   periodMode === mode
@@ -793,7 +794,7 @@ export function StatsForest({
               aria-label={`Previous ${periodMode}`}
               className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
             </button>
             <span className="px-3 text-xs font-medium text-slate-800 dark:text-slate-200 tabular-nums whitespace-nowrap min-w-[104px] text-center">
               {periodLabel}
@@ -804,7 +805,7 @@ export function StatsForest({
               aria-label={`Next ${periodMode}`}
               className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
 
@@ -814,6 +815,8 @@ export function StatsForest({
               {!reducedMotion && (
                 <button
                   type="button"
+                  aria-pressed={!userStoppedMotion}
+                  aria-label="Breeze motion"
                   onClick={() => setUserStoppedMotion((prev) => !prev)}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
                   title={
@@ -913,7 +916,7 @@ export function StatsForest({
                 onClick={() => controlsApiRef.current?.zoomBy(1.22)}
                 className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors border-b border-slate-200 dark:border-slate-700"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -921,7 +924,7 @@ export function StatsForest({
                 onClick={() => controlsApiRef.current?.zoomBy(0.82)}
                 className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
-                <Minus className="w-3.5 h-3.5" />
+                <Minus className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
           )}
@@ -945,9 +948,9 @@ export function StatsForest({
                       setSelectedPlant(null);
                       controlsApiRef.current?.redraw(false);
                     }}
-                    className="p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 shrink-0"
+                    className="p-0.5 cadence-text-muted hover:text-slate-700 dark:hover:text-slate-200 shrink-0"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -965,8 +968,8 @@ export function StatsForest({
                 <span
                   className={
                     activeTooltipPlant.plant.wilted
-                      ? 'text-amber-700 dark:text-amber-400 font-medium'
-                      : 'text-emerald-700 dark:text-emerald-400 font-medium'
+                      ? 'cadence-status-warning font-medium'
+                      : 'cadence-status-success font-medium'
                   }
                 >
                   {activeTooltipPlant.plant.wilted ? 'Wilted' : 'Grown'}

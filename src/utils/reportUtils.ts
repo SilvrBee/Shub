@@ -81,6 +81,7 @@ export interface MonthlyAreaPulseBar {
   id: LifeAreaId;
   label: string;
   colorVar: string;
+  textColorVar: string;
   score: number | null;
   hasData: boolean;
   summaryLabel: string;
@@ -769,6 +770,7 @@ export function computeMonthlyReport(
       id: 'study',
       label: LIFE_AREA_META.study.label,
       colorVar: LIFE_AREA_META.study.colorVar,
+      textColorVar: LIFE_AREA_META.study.textColorVar,
       score: studyPulseScore,
       hasData: studyPulseScore !== null,
       summaryLabel:
@@ -780,6 +782,7 @@ export function computeMonthlyReport(
       id: 'body',
       label: LIFE_AREA_META.body.label,
       colorVar: LIFE_AREA_META.body.colorVar,
+      textColorVar: LIFE_AREA_META.body.textColorVar,
       score: bodyPulseScore,
       hasData: bodyPulseScore !== null,
       summaryLabel:
@@ -791,6 +794,7 @@ export function computeMonthlyReport(
       id: 'mind',
       label: LIFE_AREA_META.mind.label,
       colorVar: LIFE_AREA_META.mind.colorVar,
+      textColorVar: LIFE_AREA_META.mind.textColorVar,
       score: mindPulseScore,
       hasData: mindPulseScore !== null,
       summaryLabel:
@@ -804,6 +808,7 @@ export function computeMonthlyReport(
       id: 'people',
       label: LIFE_AREA_META.people.label,
       colorVar: LIFE_AREA_META.people.colorVar,
+      textColorVar: LIFE_AREA_META.people.textColorVar,
       score: null,
       hasData: false,
       summaryLabel: 'No data yet',
@@ -812,6 +817,7 @@ export function computeMonthlyReport(
       id: 'skills',
       label: LIFE_AREA_META.skills.label,
       colorVar: LIFE_AREA_META.skills.colorVar,
+      textColorVar: LIFE_AREA_META.skills.textColorVar,
       score: skillsMonth.score,
       hasData: skillsMonth.planned > 0,
       summaryLabel:
@@ -823,6 +829,7 @@ export function computeMonthlyReport(
       id: 'projects',
       label: LIFE_AREA_META.projects.label,
       colorVar: LIFE_AREA_META.projects.colorVar,
+      textColorVar: LIFE_AREA_META.projects.textColorVar,
       score: projectsMonth.score,
       hasData: projectsMonth.planned > 0,
       summaryLabel:

@@ -49,6 +49,7 @@ interface NavGroup {
 }
 
 interface FloatingTooltip {
+  key: string;
   label: string;
   top: number;
   left: number;
@@ -131,12 +132,14 @@ export function Sidebar({
 
   const showTooltip = (
     el: HTMLElement | null,
+    key: string,
     label: string,
     enabled: boolean
   ) => {
     if (!enabled || !el) return;
     const rect = el.getBoundingClientRect();
     setTooltip({
+      key,
       label,
       top: rect.top + rect.height / 2,
       left: rect.right + 10,
@@ -145,14 +148,20 @@ export function Sidebar({
 
   const hideTooltip = () => setTooltip(null);
 
-  const bindCollapsedTooltip = (label: string, isCollapsed: boolean) =>
+  const bindCollapsedTooltip = (
+    key: string,
+    label: string,
+    isCollapsed: boolean
+  ) =>
     isCollapsed
       ? {
+          'aria-describedby':
+            tooltip?.key === key ? 'sidebar-collapsed-tooltip' : undefined,
           onMouseEnter: (e: MouseEvent<HTMLElement>) =>
-            showTooltip(e.currentTarget, label, isCollapsed),
+            showTooltip(e.currentTarget, key, label, isCollapsed),
           onMouseLeave: hideTooltip,
           onFocus: (e: FocusEvent<HTMLElement>) =>
-            showTooltip(e.currentTarget, label, isCollapsed),
+            showTooltip(e.currentTarget, key, label, isCollapsed),
           onBlur: hideTooltip,
         }
       : {};
@@ -191,7 +200,7 @@ export function Sidebar({
                 onCloseMobile();
               }}
               aria-label={isCollapsed ? 'Cadence Home' : undefined}
-              {...bindCollapsedTooltip('Cadence · Home', isCollapsed)}
+              {...bindCollapsedTooltip('brand', 'Cadence · Home', isCollapsed)}
               className={`font-display font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 rounded ${
                 isCollapsed
                   ? 'w-9 h-9 rounded-lg bg-blue-600/10 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 flex items-center justify-center text-base'
@@ -207,7 +216,7 @@ export function Sidebar({
                 aria-label="Close navigation"
                 className="lg:hidden p-2 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -229,7 +238,7 @@ export function Sidebar({
                 }`}
               >
                 {!isCollapsed && (
-                  <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider cadence-text-muted">
                     {group.label}
                   </p>
                 )}
@@ -248,7 +257,8 @@ export function Sidebar({
                         onCloseMobile();
                       }}
                       aria-label={isCollapsed ? tooltipLabel : undefined}
-                      {...bindCollapsedTooltip(tooltipLabel, isCollapsed)}
+                      aria-current={isActive ? 'page' : undefined}
+                      {...bindCollapsedTooltip(`nav-${item.id}`, tooltipLabel, isCollapsed)}
                       className={`relative w-full flex items-center rounded-lg text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                         isCollapsed
                           ? 'justify-center px-2 py-2.5'
@@ -265,10 +275,11 @@ export function Sidebar({
                         }`}
                       >
                         <Icon
+                          aria-hidden="true"
                           className={`w-4 h-4 shrink-0 ${
                             isActive
                               ? 'text-blue-600 dark:text-blue-400'
-                              : 'text-slate-400 dark:text-slate-500'
+                              : 'cadence-text-muted'
                           }`}
                         />
                         {!isCollapsed && (
@@ -283,7 +294,8 @@ export function Sidebar({
                       {isCollapsed && count > 0 && (
                         <span
                           aria-hidden="true"
-                          className="absolute top-1.5 right-2.5 w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400"
+                          className="absolute top-1.5 right-2.5 w-1.5 h-1.5 rounded-full"
+                          style={{ backgroundColor: 'var(--cadence-accent-solid)' }}
                         />
                       )}
                     </button>
@@ -318,16 +330,20 @@ export function Sidebar({
                     ? 'Switch to light mode'
                     : 'Switch to dark mode'
               }
-              {...bindCollapsedTooltip(themeTooltipText, isCollapsed)}
+              {...bindCollapsedTooltip('theme', themeTooltipText, isCollapsed)}
               className={`${
                 isCollapsed ? 'w-full' : 'flex-1'
               } flex items-center justify-center p-2 rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                 isModeLocked
-                  ? 'text-slate-400 dark:text-slate-500 bg-slate-100/60 dark:bg-slate-800/40 cursor-not-allowed opacity-70'
+                  ? 'cadence-text-muted bg-slate-100/60 dark:bg-slate-800/40 cursor-not-allowed opacity-70'
                   : 'text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/70 hover:bg-slate-200/70 dark:hover:bg-slate-800'
               }`}
             >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {isDark ? (
+                <Sun className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Moon className="w-4 h-4" aria-hidden="true" />
+              )}
             </button>
 
             <button
@@ -338,16 +354,17 @@ export function Sidebar({
               }}
               title={!isCollapsed ? 'Settings' : undefined}
               aria-label="Open settings"
-              {...bindCollapsedTooltip('Settings', isCollapsed)}
+              aria-current={activeView === DashboardView.Settings ? 'page' : undefined}
+              {...bindCollapsedTooltip('settings', 'Settings', isCollapsed)}
               className={`${
                 isCollapsed ? 'w-full' : 'flex-1'
               } flex items-center justify-center p-2 rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                 activeView === DashboardView.Settings
-                  ? 'bg-blue-600 text-white dark:bg-blue-500'
+                  ? 'cadence-btn-primary'
                   : 'text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/70 hover:bg-slate-200/70 dark:hover:bg-slate-800'
               }`}
             >
-              <Settings className="w-4 h-4" />
+              <Settings className="w-4 h-4" aria-hidden="true" />
             </button>
 
             {!isMobileDrawer && (
@@ -358,6 +375,7 @@ export function Sidebar({
                 aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
                 aria-expanded={!isCollapsed}
                 {...bindCollapsedTooltip(
+                  'collapse',
                   isCollapsed ? 'Expand sidebar' : 'Collapse sidebar',
                   isCollapsed
                 )}
@@ -366,9 +384,9 @@ export function Sidebar({
                 } flex items-center justify-center p-2 rounded-lg text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/70 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600`}
               >
                 {isCollapsed ? (
-                  <PanelLeftOpen className="w-4 h-4" />
+                  <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
                 ) : (
-                  <PanelLeftClose className="w-4 h-4" />
+                  <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
                 )}
               </button>
             )}
@@ -380,7 +398,7 @@ export function Sidebar({
                 <div
                   tabIndex={0}
                   aria-label={displayName}
-                  {...bindCollapsedTooltip(displayName, true)}
+                  {...bindCollapsedTooltip('user-avatar', displayName, true)}
                   className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                 >
                   {user.photoURL && !avatarFailed ? (
@@ -402,10 +420,10 @@ export function Sidebar({
                   type="button"
                   onClick={onSignOut}
                   aria-label="Sign out of Google"
-                  {...bindCollapsedTooltip('Sign out', true)}
-                  className="w-full flex items-center justify-center p-2 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  {...bindCollapsedTooltip('signout', 'Sign out', true)}
+                  className="w-full flex items-center justify-center p-2 rounded-lg cadence-text-muted hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 >
-                  <LogOut className="w-3.5 h-3.5" />
+                  <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </div>
             ) : (
@@ -440,9 +458,9 @@ export function Sidebar({
                     onClick={onSignOut}
                     title="Sign out"
                     aria-label="Sign out of Google"
-                    className="p-2 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+                    className="p-2 rounded-lg cadence-text-muted hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
                   >
-                    <LogOut className="w-3.5 h-3.5" />
+                    <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -455,12 +473,13 @@ export function Sidebar({
                 onClick={onSignIn}
                 aria-label="Sign in with Google"
                 {...bindCollapsedTooltip(
+                  'signin',
                   isSigningIn ? 'Signing in...' : 'Sign in with Google',
                   true
                 )}
                 className="w-full flex items-center justify-center p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors"
               >
-                <LogIn className="w-4 h-4" />
+                <LogIn className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           ) : (
@@ -486,6 +505,7 @@ export function Sidebar({
 
       {tooltip && collapsed && (
         <div
+          id="sidebar-collapsed-tooltip"
           role="tooltip"
           style={{ top: `${tooltip.top}px`, left: `${tooltip.left}px` }}
           className="cadence-popover pointer-events-none fixed z-50 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap -translate-y-1/2 hidden lg:block"

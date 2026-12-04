@@ -5,10 +5,20 @@ html[data-theme="emerald"] {
   --color-blue-300: #6ee7b7;
   --color-blue-400: #34d399;
   --color-blue-500: #10b981;
-  --color-blue-600: #059669;
-  --color-blue-700: #047857;
+  --color-blue-600: #047857;
+  --color-blue-700: #065f46;
   --color-blue-900: #064e3b;
   --color-blue-950: #022c22;
+
+  --cadence-accent-solid: #047857;
+  --cadence-accent-solid-hover: #065f46;
+  --cadence-on-accent: #ffffff;
+}
+
+html.dark[data-theme="emerald"] {
+  --cadence-accent-solid: #10b981;
+  --cadence-accent-solid-hover: #34d399;
+  --cadence-on-accent: #022c22;
 }
 
 html[data-theme="indigo"] {
@@ -21,6 +31,16 @@ html[data-theme="indigo"] {
   --color-blue-700: #4338ca;
   --color-blue-900: #312e81;
   --color-blue-950: #1e1b4b;
+
+  --cadence-accent-solid: #4f46e5;
+  --cadence-accent-solid-hover: #4338ca;
+  --cadence-on-accent: #ffffff;
+}
+
+html.dark[data-theme="indigo"] {
+  --cadence-accent-solid: #4f46e5;
+  --cadence-accent-solid-hover: #4338ca;
+  --cadence-on-accent: #ffffff;
 }
 
 html[data-theme="amber"] {
@@ -29,19 +49,27 @@ html[data-theme="amber"] {
   --color-blue-300: #fcd34d;
   --color-blue-400: #fbbf24;
   --color-blue-500: #f59e0b;
-  --color-blue-600: #d97706;
-  --color-blue-700: #b45309;
+  --color-blue-600: #a14907;
+  --color-blue-700: #853b05;
   --color-blue-900: #78350f;
   --color-blue-950: #451a03;
   --color-slate-50: #faf8f5;
   --color-slate-100: #f4f1ea;
   --color-slate-200: #e7e2d8;
+
+  --cadence-accent-solid: #a14907;
+  --cadence-accent-solid-hover: #853b05;
+  --cadence-on-accent: #ffffff;
 }
 
 html.dark[data-theme="amber"] {
   --color-slate-50: #faf8f5;
   --color-slate-100: #f4f1ea;
   --color-slate-200: #e7e2d8;
+
+  --cadence-accent-solid: #f59e0b;
+  --cadence-accent-solid-hover: #fbbf24;
+  --cadence-on-accent: #1a0d02;
 }
 
 html[data-theme="rose"] {
@@ -50,10 +78,20 @@ html[data-theme="rose"] {
   --color-blue-300: #fda4af;
   --color-blue-400: #fb7185;
   --color-blue-500: #f43f5e;
-  --color-blue-600: #e11d48;
-  --color-blue-700: #be123c;
+  --color-blue-600: #cf143f;
+  --color-blue-700: #9f1239;
   --color-blue-900: #881337;
   --color-blue-950: #4c0519;
+
+  --cadence-accent-solid: #cf143f;
+  --cadence-accent-solid-hover: #be123c;
+  --cadence-on-accent: #ffffff;
+}
+
+html.dark[data-theme="rose"] {
+  --cadence-accent-solid: #e11d48;
+  --cadence-accent-solid-hover: #be123c;
+  --cadence-on-accent: #ffffff;
 }
 
 html[data-theme="nord"] {
@@ -62,51 +100,69 @@ html[data-theme="nord"] {
   --color-blue-300: #67e8f9;
   --color-blue-400: #38bdf8;
   --color-blue-500: #0ea5e9;
-  --color-blue-600: #0284c7;
-  --color-blue-700: #0369a1;
+  --color-blue-600: #0369a1;
+  --color-blue-700: #075985;
   --color-blue-900: #0c4a6e;
   --color-blue-950: #082f49;
   --color-slate-50: #f4f7fa;
   --color-slate-100: #e9eff5;
+
+  --cadence-accent-solid: #0369a1;
+  --cadence-accent-solid-hover: #075985;
+  --cadence-on-accent: #ffffff;
 }
 
 html.dark[data-theme="nord"] {
   --color-slate-50: #f4f7fa;
   --color-slate-100: #e9eff5;
+
+  --cadence-accent-solid: #38bdf8;
+  --cadence-accent-solid-hover: #7dd3fc;
+  --cadence-on-accent: #082f49;
 }
 
 /* Ensure Study (accent-linked) and sibling life areas remain distinct across every theme */
 html[data-theme="emerald"] {
   --cadence-area-body: #0284c7;
+  --cadence-area-body-text: #0369a1;
 }
 html.dark[data-theme="emerald"] {
   --cadence-area-body: #38bdf8;
+  --cadence-area-body-text: #38bdf8;
 }
 
 html[data-theme="indigo"] {
   --cadence-area-mind: #9333ea;
+  --cadence-area-mind-text: #7e22ce;
 }
 html.dark[data-theme="indigo"] {
   --cadence-area-mind: #c084fc;
+  --cadence-area-mind-text: #c084fc;
 }
 
 html[data-theme="amber"] {
   --cadence-area-people: #ea580c;
+  --cadence-area-people-text: #c2410c;
 }
 html.dark[data-theme="amber"] {
   --cadence-area-people: #fb923c;
+  --cadence-area-people-text: #fb923c;
 }
 
 html[data-theme="rose"] {
   --cadence-area-projects: #ea580c;
+  --cadence-area-projects-text: #c2410c;
 }
 html.dark[data-theme="rose"] {
   --cadence-area-projects: #fb923c;
+  --cadence-area-projects-text: #fb923c;
 }
 
 html[data-theme="nord"] {
   --cadence-area-skills: #4f46e5;
+  --cadence-area-skills-text: #4f46e5;
 }
 html.dark[data-theme="nord"] {
   --cadence-area-skills: #818cf8;
+  --cadence-area-skills-text: #818cf8;
 }

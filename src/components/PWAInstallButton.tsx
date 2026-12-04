@@ -48,7 +48,7 @@ export function PWAInstallButton({ variant = 'sidebar', compact = false }: PWAIn
             type="button"
             onClick={() => setShowIOSGuide(false)}
             aria-label="Close installation guide"
-            className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            className="p-1 rounded-md cadence-text-muted hover:text-slate-700 dark:hover:text-slate-200"
           >
             <X className="w-4 h-4" />
           </button>
@@ -82,7 +82,7 @@ export function PWAInstallButton({ variant = 'sidebar', compact = false }: PWAIn
         <button
           type="button"
           onClick={() => setShowIOSGuide(false)}
-          className="w-full py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors"
+          className="cadence-btn-primary w-full py-2 rounded-lg text-xs font-medium transition-colors"
         >
           Got it
         </button>
@@ -105,7 +105,7 @@ export function PWAInstallButton({ variant = 'sidebar', compact = false }: PWAIn
         <button
           type="button"
           onClick={() => void install()}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors cursor-pointer"
+          className="cadence-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" />
           <span>Install Cadence App</span>
@@ -148,7 +148,7 @@ export function PWAInstallButton({ variant = 'sidebar', compact = false }: PWAIn
         onClick={() => void install()}
         title={compact ? 'Install App' : undefined}
         aria-label="Install App"
-        className={`w-full flex items-center justify-center gap-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors cursor-pointer ${
+        className={`cadence-btn-primary w-full flex items-center justify-center gap-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
           compact ? 'p-2' : 'px-3 py-2'
         }`}
       >

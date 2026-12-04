@@ -140,7 +140,7 @@ export function ResetWorkspaceModal({
             onClick={onCancel}
             disabled={isResetting}
             aria-label="Close dialog"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
+            className="p-1.5 rounded-lg cadence-text-muted hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -170,7 +170,7 @@ export function ResetWorkspaceModal({
           <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17]/60 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-300">
             {downloadedBackupFilename ? (
               <>
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <CheckCircle2 className="w-4 h-4 cadence-status-success shrink-0 mt-0.5" aria-hidden="true" />
                 <span>
                   Pre-reset backup downloaded (<span className="font-mono">{downloadedBackupFilename}</span>). Retrying will resume cleaning remaining data safely.
                 </span>
@@ -191,7 +191,7 @@ export function ResetWorkspaceModal({
               htmlFor={inputId}
               className="block text-xs font-medium text-slate-700 dark:text-slate-200"
             >
-              Type <span className="font-mono font-bold text-rose-600 dark:text-rose-400">RESET</span> to confirm
+              Type <span className="font-mono font-bold cadence-status-danger">RESET</span> to confirm
             </label>
             <input
               ref={inputRef}

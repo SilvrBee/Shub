@@ -31,8 +31,15 @@ html[data-style="classic"] {
 
   --cadence-bg-layer: none;
 
+  --cadence-text-muted: #56667f;
+  --cadence-svg-gridline: #7e8ea3;
+
   --cadence-focus-ring: color-mix(in srgb, var(--color-blue-700) 85%, #0f172a);
   --cadence-focus-ring-halo: #ffffff;
+}
+
+html[data-style="classic"]:not(.high-contrast) {
+  --color-slate-500: #576882;
 }
 
 html.dark[data-style="classic"] {
@@ -44,6 +51,9 @@ html.dark[data-style="classic"] {
   --cadence-bg-header: rgba(15, 21, 33, 0.95);
   --cadence-bg-card: #121927;
   --cadence-bg-input: #0b0f17;
+
+  --cadence-text-muted: #94a3b8;
+  --cadence-svg-gridline: #5b6d87;
 
   --cadence-focus-ring: color-mix(in srgb, var(--color-blue-300) 85%, #ffffff);
   --cadence-focus-ring-halo: #0b0f17;

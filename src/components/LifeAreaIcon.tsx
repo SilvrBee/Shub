@@ -78,7 +78,7 @@ export function PulseTrendBadge({
   if (trend === 'none' || delta === null) {
     return (
       <span
-        className={`inline-flex items-center gap-0.5 font-mono tabular-nums text-slate-400 dark:text-slate-500 ${
+        className={`inline-flex items-center gap-0.5 font-mono tabular-nums cadence-text-muted ${
           compact ? 'text-[11px]' : 'text-xs'
         }`}
         aria-label="No previous 7-day baseline"
@@ -91,7 +91,7 @@ export function PulseTrendBadge({
   if (trend === 'up') {
     return (
       <span
-        className={`inline-flex items-center gap-0.5 font-mono font-medium tabular-nums text-emerald-600 dark:text-emerald-400 ${
+        className={`inline-flex items-center gap-0.5 font-mono font-medium tabular-nums cadence-status-success ${
           compact ? 'text-[11px]' : 'text-xs'
         }`}
         aria-label={`Up ${delta} points vs previous 7 days`}
@@ -105,7 +105,7 @@ export function PulseTrendBadge({
   if (trend === 'down') {
     return (
       <span
-        className={`inline-flex items-center gap-0.5 font-mono font-medium tabular-nums text-rose-600 dark:text-rose-400 ${
+        className={`inline-flex items-center gap-0.5 font-mono font-medium tabular-nums cadence-status-danger ${
           compact ? 'text-[11px]' : 'text-xs'
         }`}
         aria-label={`Down ${Math.abs(delta)} points vs previous 7 days`}

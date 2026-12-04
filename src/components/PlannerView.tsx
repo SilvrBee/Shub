@@ -873,7 +873,7 @@ export function PlannerView({
                   : Math.min(dayWindow.endMinutes - 60, Math.max(dayWindow.startMinutes, 9 * 60));
               openCreateModalAtMinutes(defaultStart);
             }}
-            className="cadence-primary-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+            className="cadence-primary-btn cadence-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>New block</span>
@@ -910,7 +910,7 @@ export function PlannerView({
               Study Planned vs Done
             </p>
             <p className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-              <span style={{ color: 'var(--cadence-area-study)' }}>
+              <span style={{ color: 'var(--cadence-area-study-text)' }}>
                 {formatPlannerHours(summary.focusStudyMinutes)}
               </span>{' '}
               <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
@@ -952,7 +952,7 @@ export function PlannerView({
               <div className="mt-1 flex items-center gap-1.5 min-w-0">
                 <CountdownIcon
                   icon={summary.pinnedCountdown.item.icon}
-                  className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0"
+                  className="w-3.5 h-3.5 cadence-status-warning shrink-0"
                 />
                 <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
                   {summary.pinnedCountdown.item.title}
@@ -1082,7 +1082,7 @@ export function PlannerView({
           role="alert"
           className="px-4 py-2.5 rounded-lg border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2.5"
         >
-          <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+          <AlertTriangle className="w-4 h-4 cadence-status-warning shrink-0" aria-hidden="true" />
           <span>
             {liveDragOverlaps.length > 0
               ? `Overlap detected with ${liveDragOverlaps.map((o) => `"${o.title}" (${o.startTime}–${o.endTime})`).join(', ')}.`
@@ -1149,7 +1149,7 @@ export function PlannerView({
                         Math.min(dayWindow.endMinutes - 60, Math.max(dayWindow.startMinutes, 9 * 60))
                       )
                     }
-                    className="cadence-primary-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+                    className="cadence-primary-btn cadence-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
                   >
                     <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Add first block</span>
@@ -1183,7 +1183,7 @@ export function PlannerView({
                 {hourMarks.map((mark) => (
                   <div
                     key={mark.hour}
-                    className="absolute left-0 right-1.5 -translate-y-1/2 text-right font-mono text-[11px] tabular-nums text-slate-400 dark:text-slate-500 pointer-events-none"
+                    className="absolute left-0 right-1.5 -translate-y-1/2 text-right font-mono text-[11px] tabular-nums cadence-text-muted pointer-events-none"
                     style={{ top: `${mark.topPx}px` }}
                   >
                     {mark.label}
@@ -1271,6 +1271,7 @@ export function PlannerView({
                   const isCompact = heightPx < 48;
                   const isMedium = heightPx >= 48 && heightPx < 74;
                   const accentVar = PLANNER_TYPE_META[block.type]?.colorVar ?? 'var(--cadence-area-muted)';
+                  const textAccentVar = PLANNER_TYPE_META[block.type]?.textColorVar ?? 'var(--cadence-area-muted-text)';
                   const linkedTask = block.linkedTaskId ? taskMap.get(block.linkedTaskId) : undefined;
                   const isDraggingThis = dragState?.blockId === block.id && dragState.hasMoved;
 
@@ -1319,7 +1320,7 @@ export function PlannerView({
                             aria-pressed={block.done}
                             className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
                               block.done
-                                ? 'bg-emerald-600 border-emerald-600 text-white'
+                                ? 'cadence-btn-success border-[color:var(--cadence-success-solid)]'
                                 : 'border-slate-400/70 dark:border-slate-500 bg-white/80 dark:bg-slate-900/80 hover:border-blue-500'
                             }`}
                           >
@@ -1351,7 +1352,7 @@ export function PlannerView({
                                   {formatPlannerTimeLabel(block.startTime, settings.timeFormat)} –{' '}
                                   {formatPlannerTimeLabel(block.endTime, settings.timeFormat)}
                                 </span>
-                                <span className="font-medium" style={{ color: accentVar }}>
+                                <span className="font-medium" style={{ color: textAccentVar }}>
                                   {block.type}
                                 </span>
                                 {block.label && (
@@ -1390,7 +1391,7 @@ export function PlannerView({
                                 onStartFocusFromBlock(block);
                               }}
                               title={`Start focus timer for "${block.title}"`}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+                              className="cadence-btn-primary inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors"
                             >
                               <Play className="w-2.5 h-2.5" aria-hidden="true" />
                               <span>{isCompact ? 'Focus' : 'Start focus'}</span>
@@ -1435,7 +1436,7 @@ export function PlannerView({
                 type="button"
                 onClick={() => setBlockModal(null)}
                 aria-label="Close block editor"
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                className="p-1 rounded-lg cadence-text-muted hover:text-slate-600 dark:hover:text-slate-200"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -1604,7 +1605,7 @@ export function PlannerView({
                   role="alert"
                   className="px-3 py-2 rounded-lg border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2"
                 >
-                  <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
+                  <AlertTriangle className="w-4 h-4 cadence-status-warning shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
                     <p className="font-semibold">This time overlaps existing blocks:</p>
                     <ul className="mt-0.5 space-y-0.5">
@@ -1663,7 +1664,7 @@ export function PlannerView({
                       setNotice(`Deleted "${blockModal.title || 'block'}".`);
                       setBlockModal(null);
                     }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium cadence-status-danger hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Delete</span>
@@ -1682,7 +1683,7 @@ export function PlannerView({
                   </button>
                   <button
                     type="submit"
-                    className="cadence-primary-btn px-4 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+                    className="cadence-primary-btn cadence-btn-primary px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors"
                   >
                     {blockModal.editingId ? 'Save changes' : 'Create block'}
                   </button>
@@ -1726,7 +1727,7 @@ export function PlannerView({
                   setEditingTemplateId(null);
                 }}
                 aria-label="Close templates modal"
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                className="p-1 rounded-lg cadence-text-muted hover:text-slate-600 dark:hover:text-slate-200"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -1753,7 +1754,7 @@ export function PlannerView({
                   <button
                     type="submit"
                     disabled={!saveTemplateName.trim() || dayBlocks.length === 0}
-                    className="cadence-primary-btn inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                    className="cadence-primary-btn cadence-btn-primary inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
                   >
                     <BookmarkPlus className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Save template</span>
@@ -1887,7 +1888,7 @@ export function PlannerView({
                                     )
                                   }
                                   aria-label="Remove template block"
-                                  className="col-span-1 text-rose-500 hover:text-rose-600 flex justify-center"
+                                  className="col-span-1 cadence-status-danger hover:opacity-80 flex justify-center"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                                 </button>
@@ -1905,7 +1906,7 @@ export function PlannerView({
                             </button>
                             <button
                               type="submit"
-                              className="px-3 py-1 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700"
+                              className="cadence-btn-primary px-3 py-1 rounded-lg text-xs font-semibold"
                             >
                               Save template
                             </button>
@@ -1931,7 +1932,7 @@ export function PlannerView({
                           <button
                             type="button"
                             onClick={() => void handleApplyTemplate(tpl, 'replace')}
-                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+                            className="cadence-btn-primary px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"
                           >
                             Apply (Replace)
                           </button>
@@ -1956,7 +1957,7 @@ export function PlannerView({
                               setNotice(`Deleted template "${tpl.name}".`);
                             }}
                             aria-label={`Delete template ${tpl.name}`}
-                            className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                            className="p-1.5 rounded-lg cadence-status-danger hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
@@ -2032,7 +2033,7 @@ export function PlannerView({
                   void applyResultToStore(res, `Replaced day with ${res.addedBlocks.length} blocks from yesterday.`);
                   setCopyYesterdayModalOpen(false);
                 }}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700"
+                className="cadence-btn-primary px-3 py-1.5 rounded-lg text-xs font-semibold"
               >
                 Replace
               </button>
@@ -2065,7 +2066,7 @@ export function PlannerView({
                 type="button"
                 onClick={() => setCopyDaysModalOpen(false)}
                 aria-label="Close copy days modal"
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                className="cadence-text-muted hover:text-slate-600 dark:hover:text-slate-200"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -2121,7 +2122,7 @@ export function PlannerView({
               </button>
               <button
                 type="submit"
-                className="cadence-primary-btn px-4 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white"
+                className="cadence-primary-btn cadence-btn-primary px-4 py-1.5 rounded-lg text-xs font-semibold"
               >
                 Copy {dayBlocks.length} blocks
               </button>

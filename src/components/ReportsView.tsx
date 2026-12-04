@@ -29,6 +29,7 @@ import {
   TaskItem,
   YearlyTheme,
 } from '../types/dashboard';
+import { getMoodCellInkColor } from '../utils/contrastUtils';
 import {
   formatMoodValue,
   getChapterColorVar,
@@ -157,6 +158,23 @@ export function ReportsView({
 }: ReportsViewProps) {
   const isDoodle = useIsDoodleTheme();
   const now = useMemo(() => new Date(), []);
+  const [, setThemeRevision] = useState(0);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const mo = new MutationObserver(() => {
+      setThemeRevision((n) => n + 1);
+    });
+    mo.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-style', 'data-theme'],
+    });
+    return () => mo.disconnect();
+  }, []);
+
+  const isHighContrast =
+    typeof document !== 'undefined' &&
+    Boolean(document.documentElement?.classList?.contains?.('high-contrast'));
 
   const reportInput = useMemo(
     () => ({
@@ -422,7 +440,7 @@ export function ReportsView({
                       )}
                     </div>
                   ) : (
-                    <p className="inline-flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500 pt-0.5">
+                    <p className="inline-flex items-center gap-1.5 text-xs cadence-text-muted pt-0.5">
                       <Compass className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>No chapter active during this month</span>
                     </p>
@@ -483,7 +501,7 @@ export function ReportsView({
                         className={`font-mono tabular-nums font-semibold ${
                           hasVal
                             ? 'text-xl text-slate-900 dark:text-slate-100'
-                            : 'text-sm text-slate-400 dark:text-slate-500 py-1'
+                            : 'text-sm cadence-text-muted py-1'
                         }`}
                       >
                         {metric.formattedValue}
@@ -493,9 +511,9 @@ export function ReportsView({
                         <div
                           className={`inline-flex items-center gap-1 text-[11px] font-mono tabular-nums font-medium ${
                             metric.deltaDirection === 'up'
-                              ? 'text-emerald-600 dark:text-emerald-400'
+                              ? 'cadence-status-success'
                               : metric.deltaDirection === 'down'
-                                ? 'text-rose-600 dark:text-rose-400'
+                                ? 'cadence-status-danger'
                                 : 'text-slate-500 dark:text-slate-400'
                           }`}
                         >
@@ -514,11 +532,11 @@ export function ReportsView({
                           </span>
                         </div>
                       ) : metric.deltaStatus === 'first-month' ? (
-                        <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                        <p className="text-[11px] cadence-text-muted">
                           first month
                         </p>
                       ) : (
-                        <p className="text-[11px] text-slate-400 dark:text-slate-500">—</p>
+                        <p className="text-[11px] cadence-text-muted">—</p>
                       )}
                     </div>
                   );
@@ -534,7 +552,7 @@ export function ReportsView({
               <div className="flex items-center gap-2">
                 <Sparkles
                   className="w-4 h-4 shrink-0"
-                  style={{ color: 'var(--cadence-area-people)' }}
+                  style={{ color: 'var(--cadence-area-people-text)' }}
                   aria-hidden="true"
                 />
                 <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -543,7 +561,7 @@ export function ReportsView({
               </div>
 
               {report.highlights.length === 0 ? (
-                <p className="text-xs text-slate-400 dark:text-slate-500">
+                <p className="text-xs cadence-text-muted">
                   Not enough logged activity yet for monthly highlights.
                 </p>
               ) : (
@@ -572,7 +590,7 @@ export function ReportsView({
                     <div className="flex items-center gap-1.5">
                       <Heart
                         className="w-4 h-4 shrink-0"
-                        style={{ color: 'var(--cadence-area-mind)' }}
+                        style={{ color: 'var(--cadence-area-mind-text)' }}
                         aria-hidden="true"
                       />
                       <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -597,13 +615,13 @@ export function ReportsView({
 
                 {report.moodCalendar.ratedDays === 0 ? (
                   <div className="flex-1 flex items-center justify-center rounded-lg border border-dashed border-slate-200 dark:border-slate-800 px-4 py-8 text-center">
-                    <p className="text-xs text-slate-400 dark:text-slate-500">
+                    <p className="text-xs cadence-text-muted">
                       No mood ratings logged this month.
                     </p>
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-mono text-slate-400 dark:text-slate-500">
+                    <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-mono cadence-text-muted">
                       {WEEKDAY_HEADERS.map((w, idx) => (
                         <span key={`${w}-${idx}`}>{w}</span>
                       ))}
@@ -638,10 +656,12 @@ export function ReportsView({
                                 ? '1px dashed var(--cadence-mood-future-stroke)'
                                 : cell.status === 'today'
                                   ? '1.5px solid var(--cadence-area-study)'
-                                  : '1px solid transparent',
+                                  : isHighContrast && !isRated
+                                    ? '1px solid var(--cadence-control-border)'
+                                    : '1px solid transparent',
                               color: isRated
-                                ? 'var(--cadence-bg-card)'
-                                : 'var(--cadence-popover-muted)',
+                                ? getMoodCellInkColor(cell.rating!, isHighContrast)
+                                : 'var(--cadence-text-muted)',
                             }}
                           >
                             {cell.dayOfMonth}
@@ -663,7 +683,7 @@ export function ReportsView({
                     <div className="flex items-center gap-1.5">
                       <Timer
                         className="w-4 h-4 shrink-0"
-                        style={{ color: 'var(--cadence-area-study)' }}
+                        style={{ color: 'var(--cadence-area-study-text)' }}
                         aria-hidden="true"
                       />
                       <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -690,7 +710,7 @@ export function ReportsView({
 
                 {!report.study.hasData ? (
                   <div className="flex-1 flex items-center justify-center rounded-lg border border-dashed border-slate-200 dark:border-slate-800 px-4 py-8 text-center">
-                    <p className="text-xs text-slate-400 dark:text-slate-500">
+                    <p className="text-xs cadence-text-muted">
                       No focus sessions logged this month.
                     </p>
                   </div>
@@ -717,7 +737,7 @@ export function ReportsView({
                           y1={padTop + plotH}
                           x2={svgW}
                           y2={padTop + plotH}
-                          stroke="var(--cadence-border-color)"
+                          stroke="var(--cadence-svg-gridline)"
                           strokeWidth="1"
                         />
 
@@ -755,7 +775,7 @@ export function ReportsView({
                                 fill={
                                   bar.minutes > 0
                                     ? 'var(--cadence-area-study)'
-                                    : 'var(--cadence-border-color)'
+                                    : 'var(--cadence-svg-gridline)'
                                 }
                                 opacity={isHovered ? 1 : bar.minutes === 0 ? 0.45 : 0.88}
                               />
@@ -765,7 +785,7 @@ export function ReportsView({
                                   y={svgH - 5}
                                   textAnchor="middle"
                                   fontSize="9.5"
-                                  fill="var(--cadence-popover-muted)"
+                                  fill="var(--cadence-text-muted)"
                                   className="font-mono"
                                 >
                                   {bar.dayOfMonth}
@@ -791,7 +811,7 @@ export function ReportsView({
                 <div className="flex items-center gap-2">
                   <BookOpen
                     className="w-4 h-4 shrink-0"
-                    style={{ color: 'var(--cadence-area-mind)' }}
+                    style={{ color: 'var(--cadence-area-mind-text)' }}
                     aria-hidden="true"
                   />
                   <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -801,7 +821,7 @@ export function ReportsView({
 
                 {!report.journal.hasData ? (
                   <div className="rounded-lg border border-dashed border-slate-200 dark:border-slate-800 px-4 py-6 text-center">
-                    <p className="text-xs text-slate-400 dark:text-slate-500">
+                    <p className="text-xs cadence-text-muted">
                       No journal entries recorded this month.
                     </p>
                   </div>
@@ -813,7 +833,7 @@ export function ReportsView({
                       </dt>
                       <dd className="font-mono tabular-nums text-lg font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
                         {report.journal.entriesWritten}
-                        <span className="text-xs font-normal text-slate-400 dark:text-slate-500">
+                        <span className="text-xs font-normal cadence-text-muted">
                           /{report.journal.daysSoFar}
                         </span>
                       </dd>
@@ -850,7 +870,7 @@ export function ReportsView({
                 <div className="flex items-center gap-2">
                   <Footprints
                     className="w-4 h-4 shrink-0"
-                    style={{ color: 'var(--cadence-area-body)' }}
+                    style={{ color: 'var(--cadence-area-body-text)' }}
                     aria-hidden="true"
                   />
                   <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -860,7 +880,7 @@ export function ReportsView({
 
                 {!report.body.hasData ? (
                   <div className="rounded-lg border border-dashed border-slate-200 dark:border-slate-800 px-4 py-6 text-center">
-                    <p className="text-xs text-slate-400 dark:text-slate-500">
+                    <p className="text-xs cadence-text-muted">
                       No steps or walk activity logged this month.
                     </p>
                   </div>
@@ -872,7 +892,7 @@ export function ReportsView({
                       </dt>
                       <dd className="font-mono tabular-nums text-lg font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
                         {report.body.loggedDays}
-                        <span className="text-xs font-normal text-slate-400 dark:text-slate-500">
+                        <span className="text-xs font-normal cadence-text-muted">
                           /{report.body.daysSoFar}
                         </span>
                       </dd>
@@ -913,7 +933,7 @@ export function ReportsView({
                 <div className="flex items-center gap-2">
                   <Wallet
                     className="w-4 h-4 shrink-0"
-                    style={{ color: 'var(--cadence-area-people)' }}
+                    style={{ color: 'var(--cadence-area-people-text)' }}
                     aria-hidden="true"
                   />
                   <div>
@@ -935,7 +955,7 @@ export function ReportsView({
 
               {!report.money.hasData ? (
                 <div className="rounded-lg border border-dashed border-slate-200 dark:border-slate-800 px-4 py-6 text-center">
-                  <p className="text-xs text-slate-400 dark:text-slate-500">
+                  <p className="text-xs cadence-text-muted">
                     No expenses, income, or savings entries logged this month.
                   </p>
                 </div>
@@ -975,8 +995,8 @@ export function ReportsView({
                     <dd
                       className={`font-mono tabular-nums text-lg font-semibold mt-0.5 ${
                         report.money.net >= 0
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-rose-600 dark:text-rose-400'
+                          ? 'cadence-status-success'
+                          : 'cadence-status-danger'
                       }`}
                     >
                       {report.money.net > 0 ? '+' : ''}
@@ -1011,8 +1031,8 @@ export function ReportsView({
                           <span
                             style={{
                               color: hasScore
-                                ? area.colorVar
-                                : 'var(--cadence-area-muted)',
+                                ? area.textColorVar
+                                : 'var(--cadence-area-muted-text)',
                             }}
                           >
                             <LifeAreaIcon areaId={area.id} className="w-3.5 h-3.5" />
@@ -1028,7 +1048,7 @@ export function ReportsView({
                             className={`font-semibold ${
                               hasScore
                                 ? 'text-slate-900 dark:text-slate-100'
-                                : 'text-slate-400 dark:text-slate-500'
+                                : 'cadence-text-muted'
                             }`}
                           >
                             {hasScore ? `${area.score}` : '—'}

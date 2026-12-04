@@ -48,6 +48,9 @@ html[data-style="motion-3d"] {
 
   --cadence-bg-layer: none;
 
+  --cadence-text-muted: #526077;
+  --cadence-svg-gridline: #74849e;
+
   --cadence-focus-ring: color-mix(in srgb, var(--color-blue-700) 85%, #0f172a);
   --cadence-focus-ring-halo: #ffffff;
 }
@@ -91,6 +94,9 @@ html.dark[data-style="motion-3d"] {
   --cadence-shadow-elevated:
     0 30px 64px -18px rgba(0, 0, 0, 0.82),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
+
+  --cadence-text-muted: #93a3c4;
+  --cadence-svg-gridline: #5b6d8d;
 
   --cadence-focus-ring: color-mix(in srgb, var(--color-blue-300) 82%, #ffffff);
   --cadence-focus-ring-halo: #070a12;

@@ -72,7 +72,7 @@ export function EmptyStateLineIcon({
         borderRadius: 'var(--cadence-radius-md)',
         borderColor: 'var(--cadence-border-color)',
         backgroundColor: 'var(--cadence-bg-input)',
-        color: 'var(--cadence-area-muted)',
+        color: 'var(--cadence-area-muted-text)',
       }}
     >
       <Icon className={compact ? 'w-5 h-5' : 'w-6 h-6'} strokeWidth={1.5} />

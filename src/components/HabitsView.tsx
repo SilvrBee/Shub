@@ -18,6 +18,15 @@ interface HabitsViewProps {
 }
 
 const WEEK_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const FULL_WEEK_DAYS = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
 
 const CONFETTI_PARTICLES = [
   { tx: '-26px', ty: '-22px', rot: '-40deg', color: '#10b981' },
@@ -146,9 +155,9 @@ export function HabitsView({
               <button
                 type="button"
                 onClick={() => nameInputRef.current?.focus()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors"
+                className="cadence-btn-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium transition-colors"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Add First Habit</span>
               </button>
             }
@@ -198,14 +207,15 @@ export function HabitsView({
                           <button
                             type="button"
                             onClick={() => handleDayClick(habit, idx)}
-                            aria-label={`Toggle ${habit.name} for ${WEEK_DAYS[idx]}`}
+                            aria-pressed={done}
+                            aria-label={`${FULL_WEEK_DAYS[idx]}, ${habit.name}, ${done ? 'done' : 'not done'}`}
                             className={`w-7 h-7 rounded-md border inline-flex items-center justify-center transition-all active:scale-95 ${
                               done
-                                ? 'bg-blue-600 border-blue-600 dark:bg-blue-500 dark:border-blue-500 text-white'
+                                ? 'cadence-btn-primary border-[color:var(--cadence-accent-solid)]'
                                 : 'editorial-subtle-box border-slate-200 dark:border-slate-700 hover:border-blue-500 dark:hover:border-blue-400 bg-slate-50 dark:bg-[#0B0F17]'
                             }`}
                           >
-                            {done && <Check className="w-3.5 h-3.5" strokeWidth={2.5} />}
+                            {done && <Check className="w-3.5 h-3.5" strokeWidth={2.5} aria-hidden="true" />}
                           </button>
                         </td>
                       ))}
@@ -239,11 +249,11 @@ export function HabitsView({
                           <span
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md transition-colors ${
                               metGoal
-                                ? 'text-emerald-700 dark:text-emerald-400 font-semibold bg-emerald-500/10'
+                                ? 'cadence-status-success font-semibold bg-emerald-500/10'
                                 : 'text-slate-600 dark:text-slate-400'
                             } ${isCelebrating ? 'habit-target-pulse' : ''}`}
                           >
-                            {metGoal && <Check className="w-3 h-3" strokeWidth={2.5} />}
+                            {metGoal && <Check className="w-3 h-3" strokeWidth={2.5} aria-hidden="true" />}
                             <span>
                               {doneCount}/{habit.targetDaysPerWeek}
                             </span>
@@ -255,9 +265,9 @@ export function HabitsView({
                           type="button"
                           onClick={() => onDeleteHabit(habit.id)}
                           aria-label={`Delete habit "${habit.name}"`}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                          className="p-1.5 rounded-lg cadence-text-muted hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                       </td>
                     </tr>
@@ -279,7 +289,7 @@ export function HabitsView({
             onChange={(e) => setNewHabitName(e.target.value)}
             placeholder="New habit name (e.g., 20 min mobility)"
             aria-label="New habit name"
-            className="flex-1 px-3 py-2 rounded-lg text-sm bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+            className="flex-1 px-3 py-2 rounded-lg text-sm bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-[color:var(--cadence-text-muted)]"
           />
           <input
             type="text"
@@ -303,9 +313,9 @@ export function HabitsView({
           <button
             type="submit"
             disabled={!newHabitName.trim()}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-40 transition-colors whitespace-nowrap shrink-0"
+            className="cadence-btn-primary inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium disabled:opacity-40 transition-colors whitespace-nowrap shrink-0"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Add Habit</span>
           </button>
         </form>

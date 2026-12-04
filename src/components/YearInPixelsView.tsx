@@ -178,7 +178,7 @@ export function YearInPixelsView({
             <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
               10
             </span>
-            <span className="text-[11px] text-slate-400 dark:text-slate-500">
+            <span className="text-[11px] cadence-text-muted">
               (0.5 steps)
             </span>
           </div>
@@ -186,8 +186,11 @@ export function YearInPixelsView({
           <div className="flex flex-wrap items-center gap-4">
             <div className="inline-flex items-center gap-1.5">
               <span
-                className="w-3 h-3 rounded-[3px] shrink-0"
-                style={{ backgroundColor: 'var(--cadence-mood-empty)' }}
+                className="w-3 h-3 rounded-[3px] shrink-0 border"
+                style={{
+                  backgroundColor: 'var(--cadence-mood-empty)',
+                  borderColor: 'var(--cadence-control-border)',
+                }}
                 aria-hidden="true"
               />
               <span>Unrated</span>
@@ -231,7 +234,7 @@ export function YearInPixelsView({
                     key={dayNumber}
                     className="grid grid-cols-[26px_repeat(12,minmax(0,1fr))] gap-1.5 items-center"
                   >
-                    <span className="text-right pr-1 font-mono text-[10px] tabular-nums text-slate-400 dark:text-slate-500 select-none">
+                    <span className="text-right pr-1 font-mono text-[10px] tabular-nums cadence-text-muted select-none">
                       {showRowLabel ? dayNumber : ''}
                     </span>
 
@@ -262,6 +265,7 @@ export function YearInPixelsView({
                             }
                           : {
                               backgroundColor: 'var(--cadence-mood-empty)',
+                              border: '1px solid color-mix(in srgb, var(--cadence-control-border) 55%, transparent)',
                             };
 
                       const tooltipText = isFuture
@@ -318,7 +322,7 @@ export function YearInPixelsView({
                   {m.average !== null ? (
                     m.average.toFixed(1)
                   ) : (
-                    <span className="text-slate-400 dark:text-slate-500 font-normal">—</span>
+                    <span className="cadence-text-muted font-normal">—</span>
                   )}
                 </div>
               ))}
@@ -343,7 +347,7 @@ export function YearInPixelsView({
                   type="button"
                   onClick={() => setSelectedDateKey(null)}
                   aria-label="Close day inspector"
-                  className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  className="p-1 rounded-md cadence-text-muted hover:text-slate-700 dark:hover:text-slate-200"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -436,7 +440,7 @@ export function YearInPixelsView({
                     type="button"
                     onClick={() => setSelectedDateKey(null)}
                     aria-label="Close day editor"
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                    className="p-1.5 rounded-lg cadence-text-muted hover:text-slate-700 dark:hover:text-slate-200"
                   >
                     <X className="w-4 h-4" aria-hidden="true" />
                   </button>

@@ -264,7 +264,7 @@ export function AreaDetailView({
               >
                 <span
                   style={{
-                    color: active ? LIFE_AREA_META[id].colorVar : undefined,
+                    color: active ? LIFE_AREA_META[id].textColorVar : undefined,
                   }}
                 >
                   <LifeAreaIcon areaId={id} className="w-3.5 h-3.5" />
@@ -283,7 +283,7 @@ export function AreaDetailView({
             <div
               className="w-11 h-11 rounded-xl flex items-center justify-center border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70 shrink-0"
               style={{
-                color: pulse.hasData ? meta.colorVar : 'var(--cadence-area-muted)',
+                color: pulse.hasData ? meta.textColorVar : 'var(--cadence-area-muted-text)',
               }}
             >
               <LifeAreaIcon areaId={areaId} className="w-5 h-5" />
@@ -320,14 +320,24 @@ export function AreaDetailView({
                 className={`font-mono text-2xl font-semibold tabular-nums ${
                   pulse.hasData
                     ? 'text-slate-900 dark:text-slate-100'
-                    : 'text-slate-400 dark:text-slate-500'
+                    : 'cadence-text-muted'
                 }`}
               >
                 {pulse.hasData && pulse.score !== null ? `${pulse.score}/100` : 'No data yet'}
               </span>
               <PulseTrendBadge trend={pulse.trend} delta={pulse.delta} />
             </div>
-            <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+            <div
+              role="progressbar"
+              aria-label={`${meta.label} 7-day pulse`}
+              aria-valuenow={pulse.hasData && pulse.score !== null ? pulse.score : 0}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuetext={
+                pulse.hasData && pulse.score !== null ? `${pulse.score} out of 100` : 'No data yet'
+              }
+              className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
+            >
               <div
                 className="h-full rounded-full transition-[width] duration-300"
                 style={{
@@ -421,7 +431,7 @@ export function AreaDetailView({
                         <p
                           className={`text-sm font-medium truncate group-hover:underline ${
                             task.completed
-                              ? 'line-through text-slate-400 dark:text-slate-500'
+                              ? 'line-through cadence-text-muted'
                               : 'text-slate-900 dark:text-slate-100'
                           }`}
                         >
@@ -503,7 +513,7 @@ export function AreaDetailView({
                           <span
                             className={`w-5 h-5 rounded-md flex items-center justify-center border shrink-0 transition-colors ${
                               doneToday
-                                ? 'bg-blue-600 border-blue-600 text-white dark:bg-blue-500 dark:border-blue-500'
+                                ? 'cadence-btn-primary border-[color:var(--cadence-accent-solid)]'
                                 : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900'
                             }`}
                           >

@@ -72,9 +72,9 @@ export function ToastCard({ toast, reducedMotion = false, onDismiss }: ToastCard
       <span
         className={`cadence-toast-icon-wrap flex items-center justify-center w-7 h-7 rounded-[var(--cadence-radius-control)] shrink-0 ${
           isError
-            ? 'bg-red-600/12 text-red-600 dark:bg-red-400/15 dark:text-red-400'
+            ? 'bg-red-600/12 cadence-status-danger'
             : variant === 'success'
-              ? 'bg-emerald-600/12 text-emerald-600 dark:bg-emerald-400/15 dark:text-emerald-400'
+              ? 'bg-emerald-600/12 cadence-status-success'
               : 'bg-blue-600/12 text-blue-600 dark:bg-blue-400/15 dark:text-blue-400'
         }`}
         aria-hidden="true"

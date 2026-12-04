@@ -248,7 +248,7 @@ export const DateCalendarPanel: React.FC<DateCalendarPanelProps> = ({
                 aria-current={isToday ? 'date' : undefined}
                 className={`h-8 w-full rounded-[var(--cadence-radius-sm)] text-xs font-mono tabular-nums transition-colors cursor-pointer flex items-center justify-center ${
                   isSelected
-                    ? 'bg-blue-600 text-white font-semibold'
+                    ? 'cadence-btn-primary font-semibold'
                     : isToday
                       ? 'ring-1 ring-inset ring-blue-500 font-semibold cadence-popover-item'
                       : cell.inMonth
@@ -429,11 +429,11 @@ export const DatePickerField: React.FC<DatePickerFieldProps> = ({
         >
           <Calendar
             aria-hidden="true"
-            className="w-4 h-4 shrink-0 text-slate-400"
+            className="w-4 h-4 shrink-0 cadence-text-muted"
           />
           <span
             className={`truncate flex-1 ${
-              value ? 'font-medium' : 'text-slate-400 dark:text-slate-500'
+              value ? 'font-medium' : 'cadence-text-muted'
             }`}
           >
             {formattedLabel || placeholder}
@@ -449,7 +449,7 @@ export const DatePickerField: React.FC<DatePickerFieldProps> = ({
               triggerRef.current?.focus();
             }}
             aria-label="Clear date"
-            className="absolute right-2 p-1 rounded hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
+            className="absolute right-2 p-1 rounded hover:bg-slate-200/70 dark:hover:bg-slate-700/70 cadence-text-muted hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -643,7 +643,7 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
         <p
           id={errorId}
           role="alert"
-          className="text-[11px] text-rose-600 dark:text-rose-400 leading-snug"
+          className="text-[11px] cadence-status-danger leading-snug"
         >
           {inputError}
         </p>
@@ -667,7 +667,7 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
                 type="button"
                 onClick={() => onApplyTime(hr, selectedMinute)}
                 className={`w-full px-2 py-1.5 rounded-[var(--cadence-radius-sm)] text-xs font-mono tabular-nums text-left cursor-pointer transition-colors ${
-                  active ? 'bg-blue-600 text-white font-semibold' : 'cadence-popover-item'
+                  active ? 'cadence-btn-primary font-semibold' : 'cadence-popover-item'
                 }`}
               >
                 {formatHourLabel(hr, timeFormat)}
@@ -693,7 +693,7 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
                 type="button"
                 onClick={() => onApplyTime(selectedHour, min, true)}
                 className={`w-full px-2 py-1.5 rounded-[var(--cadence-radius-sm)] text-xs font-mono tabular-nums text-left cursor-pointer transition-colors ${
-                  active ? 'bg-blue-600 text-white font-semibold' : 'cadence-popover-item'
+                  active ? 'cadence-btn-primary font-semibold' : 'cadence-popover-item'
                 }`}
               >
                 :{min}
@@ -724,7 +724,7 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
         ref={doneButtonRef}
         type="button"
         onClick={onDone}
-        className="px-2.5 py-1 rounded-[var(--cadence-radius-sm)] text-xs font-medium bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
+        className="cadence-btn-primary px-2.5 py-1 rounded-[var(--cadence-radius-sm)] text-xs font-medium cursor-pointer"
       >
         Done
       </button>
@@ -810,10 +810,10 @@ export const TimePickerField: React.FC<TimePickerFieldProps> = ({
             disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:border-blue-400'
           }`}
         >
-          <Clock aria-hidden="true" className="w-4 h-4 shrink-0 text-slate-400" />
+          <Clock aria-hidden="true" className="w-4 h-4 shrink-0 cadence-text-muted" />
           <span
             className={`truncate flex-1 font-mono tabular-nums ${
-              displayLabel ? 'font-medium' : 'font-sans text-slate-400 dark:text-slate-500'
+              displayLabel ? 'font-medium' : 'font-sans cadence-text-muted'
             }`}
           >
             {displayLabel || placeholder}
@@ -829,7 +829,7 @@ export const TimePickerField: React.FC<TimePickerFieldProps> = ({
               triggerRef.current?.focus();
             }}
             aria-label="Clear time"
-            className="absolute right-2 p-1 rounded hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
+            className="absolute right-2 p-1 rounded hover:bg-slate-200/70 dark:hover:bg-slate-700/70 cadence-text-muted hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>

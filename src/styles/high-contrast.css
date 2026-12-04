@@ -1,5 +1,5 @@
 /* High Contrast Mode — layers cleanly over any Style & Theme */
-html.high-contrast {
+html.high-contrast:is(:root, [data-theme]) {
   --color-slate-50: #ffffff;
   --color-slate-100: #eef2f6;
   --color-slate-200: #94a3b8;
@@ -9,8 +9,31 @@ html.high-contrast {
   --color-slate-600: #0f172a;
   --color-slate-700: #090d16;
   --color-slate-900: #020617;
-  --color-blue-600: #1d4ed8;
-  --color-blue-700: #1e40af;
+  --color-blue-600: #1e40af;
+  --color-blue-700: #1e3a8a;
+
+  --cadence-accent-solid: #1e40af;
+  --cadence-accent-solid-hover: #1e3a8a;
+  --cadence-on-accent: #ffffff;
+
+  --cadence-success-solid: #065f46;
+  --cadence-success-solid-hover: #064e3b;
+  --cadence-on-success: #ffffff;
+
+  --cadence-status-success: #065f46;
+  --cadence-status-warning: #92400e;
+  --cadence-status-danger: #9f1239;
+
+  --cadence-text-muted: #1e293b;
+  --cadence-control-border: #334155;
+  --cadence-svg-gridline: #475569;
+
+  --cadence-mood-surface: #ffffff;
+  --cadence-mood-empty: #e2e8f0;
+  --cadence-mood-future-stroke: #334155;
+  --cadence-mood-scale-start: #93c5fd;
+  --cadence-mood-scale-mid: #3b82f6;
+  --cadence-mood-scale-end: #1e3a8a;
 
   --cadence-bg-canvas: #ffffff;
   --cadence-bg-sidebar: #ffffff;
@@ -33,7 +56,7 @@ html.high-contrast {
   --cadence-focus-ring-halo: #ffffff;
 }
 
-html.high-contrast.dark {
+html.high-contrast.dark:is(:root, [data-theme]) {
   --color-slate-50: #ffffff;
   --color-slate-100: #ffffff;
   --color-slate-200: #f1f5f9;
@@ -41,11 +64,34 @@ html.high-contrast.dark {
   --color-slate-400: #cbd5e1;
   --color-slate-500: #cbd5e1;
   --color-slate-600: #94a3b8;
-  --color-slate-700: #94a3b8;
-  --color-slate-800: #64748b;
+  --color-slate-700: #475569;
+  --color-slate-800: #111827;
   --color-slate-900: #020617;
   --color-blue-400: #93c5fd;
   --color-blue-500: #60a5fa;
+
+  --cadence-accent-solid: #60a5fa;
+  --cadence-accent-solid-hover: #93c5fd;
+  --cadence-on-accent: #020617;
+
+  --cadence-success-solid: #34d399;
+  --cadence-success-solid-hover: #6ee7b7;
+  --cadence-on-success: #022c22;
+
+  --cadence-status-success: #6ee7b7;
+  --cadence-status-warning: #fcd34d;
+  --cadence-status-danger: #fda4af;
+
+  --cadence-text-muted: #cbd5e1;
+  --cadence-control-border: #cbd5e1;
+  --cadence-svg-gridline: #94a3b8;
+
+  --cadence-mood-surface: #05070c;
+  --cadence-mood-empty: #1e293b;
+  --cadence-mood-future-stroke: #94a3b8;
+  --cadence-mood-scale-start: #1d4ed8;
+  --cadence-mood-scale-mid: #3b82f6;
+  --cadence-mood-scale-end: #bfdbfe;
 
   --cadence-bg-canvas: #000000;
   --cadence-bg-sidebar: #05070c;
@@ -170,17 +216,25 @@ html.high-contrast.dark .cadence-flag-none {
   color: #cbd5e1;
 }
 
-html.high-contrast {
-  --cadence-area-study: #1d4ed8;
-  --cadence-area-body: #047857;
-  --cadence-area-mind: #6d28d9;
-  --cadence-area-people: #b45309;
-  --cadence-area-skills: #0e7490;
-  --cadence-area-projects: #be123c;
-  --cadence-area-muted: #475569;
+html.high-contrast:is(:root, [data-theme]) {
+  --cadence-area-study: #1e40af;
+  --cadence-area-body: #065f46;
+  --cadence-area-mind: #5b21b6;
+  --cadence-area-people: #92400e;
+  --cadence-area-skills: #155e75;
+  --cadence-area-projects: #9f1239;
+  --cadence-area-muted: #334155;
+
+  --cadence-area-study-text: #1e40af;
+  --cadence-area-body-text: #065f46;
+  --cadence-area-mind-text: #5b21b6;
+  --cadence-area-people-text: #92400e;
+  --cadence-area-skills-text: #155e75;
+  --cadence-area-projects-text: #9f1239;
+  --cadence-area-muted-text: #1e293b;
 }
 
-html.high-contrast.dark {
+html.high-contrast.dark:is(:root, [data-theme]) {
   --cadence-area-study: #93c5fd;
   --cadence-area-body: #6ee7b7;
   --cadence-area-mind: #c4b5fd;
@@ -188,4 +242,12 @@ html.high-contrast.dark {
   --cadence-area-skills: #67e8f9;
   --cadence-area-projects: #fda4af;
   --cadence-area-muted: #94a3b8;
+
+  --cadence-area-study-text: #93c5fd;
+  --cadence-area-body-text: #6ee7b7;
+  --cadence-area-mind-text: #c4b5fd;
+  --cadence-area-people-text: #fcd34d;
+  --cadence-area-skills-text: #67e8f9;
+  --cadence-area-projects-text: #fda4af;
+  --cadence-area-muted-text: #cbd5e1;
 }

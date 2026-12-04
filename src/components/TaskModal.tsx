@@ -277,7 +277,7 @@ export function TaskModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg cadence-text-muted hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -290,7 +290,7 @@ export function TaskModal({
               htmlFor="task-title"
               className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
             >
-              Title <span className="text-rose-500">*</span>
+              Title <span className="cadence-status-danger">*</span>
             </label>
             <input
               ref={titleInputRef}
@@ -301,7 +301,7 @@ export function TaskModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="What needs to get done?"
-              className="cadence-input w-full px-3.5 py-2.5 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+              className="cadence-input w-full px-3.5 py-2.5 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder:text-[color:var(--cadence-text-muted)]"
             />
             {similarTasks.length > 0 && (
               <div
@@ -323,7 +323,7 @@ export function TaskModal({
               htmlFor="task-details"
               className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
             >
-              Details <span className="text-slate-400 font-normal">(optional)</span>
+              Details <span className="cadence-text-muted font-normal">(optional)</span>
             </label>
             <textarea
               id="task-details"
@@ -331,7 +331,7 @@ export function TaskModal({
               value={details}
               onChange={(e) => setDetails(e.target.value)}
               placeholder="Links, context, or next steps..."
-              className="cadence-input w-full px-3.5 py-2 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 resize-y"
+              className="cadence-input w-full px-3.5 py-2 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder:text-[color:var(--cadence-text-muted)] resize-y"
             />
           </div>
 
@@ -343,7 +343,7 @@ export function TaskModal({
                   Priority Flag
                 </span>
                 {prioritySource === 'auto' && (
-                  <span className="inline-flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-300">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] cadence-status-warning">
                     <span>
                       Auto{initialTask?.priorityAutoReason ? ` · ${initialTask.priorityAutoReason}` : ''}
                     </span>
@@ -399,7 +399,7 @@ export function TaskModal({
                 htmlFor="task-category"
                 className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
               >
-                Category <span className="text-slate-400 font-normal">(optional)</span>
+                Category <span className="cadence-text-muted font-normal">(optional)</span>
               </label>
               <CustomSelect
                 id="task-category"
@@ -423,7 +423,7 @@ export function TaskModal({
             <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0B0F17]/60 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  Due Date &amp; Time <span className="text-slate-400 font-normal">(optional)</span>
+                  Due Date &amp; Time <span className="cadence-text-muted font-normal">(optional)</span>
                 </span>
                 {(dueDate || dueTime) && (
                   <button
@@ -458,7 +458,7 @@ export function TaskModal({
             <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0B0F17]/60 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  Hard Deadline <span className="text-slate-400 font-normal">(optional)</span>
+                  Hard Deadline <span className="cadence-text-muted font-normal">(optional)</span>
                 </span>
                 {(deadlineDate || deadlineTime) && (
                   <button
@@ -495,7 +495,7 @@ export function TaskModal({
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                Estimated Duration <span className="text-slate-400 font-normal">(optional)</span>
+                Estimated Duration <span className="cadence-text-muted font-normal">(optional)</span>
               </span>
               {durationMinutes && (
                 <button
@@ -508,23 +508,30 @@ export function TaskModal({
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {DURATION_CHIPS.map((mins) => {
-                const active = numericDuration === mins;
-                return (
-                  <button
-                    key={mins}
-                    type="button"
-                    onClick={() => handleSelectDurationChip(mins)}
-                    className={`px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums border transition-colors ${
-                      active
-                        ? 'border-blue-600 dark:border-blue-400 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-semibold'
-                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B0F17] text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600'
-                    }`}
-                  >
-                    {mins}m
-                  </button>
-                );
-              })}
+              <div
+                role="group"
+                aria-label="Estimated duration presets"
+                className="flex flex-wrap items-center gap-2"
+              >
+                {DURATION_CHIPS.map((mins) => {
+                  const active = numericDuration === mins;
+                  return (
+                    <button
+                      key={mins}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => handleSelectDurationChip(mins)}
+                      className={`px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums border transition-colors ${
+                        active
+                          ? 'border-blue-600 dark:border-blue-400 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-semibold'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B0F17] text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600'
+                      }`}
+                    >
+                      {mins}m
+                    </button>
+                  );
+                })}
+              </div>
               <div className="flex items-center gap-1.5 ml-auto">
                 <input
                   type="number"
@@ -535,7 +542,7 @@ export function TaskModal({
                   onChange={(e) => setDurationMinutes(e.target.value)}
                   placeholder="Custom"
                   aria-label="Custom estimated duration in minutes"
-                  className="cadence-input w-24 px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                  className="cadence-input w-24 px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums text-slate-900 dark:text-slate-100 placeholder:text-[color:var(--cadence-text-muted)]"
                 />
                 <span className="text-xs text-slate-500 dark:text-slate-400">min</span>
               </div>
@@ -549,7 +556,7 @@ export function TaskModal({
                 htmlFor="task-reminder-override"
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300"
               >
-                <Bell className="w-3.5 h-3.5 text-slate-400" />
+                <Bell className="w-3.5 h-3.5 cadence-text-muted" aria-hidden="true" />
                 <span>Reminder</span>
               </label>
               <CustomSelect
@@ -569,7 +576,7 @@ export function TaskModal({
                 htmlFor="task-repeat"
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300"
               >
-                <Repeat className="w-3.5 h-3.5 text-slate-400" />
+                <Repeat className="w-3.5 h-3.5 cadence-text-muted" aria-hidden="true" />
                 <span>Repeat</span>
               </label>
               <CustomSelect
@@ -585,7 +592,11 @@ export function TaskModal({
             </div>
 
             {repeat === 'custom' && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <div
+                role="group"
+                aria-label="Custom repeat weekdays"
+                className="flex flex-wrap items-center gap-1.5 pt-1"
+              >
                 {WEEKDAY_OPTIONS.map((day) => {
                   const selected = repeatWeekdays.includes(day.value);
                   return (
@@ -597,7 +608,7 @@ export function TaskModal({
                       onClick={() => handleToggleWeekday(day.value)}
                       className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
                         selected
-                          ? 'border-blue-600 dark:border-blue-400 bg-blue-600 text-white dark:bg-blue-500'
+                          ? 'cadence-btn-primary border-[color:var(--cadence-accent-solid)]'
                           : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                       }`}
                     >
@@ -613,7 +624,7 @@ export function TaskModal({
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                Subtasks <span className="text-slate-400 font-normal">(optional)</span>
+                Subtasks <span className="cadence-text-muted font-normal">(optional)</span>
               </span>
               {subtasks.length > 0 && (
                 <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
@@ -651,7 +662,7 @@ export function TaskModal({
                       aria-label="Subtask title"
                       className={`flex-1 bg-transparent text-xs rounded-sm ${
                         st.completed
-                          ? 'line-through text-slate-400 dark:text-slate-500'
+                          ? 'line-through cadence-text-muted'
                           : 'text-slate-800 dark:text-slate-200'
                       }`}
                     />
@@ -659,9 +670,9 @@ export function TaskModal({
                       type="button"
                       onClick={() => handleRemoveSubtask(st.id)}
                       aria-label={`Remove subtask "${st.title}"`}
-                      className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                      className="p-1 cadence-text-muted hover:text-rose-600 dark:hover:text-rose-400"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </li>
                 ))}
@@ -681,7 +692,7 @@ export function TaskModal({
                 }}
                 placeholder="Add a subtask step..."
                 aria-label="New subtask"
-                className="cadence-input flex-1 px-3 py-1.5 rounded-lg text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                className="cadence-input flex-1 px-3 py-1.5 rounded-lg text-xs text-slate-900 dark:text-slate-100 placeholder:text-[color:var(--cadence-text-muted)]"
               />
               <button
                 type="button"
@@ -689,7 +700,7 @@ export function TaskModal({
                 disabled={!newSubtaskTitle.trim()}
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Add</span>
               </button>
             </div>
@@ -705,7 +716,7 @@ export function TaskModal({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 transition-colors whitespace-nowrap shrink-0"
+              className="cadence-btn-primary px-4 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0"
             >
               {initialTask ? 'Save Changes' : 'Create Task'}
             </button>

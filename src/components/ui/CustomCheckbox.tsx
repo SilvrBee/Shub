@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 interface CustomCheckboxProps {
   checked: boolean;
@@ -25,6 +25,13 @@ export const CustomCheckbox: React.FC<CustomCheckboxProps> = ({
   disabled = false,
   className = '',
 }) => {
+  const autoId = useId();
+  const baseId = id ?? autoId;
+  const hasVisibleLabel =
+    label !== undefined && label !== null && label !== false && label !== '';
+  const labelId = hasVisibleLabel ? `${baseId}-label` : undefined;
+  const descriptionId = description ? `${baseId}-description` : undefined;
+
   const isMixed = !checked && indeterminate;
   const isActive = checked || isMixed;
 
@@ -42,14 +49,16 @@ export const CustomCheckbox: React.FC<CustomCheckboxProps> = ({
       type="button"
       role="checkbox"
       aria-checked={isMixed ? 'mixed' : checked}
-      aria-label={!label ? ariaLabel : undefined}
+      aria-labelledby={labelId}
+      aria-label={ariaLabel}
+      aria-describedby={descriptionId}
       disabled={disabled}
       onClick={handleToggle}
       className={`cadence-checkbox-box relative inline-flex items-center justify-center shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${boxSizeClass} ${
         disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
       } ${
         isActive
-          ? 'bg-blue-600 border-blue-600 text-white dark:bg-blue-500 dark:border-blue-500 shadow-xs'
+          ? 'cadence-btn-primary border-[color:var(--cadence-accent-solid)] shadow-xs'
           : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 hover:border-blue-500 dark:hover:border-blue-400'
       }`}
       style={
@@ -115,12 +124,18 @@ export const CustomCheckbox: React.FC<CustomCheckboxProps> = ({
         className={`flex flex-col min-w-0 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}
       >
         {label && (
-          <span className="text-sm font-medium text-slate-800 dark:text-slate-100 leading-snug">
+          <span
+            id={labelId}
+            className="text-sm font-medium text-slate-800 dark:text-slate-100 leading-snug"
+          >
             {label}
           </span>
         )}
         {description && (
-          <span className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mt-0.5">
+          <span
+            id={descriptionId}
+            className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mt-0.5"
+          >
             {description}
           </span>
         )}

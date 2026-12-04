@@ -44,7 +44,7 @@ describe('ResetWorkspaceModal', () => {
     expect(html).toContain('Reset Workspace');
     expect(html).toContain('cannot be undone');
     expect(html).toContain('cadence-pre-reset-YYYY-MM-DD-HHMM.json');
-    expect(html).toContain('Type <span class="font-mono font-bold text-rose-600 dark:text-rose-400">RESET</span> to confirm');
+    expect(html).toContain('Type <span class="font-mono font-bold cadence-status-danger">RESET</span> to confirm');
     expect(html).toContain('App Settings');
     expect(html).toContain('Google Doc journal files');
     expect(html).toContain('Download backup &amp; Reset');

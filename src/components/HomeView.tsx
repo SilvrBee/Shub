@@ -320,7 +320,7 @@ export function HomeView({
                     <span
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border"
                       style={{
-                        color: 'var(--cadence-area-mind)',
+                        color: 'var(--cadence-area-mind-text)',
                         borderColor:
                           'color-mix(in oklab, var(--cadence-area-mind) 35%, transparent)',
                         backgroundColor:
@@ -342,7 +342,7 @@ export function HomeView({
                   href={todayJournalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 transition-colors shrink-0"
+                  className="cadence-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium transition-colors shrink-0"
                 >
                   {todayJournalStat ? (
                     <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -356,7 +356,7 @@ export function HomeView({
                 <button
                   type="button"
                   onClick={() => onNavigate(DashboardView.Journal)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 transition-colors shrink-0"
+                  className="cadence-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium transition-colors shrink-0"
                 >
                   {todayJournalStat ? (
                     <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -393,9 +393,10 @@ export function HomeView({
                   aria-valuemax={100}
                 >
                   <div
-                    className="h-full rounded-full bg-blue-600 dark:bg-blue-500 transition-[width] duration-500 ease-out"
+                    className="h-full rounded-full transition-[width] duration-500 ease-out"
                     style={{
                       width: `${Math.max(todayBar.percent > 0 ? 1.5 : 0, Math.min(100, todayBar.percent))}%`,
+                      backgroundColor: 'var(--cadence-accent-solid)',
                     }}
                   />
                 </div>
@@ -446,7 +447,7 @@ export function HomeView({
                                 <p
                                   className={`text-sm font-medium truncate ${
                                     task.completed
-                                      ? 'line-through text-slate-400 dark:text-slate-500'
+                                      ? 'line-through cadence-text-muted'
                                       : 'text-slate-900 dark:text-slate-100'
                                   }`}
                                 >
@@ -466,7 +467,7 @@ export function HomeView({
                                     </span>
                                   )}
                                   {isOverdue && task.dueDate && (
-                                    <span className="text-rose-600 dark:text-rose-400 font-medium">
+                                    <span className="cadence-status-danger font-medium">
                                       Overdue · {formatShortDateLabel(task.dueDate)}
                                     </span>
                                   )}
@@ -522,7 +523,7 @@ export function HomeView({
                               <span
                                 className={`w-4.5 h-4.5 rounded-md flex items-center justify-center border shrink-0 transition-colors ${
                                   entry.completedToday
-                                    ? 'bg-blue-600 border-blue-600 text-white dark:bg-blue-500 dark:border-blue-500'
+                                    ? 'cadence-btn-primary border-[color:var(--cadence-accent-solid)]'
                                     : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900'
                                 }`}
                               >
@@ -605,7 +606,8 @@ export function HomeView({
                       todayMood !== null ? `${formatMoodValue(todayMood)} out of 10` : 'Not set'
                     }
                     onChange={(e) => onSetMoodRating(todayKey, Number(e.target.value))}
-                    className="w-28 sm:w-32 accent-blue-600 dark:accent-blue-500 cursor-pointer"
+                    className="w-28 sm:w-32 cursor-pointer"
+                    style={{ accentColor: 'var(--cadence-accent-solid)' }}
                   />
 
                   <button
@@ -658,6 +660,7 @@ export function HomeView({
                       <li className="editorial-subtle-box flex items-center justify-between gap-3 px-3 py-2 rounded-lg border border-blue-200 dark:border-blue-800/60 bg-blue-50/40 dark:bg-blue-950/20">
                         <div className="flex items-center gap-2 min-w-0">
                           <span
+                            aria-hidden="true"
                             className="w-2 h-2 rounded-full shrink-0"
                             style={{
                               backgroundColor:
@@ -693,6 +696,7 @@ export function HomeView({
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <span
+                            aria-hidden="true"
                             className="w-2 h-2 rounded-full shrink-0"
                             style={{
                               backgroundColor:
@@ -700,7 +704,7 @@ export function HomeView({
                                 'var(--cadence-area-muted)',
                             }}
                           />
-                          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 shrink-0">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider cadence-text-muted shrink-0">
                             Next
                           </span>
                           <span className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
@@ -988,8 +992,8 @@ export function HomeView({
                           <span
                             style={{
                               color: hasScore
-                                ? pulse.colorVar
-                                : 'var(--cadence-area-muted)',
+                                ? pulse.textColorVar
+                                : 'var(--cadence-area-muted-text)',
                             }}
                             className="shrink-0"
                           >
@@ -1007,7 +1011,7 @@ export function HomeView({
                           className={`font-mono text-base font-semibold tabular-nums leading-none ${
                             hasScore
                               ? 'text-slate-900 dark:text-slate-100'
-                              : 'text-slate-400 dark:text-slate-500'
+                              : 'cadence-text-muted'
                           }`}
                         >
                           {hasScore ? pulse.score : '—'}

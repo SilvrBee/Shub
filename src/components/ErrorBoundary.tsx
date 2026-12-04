@@ -47,7 +47,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               <p className="font-medium text-rose-800 dark:text-rose-200">
                 {this.props.fallbackTitle || 'Unable to display this item'}
               </p>
-              <p className="text-rose-600 dark:text-rose-300/80 truncate mt-0.5">
+              <p className="text-rose-700 dark:text-rose-300 truncate mt-0.5">
                 {this.state.message}
               </p>
             </div>
@@ -72,7 +72,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="px-4 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors"
+              className="cadence-btn-primary px-4 py-2 rounded-lg text-xs font-medium transition-colors"
             >
               Reload Page
             </button>

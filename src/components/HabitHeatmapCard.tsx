@@ -313,7 +313,7 @@ export function HabitHeatmapCard({
                   key={`${m.colIndex}-${m.label}`}
                   x={constellationData.leftPad + m.colIndex * constellationData.colStep}
                   y={14}
-                  fill="#93a4c8"
+                  fill="#a6b6d8"
                   fontSize="10"
                   fontFamily="var(--cadence-font-sans)"
                   letterSpacing="0.08em"
@@ -329,7 +329,7 @@ export function HabitHeatmapCard({
                     key={dIdx}
                     x={4}
                     y={constellationData.topPad + dIdx * constellationData.rowStep + 3.5}
-                    fill="#7788ad"
+                    fill="#a6b6d8"
                     fontSize="9.5"
                     fontFamily="var(--cadence-font-mono)"
                   >
@@ -488,14 +488,14 @@ export function HabitHeatmapCard({
                   {hoveredStar.label}
                 </p>
                 {hoveredStar.isFuture ? (
-                  <p className="text-[11px] text-slate-400 mt-0.5">Upcoming day</p>
+                  <p className="text-[11px] text-[#94a3b8] mt-0.5">Upcoming day</p>
                 ) : (
                   <>
                     <p className="text-[11px] text-blue-300 font-mono mt-0.5">
                       {hoveredStar.completedCount}/{hoveredStar.totalHabits} habits completed
                     </p>
                     {hoveredStar.completedHabitNames.length > 0 && (
-                      <p className="text-[11px] text-slate-300 mt-1 leading-snug">
+                      <p className="text-[11px] text-[#cbd5e1] mt-1 leading-snug">
                         {hoveredStar.completedHabitNames.join(' · ')}
                       </p>
                     )}
@@ -528,7 +528,7 @@ export function HabitHeatmapCard({
 
             <div className="flex items-stretch gap-2">
               {/* Weekday labels */}
-              <div className="grid grid-rows-7 gap-1.5 w-7 shrink-0 text-[10px] text-slate-400 dark:text-slate-500 font-mono">
+              <div className="grid grid-rows-7 gap-1.5 w-7 shrink-0 text-[10px] cadence-text-muted font-mono">
                 {WEEKDAY_ROW_LABELS.map((day, idx) => (
                   <span key={idx} className="flex items-center leading-none h-4 sm:h-5">
                     {day}

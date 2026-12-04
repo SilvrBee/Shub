@@ -77,7 +77,8 @@
   .cadence-report-print-root .text-slate-400,
   .cadence-report-print-root .text-slate-500,
   .cadence-report-print-root .dark\:text-slate-400,
-  .cadence-report-print-root .dark\:text-slate-500 {
+  .cadence-report-print-root .dark\:text-slate-500,
+  .cadence-report-print-root .cadence-text-muted {
     color: #475569 !important;
   }
 

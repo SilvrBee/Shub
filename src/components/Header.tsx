@@ -66,8 +66,8 @@ export function Header({
         </button>
 
         <div className="flex items-center gap-2 text-sm min-w-0 whitespace-nowrap">
-          <span className="text-slate-400 dark:text-slate-500">Workspace</span>
-          <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+          <span className="cadence-text-muted">Workspace</span>
+          <span aria-hidden="true" className="cadence-text-muted">
             /
           </span>
           <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
@@ -125,7 +125,7 @@ export function Header({
                 <p
                   id="header-reminders-desc"
                   className="text-[11px]"
-                  style={{ color: 'var(--cadence-popover-muted)' }}
+                  style={{ color: 'var(--cadence-text-muted)' }}
                 >
                   {unreadCount > 0
                     ? `${unreadCount} unread${missedCount > 0 ? ` · ${missedCount} missed while away` : ''}`
@@ -161,7 +161,7 @@ export function Header({
             {sortedReminders.length === 0 ? (
               <div
                 className="px-4 py-8 text-center text-xs"
-                style={{ color: 'var(--cadence-popover-muted)' }}
+                style={{ color: 'var(--cadence-text-muted)' }}
               >
                 No missed or recent task reminders.
               </div>
@@ -191,12 +191,13 @@ export function Header({
                         <div className="flex items-center gap-1.5">
                           {!rem.read && (
                             <span
-                              className="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0"
+                              className="w-1.5 h-1.5 rounded-full shrink-0"
+                              style={{ backgroundColor: 'var(--cadence-accent-solid)' }}
                               aria-label="Unread"
                             />
                           )}
                           {rem.status === 'missed' && (
-                            <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                            <span className="text-[10px] font-semibold uppercase tracking-wider cadence-status-warning">
                               Missed
                             </span>
                           )}
@@ -206,7 +207,7 @@ export function Header({
                         </div>
                         <div
                           className="flex flex-wrap items-center gap-2 mt-1 text-[11px]"
-                          style={{ color: 'var(--cadence-popover-muted)' }}
+                          style={{ color: 'var(--cadence-text-muted)' }}
                         >
                           <span className="inline-flex items-center gap-1">
                             <Clock className="w-3 h-3" aria-hidden="true" />
@@ -221,7 +222,7 @@ export function Header({
                         type="button"
                         onClick={() => onDismissReminder(rem.triggerKey)}
                         aria-label={`Dismiss reminder for "${rem.taskTitle}"`}
-                        className="p-1 rounded text-slate-400 hover:text-rose-500 shrink-0"
+                        className="p-1 rounded cadence-text-muted hover:text-rose-600 dark:hover:text-rose-400 shrink-0"
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>

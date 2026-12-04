@@ -121,7 +121,7 @@ export function LocalImportModal({
             onClick={onNotNow}
             disabled={isImporting}
             aria-label="Close dialog"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
+            className="p-1.5 rounded-lg cadence-text-muted hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -232,7 +232,7 @@ export function LocalImportModal({
             type="button"
             onClick={onImport}
             disabled={isImporting}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-60 disabled:cursor-not-allowed transition-colors shadow-xs"
+            className="cadence-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg disabled:opacity-60 disabled:cursor-not-allowed transition-colors shadow-xs"
           >
             {isImporting ? (
               <>

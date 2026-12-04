@@ -41,6 +41,11 @@ html[data-style="editorial-style"] {
   /* Fine archival newsprint fiber texture */
   --cadence-bg-layer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='mg'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.12 0 0 0 0 0.11 0 0 0 0 0.09 0 0 0 0.036 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23mg)'/%3E%3C/svg%3E");
 
+  --cadence-text-muted: #5f5952;
+  --cadence-control-border: #877e70;
+  --cadence-svg-gridline: #877e70;
+  --cadence-mood-surface: #faf8f3;
+
   --cadence-focus-ring: color-mix(in srgb, var(--color-blue-700) 80%, #181615);
   --cadence-focus-ring-halo: #faf8f3;
 }
@@ -78,6 +83,11 @@ html.dark[data-style="editorial-style"] {
   --cadence-shadow-elevated: 0 20px 44px rgba(0, 0, 0, 0.6);
 
   --cadence-bg-layer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='mg'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.96 0 0 0 0 0.94 0 0 0 0 0.89 0 0 0 0.032 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23mg)'/%3E%3C/svg%3E");
+
+  --cadence-text-muted: #9c9489;
+  --cadence-control-border: #736c62;
+  --cadence-svg-gridline: #736c62;
+  --cadence-mood-surface: #121110;
 
   --cadence-focus-ring: color-mix(in srgb, var(--color-blue-300) 82%, #ffffff);
   --cadence-focus-ring-halo: #121110;
@@ -252,10 +262,10 @@ html[data-style="editorial-style"]:not(.high-contrast) .cadence-toast[data-varia
   box-shadow: var(--cadence-shadow-elevated);
 }
 
-/* Inputs & controls align cleanly with print rules */
+/* Inputs & controls align cleanly with print rules and meet 3:1 UI boundary contrast */
 html[data-style="editorial-style"]:not(.high-contrast) main :is(input:not([type="checkbox"]), textarea, select) {
   background-color: var(--cadence-bg-input);
-  border-color: var(--cadence-border-color);
+  border-color: var(--cadence-control-border);
   border-radius: var(--cadence-radius-control);
 }
 
@@ -265,10 +275,15 @@ html[data-style="editorial-style"]:not(.high-contrast) main textarea.bg-transpar
   border-color: transparent;
 }
 
-html[data-style="editorial-style"]:not(.high-contrast) .editorial-subtle-box {
+html[data-style="editorial-style"]:not(.high-contrast) .editorial-subtle-box,
+html[data-style="editorial-style"]:not(.high-contrast) button[role="combobox"] {
   background-color: var(--cadence-bg-input);
-  border-color: var(--cadence-border-color);
+  border-color: var(--cadence-control-border);
   border-radius: var(--cadence-radius-control);
+}
+
+html[data-style="editorial-style"]:not(.high-contrast) main :is(button, a.editorial-btn-link):is(.border-slate-200, .border-slate-300, .dark\:border-slate-700, .dark\:border-slate-800):not(.cadence-btn-primary):not(.cadence-primary-btn):not(.cadence-btn-success) {
+  border-color: var(--cadence-control-border);
 }
 
 html[data-style="editorial-style"] aside .font-display {
@@ -286,9 +301,23 @@ html[data-style="editorial-style"] button.rounded-xl {
   border-radius: var(--cadence-radius-control);
 }
 
-/* Classic editorial animated underline on links */
-html[data-style="editorial-style"] :is(a:not(.cadence-skip-link), .editorial-link) {
-  text-decoration: none !important;
+/* Visible resting underline on inline links; animated underline preserved for sidebar nav labels */
+html[data-style="editorial-style"] a:not(.cadence-skip-link):not(.cadence-btn-primary):not(.cadence-primary-btn):not(.editorial-btn-link) {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: currentColor;
+  padding-bottom: 1px;
+  transition: text-decoration-thickness 160ms ease, color 180ms ease;
+}
+
+html[data-style="editorial-style"] a:not(.cadence-skip-link):not(.cadence-btn-primary):not(.cadence-primary-btn):not(.editorial-btn-link):hover,
+html[data-style="editorial-style"] a:not(.cadence-skip-link):not(.cadence-btn-primary):not(.cadence-primary-btn):not(.editorial-btn-link):focus-visible {
+  text-decoration-thickness: 2px;
+}
+
+html[data-style="editorial-style"] .editorial-link {
+  text-decoration: none;
   background-image: linear-gradient(currentColor, currentColor);
   background-position: 0 100%;
   background-repeat: no-repeat;
@@ -297,8 +326,8 @@ html[data-style="editorial-style"] :is(a:not(.cadence-skip-link), .editorial-lin
   transition: background-size 220ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms ease;
 }
 
-html[data-style="editorial-style"] :is(a:not(.cadence-skip-link), .editorial-link):hover,
-html[data-style="editorial-style"] :is(a:not(.cadence-skip-link), .editorial-link):focus-visible {
+html[data-style="editorial-style"] .editorial-link:hover,
+html[data-style="editorial-style"] button:focus-visible .editorial-link {
   background-size: 100% 1px;
 }
 

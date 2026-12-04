@@ -56,7 +56,7 @@ export function ReminderOverlay({
             type="button"
             onClick={() => onDismissToast(toast.triggerKey)}
             aria-label={`Dismiss reminder for "${toast.taskTitle}"`}
-            className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+            className="p-1 rounded-md cadence-text-muted hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
           >
             <X className="w-3.5 h-3.5" />
           </button>

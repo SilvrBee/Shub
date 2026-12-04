@@ -131,7 +131,7 @@ export function FocusChronometerDial({
                   cy={center}
                   r={orbitRadius}
                   fill="none"
-                  stroke="rgba(186, 210, 255, 0.16)"
+                  stroke="var(--cadence-svg-gridline)"
                   strokeWidth="1.25"
                 />
                 <g
@@ -179,7 +179,7 @@ export function FocusChronometerDial({
                 />
               </svg>
               <div className="absolute inset-0 z-20 flex flex-col items-center justify-center text-center pointer-events-none px-4">
-                <span className="text-[11px] font-medium text-slate-300 mb-1">
+                <span className="text-[11px] font-medium text-[#cbd5e1] mb-1">
                   {phaseLabel}
                 </span>
                 <div
@@ -196,7 +196,7 @@ export function FocusChronometerDial({
                 >
                   {displayClock}
                 </div>
-                <span className="mt-1.5 text-[11px] font-mono tabular-nums text-slate-400">
+                <span className="mt-1.5 text-[11px] font-mono tabular-nums cadence-text-muted">
                   {mode === 'stopwatch'
                     ? isRunning
                       ? 'Counting up'
@@ -207,7 +207,7 @@ export function FocusChronometerDial({
             </div>
           </div>
 
-          <p className="mt-1 text-xs font-mono tabular-nums text-slate-300/90 text-center">
+          <p className="mt-1 text-xs font-mono tabular-nums text-[#cbd5e1] text-center">
             {timingSubline}
           </p>
           {isBreak && (
@@ -298,7 +298,8 @@ export function FocusChronometerDial({
               cy={center}
               r={ringRadius + 9}
               fill="none"
-              className="stroke-slate-200/50 dark:stroke-slate-800/55"
+              stroke="var(--cadence-svg-gridline)"
+              strokeOpacity="0.65"
               strokeWidth="1"
             />
 
@@ -308,7 +309,7 @@ export function FocusChronometerDial({
               cy={center}
               r={ringRadius}
               fill="none"
-              className="stroke-slate-200/90 dark:stroke-slate-800"
+              stroke="var(--cadence-svg-gridline)"
               strokeWidth="3"
             />
 
@@ -373,7 +374,7 @@ export function FocusChronometerDial({
           {isBreak && (
             <>
               <span aria-hidden="true" className="opacity-40">·</span>
-              <span className="inline-flex items-center gap-1 font-sans font-medium text-emerald-700 dark:text-emerald-300">
+              <span className="inline-flex items-center gap-1 font-sans font-medium cadence-status-success">
                 <Coffee className="w-3 h-3" aria-hidden="true" />
                 <span>Excluded from focus totals</span>
               </span>

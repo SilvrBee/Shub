@@ -71,7 +71,7 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close category manager"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg cadence-text-muted hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -92,7 +92,7 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors cursor-pointer"
+            className="cadence-btn-primary px-4 py-2 text-sm font-medium rounded-lg transition-colors cursor-pointer"
           >
             Done
           </button>

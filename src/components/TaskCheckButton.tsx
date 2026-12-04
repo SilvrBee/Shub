@@ -49,7 +49,7 @@ export function TaskCheckButton({
       }}
       className={`relative mt-0.5 w-5 h-5 flex items-center justify-center shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
         checked
-          ? 'bg-blue-600 border-blue-600 dark:bg-blue-500 dark:border-blue-500 text-white'
+          ? 'cadence-btn-primary border-[color:var(--cadence-accent-solid)]'
           : isMixed
             ? 'bg-blue-500/15 border-blue-600 dark:bg-blue-500/20 dark:border-blue-400 text-blue-600 dark:text-blue-400'
             : 'bg-white dark:bg-[#0B0F17] border-slate-300 dark:border-slate-600 hover:border-blue-500 dark:hover:border-blue-400 text-transparent'

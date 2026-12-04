@@ -358,7 +358,7 @@ function LifetimeCounterCard({
             backgroundColor: `color-mix(in srgb, ${accentVar} 14%, transparent)`,
           }}
         >
-          <Icon className="w-4 h-4" style={{ color: accentVar }} />
+          <Icon className="w-4 h-4" style={{ color: accentVar }} aria-hidden="true" />
         </span>
         {showDoodleMotif && <CounterDoodleMotif motif={motif} />}
       </div>
@@ -368,7 +368,7 @@ function LifetimeCounterCard({
         <p
           className={`mt-1 font-mono tabular-nums font-semibold ${
             isNoData
-              ? 'text-base text-slate-400 dark:text-slate-500'
+              ? 'text-base cadence-text-muted'
               : 'text-2xl text-slate-900 dark:text-slate-100'
           }`}
         >
@@ -479,6 +479,7 @@ export function StatsView({
                 <button
                   key={mode}
                   type="button"
+                  aria-pressed={studyMode === mode}
                   onClick={() => {
                     setStudyMode(mode);
                     setHoveredBarKey(null);
@@ -525,7 +526,7 @@ export function StatsView({
                   y1={padTop + plotH}
                   x2={svgW}
                   y2={padTop + plotH}
-                  stroke="var(--cadence-border-color)"
+                  stroke="var(--cadence-svg-gridline)"
                   strokeWidth="1"
                 />
 
@@ -546,7 +547,7 @@ export function StatsView({
                       y={Math.max(12, goalY - 5)}
                       textAnchor="end"
                       fontSize="10.5"
-                      fill="var(--cadence-area-study)"
+                      fill="var(--cadence-area-study-text)"
                       className="font-mono tabular-nums"
                     >
                       Weekly goal ({studySeries.weeklyGoalHours}h)
@@ -564,7 +565,7 @@ export function StatsView({
                     studyMode === 'week' && bar.hours >= studySeries.weeklyGoalHours;
                   const fill =
                     bar.minutes === 0
-                      ? 'var(--cadence-border-color)'
+                      ? 'var(--cadence-svg-gridline)'
                       : metWeeklyGoal
                         ? 'var(--cadence-area-study)'
                         : 'color-mix(in srgb, var(--cadence-area-study) 72%, var(--cadence-bg-card))';
@@ -599,7 +600,7 @@ export function StatsView({
                           y={svgH - 6}
                           textAnchor="middle"
                           fontSize="10.5"
-                          fill="var(--cadence-popover-muted)"
+                          fill="var(--cadence-text-muted)"
                         >
                           {bar.label}
                         </text>
@@ -610,7 +611,7 @@ export function StatsView({
               </svg>
 
               {focusSessions.length === 0 && (
-                <p className="text-xs text-slate-400 dark:text-slate-500">
+                <p className="text-xs cadence-text-muted">
                   No focus sessions logged yet. Complete a block in Focus to chart your study hours.
                 </p>
               )}
@@ -644,7 +645,7 @@ export function StatsView({
             suffix="h"
             sublabel={`${lifetime.totalFocusMinutes.toLocaleString()} minutes logged`}
             icon={Clock}
-            accentVar="var(--cadence-area-study)"
+            accentVar="var(--cadence-area-study-text)"
             motif="clock"
             showDoodleMotif={isDoodle}
             reducedMotion={reducedMotion}
@@ -655,7 +656,7 @@ export function StatsView({
             targetValue={lifetime.tasksCompleted}
             sublabel="Finished items in Tasks"
             icon={CheckCircle2}
-            accentVar="var(--cadence-area-projects)"
+            accentVar="var(--cadence-area-projects-text)"
             motif="star"
             showDoodleMotif={isDoodle}
             reducedMotion={reducedMotion}
@@ -667,7 +668,7 @@ export function StatsView({
             suffix="d"
             sublabel="Best consecutive day run"
             icon={Flame}
-            accentVar="var(--cadence-area-people)"
+            accentVar="var(--cadence-area-people-text)"
             motif="flame"
             showDoodleMotif={isDoodle}
             reducedMotion={reducedMotion}
@@ -678,7 +679,7 @@ export function StatsView({
             targetValue={lifetime.totalSteps}
             sublabel="Logged in Body"
             icon={Footprints}
-            accentVar="var(--cadence-area-body)"
+            accentVar="var(--cadence-area-body-text)"
             motif="steps"
             showDoodleMotif={isDoodle}
             reducedMotion={reducedMotion}
@@ -690,7 +691,7 @@ export function StatsView({
             suffix=" min"
             sublabel="Logged walk duration"
             icon={Timer}
-            accentVar="var(--cadence-area-skills)"
+            accentVar="var(--cadence-area-skills-text)"
             motif="squiggle"
             showDoodleMotif={isDoodle}
             reducedMotion={reducedMotion}
@@ -701,7 +702,7 @@ export function StatsView({
             targetValue={lifetime.moodRatedDays}
             sublabel="Daily check-ins recorded"
             icon={Smile}
-            accentVar="var(--cadence-area-mind)"
+            accentVar="var(--cadence-area-mind-text)"
             motif="smile"
             showDoodleMotif={isDoodle}
             reducedMotion={reducedMotion}
@@ -720,7 +721,7 @@ export function StatsView({
                 : 'Rate a day on Home or Life'
             }
             icon={Heart}
-            accentVar="var(--cadence-area-mind)"
+            accentVar="var(--cadence-area-mind-text)"
             motif="heart"
             showDoodleMotif={isDoodle}
             reducedMotion={reducedMotion}
@@ -731,7 +732,7 @@ export function StatsView({
             targetValue={lifetime.journalEntries}
             sublabel="Days written in Google Docs"
             icon={BookOpen}
-            accentVar="var(--cadence-area-mind)"
+            accentVar="var(--cadence-area-mind-text)"
             motif="book"
             showDoodleMotif={isDoodle}
             reducedMotion={reducedMotion}
@@ -742,7 +743,7 @@ export function StatsView({
             targetValue={lifetime.journalWords}
             sublabel="Across connected years"
             icon={FileText}
-            accentVar="var(--cadence-area-study)"
+            accentVar="var(--cadence-area-study-text)"
             motif="quill"
             showDoodleMotif={isDoodle}
             reducedMotion={reducedMotion}
@@ -753,7 +754,7 @@ export function StatsView({
             targetValue={lifetime.journalLetters}
             sublabel="Alphabetic characters written"
             icon={Type}
-            accentVar="var(--cadence-area-skills)"
+            accentVar="var(--cadence-area-skills-text)"
             motif="letters"
             showDoodleMotif={isDoodle}
             reducedMotion={reducedMotion}
@@ -783,16 +784,17 @@ export function StatsView({
                 <div className="flex items-center justify-between gap-2">
                   <Icon
                     className="w-4 h-4"
-                    style={{ color: 'var(--cadence-area-muted)' }}
+                    style={{ color: 'var(--cadence-area-muted-text)' }}
+                    aria-hidden="true"
                   />
-                  <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                  <span className="text-[11px] font-medium cadence-text-muted">
                     Coming soon
                   </span>
                 </div>
                 <p className="mt-3 text-xs font-medium text-slate-500 dark:text-slate-400">
                   {card.label}
                 </p>
-                <p className="mt-1 font-mono tabular-nums text-lg font-semibold text-slate-300 dark:text-slate-600">
+                <p className="mt-1 font-mono tabular-nums text-lg font-semibold cadence-text-muted">
                   —
                 </p>
               </div>

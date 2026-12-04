@@ -30,6 +30,7 @@ export interface PlannerTypeMeta {
   type: PlannerBlockType;
   label: string;
   colorVar: string;
+  textColorVar: string;
 }
 
 export const PLANNER_TYPE_META: Record<PlannerBlockType, PlannerTypeMeta> = {
@@ -37,31 +38,37 @@ export const PLANNER_TYPE_META: Record<PlannerBlockType, PlannerTypeMeta> = {
     type: 'Study',
     label: 'Study',
     colorVar: 'var(--cadence-area-study)',
+    textColorVar: 'var(--cadence-area-study-text)',
   },
   Break: {
     type: 'Break',
     label: 'Break',
     colorVar: 'var(--cadence-area-mind)',
+    textColorVar: 'var(--cadence-area-mind-text)',
   },
   Meal: {
     type: 'Meal',
     label: 'Meal',
     colorVar: 'var(--cadence-area-people)',
+    textColorVar: 'var(--cadence-area-people-text)',
   },
   Walk: {
     type: 'Walk',
     label: 'Walk',
     colorVar: 'var(--cadence-area-body)',
+    textColorVar: 'var(--cadence-area-body-text)',
   },
   'Sleep/Rest': {
     type: 'Sleep/Rest',
     label: 'Sleep/Rest',
     colorVar: 'var(--cadence-area-skills)',
+    textColorVar: 'var(--cadence-area-skills-text)',
   },
   Other: {
     type: 'Other',
     label: 'Other',
     colorVar: 'var(--cadence-area-muted)',
+    textColorVar: 'var(--cadence-area-muted-text)',
   },
 };
 

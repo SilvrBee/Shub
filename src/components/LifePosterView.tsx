@@ -135,7 +135,7 @@ export function LifePosterView({
                 <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                   Age {inspectedCell.yearIndex} · Week {inspectedCell.weekIndex + 1}
                 </span>
-                <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">
+                <span className="cadence-text-muted" aria-hidden="true">
                   /
                 </span>
                 <span className="font-mono tabular-nums text-slate-600 dark:text-slate-300">
@@ -197,7 +197,7 @@ export function LifePosterView({
                   textAnchor="middle"
                   fontSize="8.5"
                   fontFamily="var(--cadence-font-mono)"
-                  fill="var(--cadence-popover-muted)"
+                  fill="var(--cadence-text-muted)"
                 >
                   W{tick}
                 </text>
@@ -215,7 +215,7 @@ export function LifePosterView({
                   textAnchor="end"
                   fontSize="8.5"
                   fontFamily="var(--cadence-font-mono)"
-                  fill="var(--cadence-popover-muted)"
+                  fill="var(--cadence-text-muted)"
                 >
                   {yearIdx}
                 </text>
@@ -229,7 +229,7 @@ export function LifePosterView({
               const chapterColor = cell.chapter ? getChapterColorVar(cell.chapter.color) : null;
 
               if (cell.status === 'current') {
-                const activeColor = chapterColor ?? 'var(--color-blue-600)';
+                const activeColor = chapterColor ?? 'var(--cadence-accent-solid)';
                 return (
                   <g key={cell.index}>
                     <rect
@@ -272,7 +272,7 @@ export function LifePosterView({
                     fill="transparent"
                     stroke={chapterColor ?? 'var(--cadence-poster-neutral-stroke)'}
                     strokeWidth={1.05}
-                    strokeOpacity={chapterColor ? 0.78 : 0.8}
+                    strokeOpacity={chapterColor ? 0.9 : 1}
                     className="cursor-pointer"
                   />
                 );
@@ -408,12 +408,12 @@ export function LifePosterView({
               <span className="relative w-3 h-3 inline-flex items-center justify-center shrink-0">
                 <span
                   className="absolute inset-0 rounded-[3px] border cadence-week-pulse"
-                  style={{ borderColor: 'var(--color-blue-600)' }}
+                  style={{ borderColor: 'var(--cadence-accent-solid)' }}
                   aria-hidden="true"
                 />
                 <span
                   className="w-2.5 h-2.5 rounded-[2px]"
-                  style={{ backgroundColor: 'var(--color-blue-600)' }}
+                  style={{ backgroundColor: 'var(--cadence-accent-solid)' }}
                   aria-hidden="true"
                 />
               </span>

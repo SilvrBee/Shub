@@ -184,7 +184,7 @@ export function CustomSelectListboxPanel<T extends string = string>({
           <div className="relative">
             <Search
               aria-hidden="true"
-              className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+              className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 cadence-text-muted pointer-events-none"
             />
             <input
               ref={searchInputRef}
@@ -208,7 +208,7 @@ export function CustomSelectListboxPanel<T extends string = string>({
         className="overflow-y-auto p-1.5 space-y-0.5 flex-1 min-h-0"
       >
         {filteredOptions.length === 0 ? (
-          <p className="px-3 py-4 text-center text-xs text-slate-400">
+          <p className="px-3 py-4 text-center text-xs cadence-text-muted">
             No matching options
           </p>
         ) : (
@@ -608,7 +608,7 @@ export function CustomSelect<T extends string = string>({
         </span>
         <ChevronDown
           aria-hidden="true"
-          className={`w-4 h-4 shrink-0 text-slate-400 transition-transform duration-150 ${
+          className={`w-4 h-4 shrink-0 cadence-text-muted transition-transform duration-150 ${
             open ? 'rotate-180' : ''
           }`}
         />

@@ -98,7 +98,7 @@ export function LifeWheel({ pulses, onSelectArea }: LifeWheelProps) {
             </div>
           ) : (
             <div className="flex flex-col items-end">
-              <span className="text-[11px] uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              <span className="text-[11px] uppercase tracking-wider cadence-text-muted">
                 Avg Pulse
               </span>
               <span className="font-mono text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-200">
@@ -125,10 +125,9 @@ export function LifeWheel({ pulses, onSelectArea }: LifeWheelProps) {
                 cy={CENTER}
                 r={INNER_RADIUS + (MAX_RADIUS - INNER_RADIUS) * ratio}
                 fill="none"
-                stroke="currentColor"
+                stroke="var(--cadence-svg-gridline)"
                 strokeWidth="1"
                 strokeDasharray={ratio < 1 ? '2 3' : undefined}
-                className="text-slate-200 dark:text-slate-800"
               />
             ))}
 
@@ -191,13 +190,9 @@ export function LifeWheel({ pulses, onSelectArea }: LifeWheelProps) {
                   <path
                     d={trackPath}
                     fill={isHovered ? 'rgba(148, 163, 184, 0.18)' : 'rgba(148, 163, 184, 0.09)'}
-                    stroke="currentColor"
+                    stroke={isHovered ? 'var(--cadence-text-muted)' : 'var(--cadence-svg-gridline)'}
                     strokeWidth={isHovered ? 1.5 : 1}
-                    className={
-                      isHovered
-                        ? 'text-slate-400 dark:text-slate-500 transition-colors duration-150'
-                        : 'text-slate-200 dark:text-slate-800 transition-colors duration-150'
-                    }
+                    className="transition-colors duration-150"
                   />
 
                   {/* Sized pulse fill */}
@@ -249,8 +244,8 @@ export function LifeWheel({ pulses, onSelectArea }: LifeWheelProps) {
                     className="inline-flex items-center justify-center"
                     style={{
                       color: hoveredPulse.hasData
-                        ? hoveredPulse.colorVar
-                        : 'var(--cadence-area-muted)',
+                        ? hoveredPulse.textColorVar
+                        : 'var(--cadence-area-muted-text)',
                     }}
                   >
                     <LifeAreaIcon areaId={hoveredPulse.id} className="w-3.5 h-3.5" />
@@ -269,7 +264,7 @@ export function LifeWheel({ pulses, onSelectArea }: LifeWheelProps) {
                   <span className="font-mono text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100 leading-tight">
                     {averageScore !== null ? averageScore : '—'}
                   </span>
-                  <span className="text-[9px] uppercase tracking-wider text-slate-400 dark:text-slate-500 leading-tight mt-0.5">
+                  <span className="text-[9px] uppercase tracking-wider cadence-text-muted leading-tight mt-0.5">
                     Pulse
                   </span>
                 </>
@@ -289,8 +284,8 @@ export function LifeWheel({ pulses, onSelectArea }: LifeWheelProps) {
                 <span
                   style={{
                     color: hoveredPulse.hasData
-                      ? hoveredPulse.colorVar
-                      : 'var(--cadence-area-muted)',
+                      ? hoveredPulse.textColorVar
+                      : 'var(--cadence-area-muted-text)',
                   }}
                   className="shrink-0"
                 >
@@ -299,7 +294,7 @@ export function LifeWheel({ pulses, onSelectArea }: LifeWheelProps) {
                 <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
                   {hoveredPulse.label}
                 </span>
-                <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">
+                <span className="cadence-text-muted" aria-hidden="true">
                   ·
                 </span>
                 <span className="text-slate-500 dark:text-slate-400 truncate">

@@ -562,8 +562,12 @@ export function SettingsView({
         <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
           {isDoodle && <DoodleHeaderScene tab={DashboardView.Settings} />}
           {statusNotice && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200">
-              <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <div
+              role="status"
+              aria-live="polite"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200"
+            >
+              <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
               <span>{statusNotice}</span>
             </div>
           )}
@@ -589,7 +593,7 @@ export function SettingsView({
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <Palette className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <Palette className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <span className="editorial-kicker">
                 <span className="editorial-marker" aria-hidden="true">01</span>
@@ -604,7 +608,7 @@ export function SettingsView({
             </div>
           </div>
           <ChevronDown
-            className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+            className={`w-4 h-4 cadence-text-muted shrink-0 transition-transform duration-200 ${
               expandedSections.appearance ? 'rotate-180' : ''
             }`}
             aria-hidden="true"
@@ -623,7 +627,11 @@ export function SettingsView({
                   : 'Choose Light, Dark, or automatically match your operating system'}
               </p>
             </div>
-            <div className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-lg self-start sm:self-auto">
+            <div
+              role="group"
+              aria-label="Color mode"
+              className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-lg self-start sm:self-auto"
+            >
               {COLOR_MODES.map((mode) => {
                 const Icon = mode.icon;
                 const active = effectiveColorMode === mode.id;
@@ -639,6 +647,7 @@ export function SettingsView({
                   <button
                     key={mode.id}
                     type="button"
+                    aria-pressed={active}
                     disabled={unsupported}
                     title={
                       unsupported
@@ -650,11 +659,11 @@ export function SettingsView({
                       active
                         ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
                         : unsupported
-                          ? 'text-slate-400 dark:text-slate-600 cursor-not-allowed opacity-50'
+                          ? 'cadence-text-muted cursor-not-allowed opacity-75'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5" />
+                    <Icon className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{mode.label}</span>
                   </button>
                 );
@@ -671,7 +680,11 @@ export function SettingsView({
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div
+              role="group"
+              aria-label="Visual style"
+              className="grid grid-cols-1 sm:grid-cols-2 gap-3.5"
+            >
               {STYLE_DEFINITIONS.map((styleDef) => {
                 const selected = settings.style === styleDef.id;
                 const previewDark =
@@ -973,7 +986,7 @@ export function SettingsView({
                         </p>
                       </div>
                       {selected && (
-                        <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+                        <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" aria-hidden="true" />
                       )}
                     </div>
                   </button>
@@ -991,13 +1004,18 @@ export function SettingsView({
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div
+              role="group"
+              aria-label="Color theme"
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
+            >
               {THEME_OPTIONS.map((theme) => {
                 const selected = settings.theme === theme.id;
                 return (
                   <button
                     key={theme.id}
                     type="button"
+                    aria-pressed={selected}
                     onClick={() => {
                       onUpdateSettings({ theme: theme.id });
                       showNotice(`Theme switched to ${theme.name}`);
@@ -1027,7 +1045,7 @@ export function SettingsView({
                         />
                       </div>
                       {selected && (
-                        <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                        <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
                       )}
                     </div>
                     <div>
@@ -1120,7 +1138,7 @@ export function SettingsView({
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <Sliders className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <Sliders className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <span className="editorial-kicker">
                 <span className="editorial-marker" aria-hidden="true">02</span>
@@ -1135,7 +1153,7 @@ export function SettingsView({
             </div>
           </div>
           <ChevronDown
-            className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+            className={`w-4 h-4 cadence-text-muted shrink-0 transition-transform duration-200 ${
               expandedSections.general ? 'rotate-180' : ''
             }`}
             aria-hidden="true"
@@ -1362,7 +1380,7 @@ export function SettingsView({
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <Hourglass className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <Hourglass className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <span className="editorial-kicker">
                 <span className="editorial-marker" aria-hidden="true">HORIZON</span>
@@ -1377,7 +1395,7 @@ export function SettingsView({
             </div>
           </div>
           <ChevronDown
-            className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+            className={`w-4 h-4 cadence-text-muted shrink-0 transition-transform duration-200 ${
               expandedSections.lifeProfile ? 'rotate-180' : ''
             }`}
             aria-hidden="true"
@@ -1457,7 +1475,7 @@ export function SettingsView({
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <span className="editorial-kicker">
                 <span className="editorial-marker" aria-hidden="true">AREAS</span>
@@ -1472,7 +1490,7 @@ export function SettingsView({
             </div>
           </div>
           <ChevronDown
-            className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+            className={`w-4 h-4 cadence-text-muted shrink-0 transition-transform duration-200 ${
               expandedSections.lifeAreas ? 'rotate-180' : ''
             }`}
             aria-hidden="true"
@@ -1594,7 +1612,7 @@ export function SettingsView({
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <span className="editorial-kicker">
                 <span className="editorial-marker" aria-hidden="true">03</span>
@@ -1609,7 +1627,7 @@ export function SettingsView({
             </div>
           </div>
           <ChevronDown
-            className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+            className={`w-4 h-4 cadence-text-muted shrink-0 transition-transform duration-200 ${
               expandedSections.defaults ? 'rotate-180' : ''
             }`}
             aria-hidden="true"
@@ -1944,7 +1962,7 @@ export function SettingsView({
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <Bell className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <Bell className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <span className="editorial-kicker">
                 <span className="editorial-marker" aria-hidden="true">04</span>
@@ -1959,7 +1977,7 @@ export function SettingsView({
             </div>
           </div>
           <ChevronDown
-            className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+            className={`w-4 h-4 cadence-text-muted shrink-0 transition-transform duration-200 ${
               expandedSections.notifications ? 'rotate-180' : ''
             }`}
             aria-hidden="true"
@@ -2009,9 +2027,9 @@ export function SettingsView({
                 <span
                   className={`inline-flex items-center gap-1.5 text-xs font-medium ${
                     notificationPermission === 'granted'
-                      ? 'text-emerald-600 dark:text-emerald-400'
+                      ? 'cadence-status-success'
                       : notificationPermission === 'denied'
-                        ? 'text-rose-600 dark:text-rose-400'
+                        ? 'cadence-status-danger'
                         : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
@@ -2038,7 +2056,7 @@ export function SettingsView({
                     <button
                       type="button"
                       onClick={onRequestNotificationPermission}
-                      className="px-3.5 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors whitespace-nowrap"
+                      className="cadence-btn-primary px-3.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap"
                     >
                       Enable Browser Notifications
                     </button>
@@ -2161,7 +2179,7 @@ export function SettingsView({
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <Globe className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <Globe className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <span className="editorial-kicker">
                 <span className="editorial-marker" aria-hidden="true">05</span>
@@ -2176,7 +2194,7 @@ export function SettingsView({
             </div>
           </div>
           <ChevronDown
-            className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+            className={`w-4 h-4 cadence-text-muted shrink-0 transition-transform duration-200 ${
               expandedSections.account ? 'rotate-180' : ''
             }`}
             aria-hidden="true"
@@ -2252,7 +2270,7 @@ export function SettingsView({
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <Database className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <Database className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <span className="editorial-kicker">
                 <span className="editorial-marker" aria-hidden="true">06</span>
@@ -2278,7 +2296,7 @@ export function SettingsView({
               <span>{backupReminder.label}</span>
             </span>
             <ChevronDown
-              className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+              className={`w-4 h-4 cadence-text-muted shrink-0 transition-transform duration-200 ${
                 expandedSections.backup ? 'rotate-180' : ''
               }`}
               aria-hidden="true"
@@ -2318,7 +2336,7 @@ export function SettingsView({
                   onExportWorkspace();
                   showNotice('Backup file downloaded');
                 }}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors shrink-0 self-start sm:self-auto whitespace-nowrap"
+                className="cadence-btn-primary inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium transition-colors shrink-0 self-start sm:self-auto whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Download all my data</span>
@@ -2376,7 +2394,7 @@ export function SettingsView({
                     aria-label="Dismiss error"
                     className="p-1 rounded hover:bg-rose-100 dark:hover:bg-rose-900/40"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>
               )}
@@ -2430,13 +2448,13 @@ export function SettingsView({
                               <td className="px-3 py-1.5 font-medium text-slate-800 dark:text-slate-200">
                                 {s.label}
                               </td>
-                              <td className="px-3 py-1.5 text-right tabular-nums text-emerald-600 dark:text-emerald-400">
+                              <td className="px-3 py-1.5 text-right tabular-nums cadence-status-success">
                                 {s.valid && !s.existsInWorkspace ? 1 : 0}
                               </td>
                               <td className="px-3 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-400">
                                 {s.valid && s.existsInWorkspace ? 1 : 0}
                               </td>
-                              <td className="px-3 py-1.5 text-right tabular-nums text-rose-600 dark:text-rose-400">
+                              <td className="px-3 py-1.5 text-right tabular-nums cadence-status-danger">
                                 {s.valid ? 0 : 1}
                               </td>
                             </tr>
@@ -2448,13 +2466,13 @@ export function SettingsView({
                               <td className="px-3 py-1.5 font-medium text-slate-800 dark:text-slate-200">
                                 {c.label}
                               </td>
-                              <td className="px-3 py-1.5 text-right tabular-nums text-emerald-600 dark:text-emerald-400">
+                              <td className="px-3 py-1.5 text-right tabular-nums cadence-status-success">
                                 {c.newCount}
                               </td>
                               <td className="px-3 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-400">
                                 {c.existingCount}
                               </td>
-                              <td className="px-3 py-1.5 text-right tabular-nums text-rose-600 dark:text-rose-400">
+                              <td className="px-3 py-1.5 text-right tabular-nums cadence-status-danger">
                                 {c.invalidCount}
                               </td>
                             </tr>
@@ -2526,7 +2544,7 @@ export function SettingsView({
                         type="button"
                         disabled={isImportingBackup || importPreview.totals.valid === 0}
                         onClick={() => void handleConfirmImport()}
-                        className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                        className="cadence-btn-primary inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
                       >
                         <Upload className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>
@@ -2547,7 +2565,7 @@ export function SettingsView({
                       className="p-3.5 rounded-lg border border-amber-300/80 dark:border-amber-800/80 bg-amber-50/80 dark:bg-amber-950/30 space-y-3 text-xs text-amber-950 dark:text-amber-100"
                     >
                       <div className="flex items-start gap-2.5">
-                        <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
+                        <AlertCircle className="w-4 h-4 cadence-status-warning shrink-0 mt-0.5" aria-hidden="true" />
                         <p className="font-medium leading-relaxed">
                           This will replace matching items. A backup of your current data will be downloaded first.
                         </p>
@@ -2588,14 +2606,18 @@ export function SettingsView({
                       </div>
                       <div
                         role="progressbar"
+                        aria-label="Backup import progress"
                         aria-valuemin={0}
                         aria-valuemax={100}
                         aria-valuenow={importProgress.percent}
                         className="h-2 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden"
                       >
                         <div
-                          className="h-full bg-blue-600 dark:bg-blue-500 transition-all duration-200"
-                          style={{ width: `${importProgress.percent}%` }}
+                          className="h-full transition-all duration-200"
+                          style={{
+                            width: `${importProgress.percent}%`,
+                            backgroundColor: 'var(--cadence-accent-solid)',
+                          }}
                         />
                       </div>
                     </div>
@@ -2604,10 +2626,14 @@ export function SettingsView({
               )}
 
               {importSummary && (
-                <div className="editorial-subtle-box rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0B0F17]/60 p-4 space-y-2.5">
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="editorial-subtle-box rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0B0F17]/60 p-4 space-y-2.5"
+                >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
-                      <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                      <Check className="w-4 h-4 cadence-status-success shrink-0" aria-hidden="true" />
                       <span>
                         Import finished ({importSummary.overwriteDuplicates ? 'Overwrite mode' : 'Merge mode'})
                       </span>
@@ -2624,7 +2650,7 @@ export function SettingsView({
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                     <div className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121927]">
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">Created</p>
-                      <p className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                      <p className="font-mono font-semibold cadence-status-success">
                         {importSummary.createdCount}
                       </p>
                     </div>
@@ -2642,7 +2668,7 @@ export function SettingsView({
                     </div>
                     <div className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121927]">
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">Skipped invalid</p>
-                      <p className="font-mono font-semibold text-rose-600 dark:text-rose-400">
+                      <p className="font-mono font-semibold cadence-status-danger">
                         {importSummary.skippedInvalidCount}
                       </p>
                     </div>
@@ -2673,7 +2699,7 @@ export function SettingsView({
                   setDownloadedResetBackupFilename(null);
                   setResetModalOpen(true);
                 }}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium cadence-status-danger border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
               >
                 <span>Reset Workspace</span>
               </button>
@@ -2694,7 +2720,7 @@ export function SettingsView({
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <Smartphone className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <Smartphone className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <span className="editorial-kicker">
                 <span className="editorial-marker" aria-hidden="true">07</span>
@@ -2709,7 +2735,7 @@ export function SettingsView({
             </div>
           </div>
           <ChevronDown
-            className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+            className={`w-4 h-4 cadence-text-muted shrink-0 transition-transform duration-200 ${
               expandedSections.pwa ? 'rotate-180' : ''
             }`}
             aria-hidden="true"

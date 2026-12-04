@@ -261,42 +261,42 @@ export function JournalView({
       value: summary.entriesWritten.toLocaleString(),
       sub: `${activeYear} days logged`,
       icon: BookOpen,
-      accentVar: 'var(--cadence-area-mind)',
+      accentVar: 'var(--cadence-area-mind-text)',
     },
     {
       label: 'Total words',
       value: summary.totalWords.toLocaleString(),
       sub: `In ${activeYear}`,
       icon: FileText,
-      accentVar: 'var(--cadence-area-study)',
+      accentVar: 'var(--cadence-area-study-text)',
     },
     {
       label: 'Total letters',
       value: summary.totalLetters.toLocaleString(),
       sub: 'Alphabetic characters',
       icon: Type,
-      accentVar: 'var(--cadence-area-skills)',
+      accentVar: 'var(--cadence-area-skills-text)',
     },
     {
       label: 'Current streak',
       value: `${summary.currentStreak}d`,
       sub: summary.currentStreak > 0 ? 'Consecutive days' : 'Start today',
       icon: Flame,
-      accentVar: 'var(--cadence-area-people)',
+      accentVar: 'var(--cadence-area-people-text)',
     },
     {
       label: 'Longest streak',
       value: `${summary.longestStreak}d`,
       sub: 'Best consecutive run',
       icon: Trophy,
-      accentVar: 'var(--cadence-area-body)',
+      accentVar: 'var(--cadence-area-body-text)',
     },
     {
       label: 'Avg words / entry',
       value: summary.entriesWritten > 0 ? summary.averageWords.toLocaleString() : '—',
       sub: summary.entriesWritten > 0 ? `${summary.entriesWritten} entries` : 'No entries yet',
       icon: Sparkles,
-      accentVar: 'var(--cadence-area-projects)',
+      accentVar: 'var(--cadence-area-projects-text)',
     },
   ];
 
@@ -360,7 +360,7 @@ export function JournalView({
               className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
               style={{
                 backgroundColor: 'color-mix(in srgb, var(--cadence-area-people) 14%, transparent)',
-                color: 'var(--cadence-area-people)',
+                color: 'var(--cadence-area-people-text)',
               }}
             >
               <AlertTriangle className="w-4.5 h-4.5" aria-hidden="true" />
@@ -402,7 +402,7 @@ export function JournalView({
                 type="button"
                 onClick={onReconnectGoogle}
                 disabled={isSigningIn}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 disabled:opacity-50 transition-colors"
+                className="cadence-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium disabled:opacity-50 transition-colors"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isSigningIn ? 'animate-spin' : ''}`} aria-hidden="true" />
                 <span>{isSigningIn ? 'Connecting…' : 'Reconnect Google'}</span>
@@ -442,7 +442,7 @@ export function JournalView({
                 className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
                 style={{
                   backgroundColor: 'color-mix(in srgb, var(--cadence-area-people) 14%, transparent)',
-                  color: 'var(--cadence-area-people)',
+                  color: 'var(--cadence-area-people-text)',
                 }}
               >
                 <AlertTriangle className="w-4.5 h-4.5" aria-hidden="true" />
@@ -484,7 +484,7 @@ export function JournalView({
               backgroundColor: todayWritten
                 ? 'color-mix(in srgb, var(--cadence-area-body) 14%, transparent)'
                 : 'color-mix(in srgb, var(--cadence-area-mind) 12%, transparent)',
-              color: todayWritten ? 'var(--cadence-area-body)' : 'var(--cadence-area-mind)',
+              color: todayWritten ? 'var(--cadence-area-body-text)' : 'var(--cadence-area-mind-text)',
             }}
           >
             {todayWritten ? (
@@ -506,8 +506,8 @@ export function JournalView({
                     ? 'color-mix(in srgb, var(--cadence-area-body) 14%, transparent)'
                     : 'var(--cadence-mood-empty)',
                   color: todayWritten
-                    ? 'var(--cadence-area-body)'
-                    : 'var(--cadence-popover-muted)',
+                    ? 'var(--cadence-area-body-text)'
+                    : 'var(--cadence-text-muted)',
                 }}
               >
                 {todayWritten ? 'Written today' : 'Not written yet'}
@@ -534,7 +534,7 @@ export function JournalView({
               href={todayDocUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 transition-colors"
+              className="cadence-btn-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium transition-colors"
             >
               <span>Open in Docs</span>
               <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -543,7 +543,7 @@ export function JournalView({
             <button
               type="button"
               onClick={scrollToConnect}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 transition-colors"
+              className="cadence-btn-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium transition-colors"
             >
               <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Connect {currentYear} Doc</span>
@@ -622,6 +622,7 @@ export function JournalView({
                   <button
                     key={yr}
                     type="button"
+                    aria-pressed={yr === activeYear}
                     onClick={() => {
                       setSelectedYear(yr);
                       setHoveredCellDate(null);
@@ -668,7 +669,7 @@ export function JournalView({
                 x={leftLabelW + m.colIndex * step}
                 y={11}
                 fontSize="10"
-                fill="var(--cadence-popover-muted)"
+                fill="var(--cadence-text-muted)"
               >
                 {m.label}
               </text>
@@ -681,7 +682,7 @@ export function JournalView({
                 x={0}
                 y={topLabelH + w.row * step + cellSize - 2}
                 fontSize="9.5"
-                fill="var(--cadence-popover-muted)"
+                fill="var(--cadence-text-muted)"
               >
                 {w.label}
               </text>
@@ -776,7 +777,7 @@ export function JournalView({
                   y1={padTop + plotH}
                   x2={svgW}
                   y2={padTop + plotH}
-                  stroke="var(--cadence-border-color)"
+                  stroke="var(--cadence-svg-gridline)"
                   strokeWidth="1"
                 />
 
@@ -809,7 +810,7 @@ export function JournalView({
                         rx={4}
                         fill={
                           m.words === 0
-                            ? 'var(--cadence-border-color)'
+                            ? 'var(--cadence-svg-gridline)'
                             : 'var(--cadence-area-mind)'
                         }
                         opacity={isHovered ? 1 : m.words === 0 ? 0.45 : 0.88}
@@ -819,7 +820,7 @@ export function JournalView({
                         y={svgH - 6}
                         textAnchor="middle"
                         fontSize="10.5"
-                        fill="var(--cadence-popover-muted)"
+                        fill="var(--cadence-text-muted)"
                       >
                         {m.label}
                       </text>
@@ -845,7 +846,7 @@ export function JournalView({
                 {formatShortDateLabel(todayKey)} in previous connected years
               </p>
             </div>
-            <CalendarDays className="w-4 h-4 text-slate-400" aria-hidden="true" />
+            <CalendarDays className="w-4 h-4 cadence-text-muted" aria-hidden="true" />
           </div>
 
           <div className="p-5">
@@ -870,7 +871,7 @@ export function JournalView({
                           style={{
                             backgroundColor:
                               'color-mix(in srgb, var(--cadence-area-mind) 14%, transparent)',
-                            color: 'var(--cadence-area-mind)',
+                            color: 'var(--cadence-area-mind-text)',
                           }}
                         >
                           {mem.year}
@@ -926,7 +927,7 @@ export function JournalView({
           </div>
 
           <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 shrink-0">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <ShieldCheck className="w-3.5 h-3.5 cadence-status-success" aria-hidden="true" />
             <span>Read-only · Entry text is never stored</span>
           </div>
         </div>
@@ -963,6 +964,8 @@ export function JournalView({
               id="journal-doc-link-input"
               type="text"
               value={formInput}
+              aria-invalid={formError ? true : undefined}
+              aria-describedby={formError ? 'journal-connect-error' : undefined}
               onChange={(e) => {
                 setFormInput(e.target.value);
                 if (formError) setFormError(null);
@@ -976,7 +979,7 @@ export function JournalView({
             <button
               type="submit"
               disabled={isConnecting || !formInput.trim()}
-              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="cadence-btn-primary w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{isConnecting ? 'Linking…' : 'Connect'}</span>
@@ -985,7 +988,13 @@ export function JournalView({
         </form>
 
         {formError && (
-          <p className="text-xs text-rose-600 dark:text-rose-400">{formError}</p>
+          <p
+            id="journal-connect-error"
+            role="alert"
+            className="text-xs cadence-status-danger"
+          >
+            {formError}
+          </p>
         )}
 
         {connectedDocs.length === 0 ? (
@@ -1020,7 +1029,7 @@ export function JournalView({
                         {yearEntries} {yearEntries === 1 ? 'entry' : 'entries'}
                       </span>
                     </div>
-                    <p className="text-[11px] font-mono text-slate-400 dark:text-slate-500 truncate">
+                    <p className="text-[11px] font-mono cadence-text-muted truncate">
                       ID: {docConn.docId}
                     </p>
                   </div>
@@ -1030,7 +1039,7 @@ export function JournalView({
                       href={openUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
+                      className="editorial-btn-link inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
                     >
                       <span>Open</span>
                       <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -1061,7 +1070,7 @@ export function JournalView({
                         type="button"
                         onClick={() => setConfirmRemoveYear(docConn.year)}
                         aria-label={`Disconnect ${docConn.year} journal`}
-                        className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
+                        className="p-1.5 rounded-md cadence-text-muted hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>

@@ -37,7 +37,24 @@
 
   --cadence-bg-layer: none;
 
-  /* Theme-aware Life Area tokens (default light) */
+  /* Semantic accessible accent, status, muted text & control border tokens (light) */
+  --cadence-accent-solid: #155dfc;
+  --cadence-accent-solid-hover: #1447e6;
+  --cadence-on-accent: #ffffff;
+
+  --cadence-success-solid: #047857;
+  --cadence-success-solid-hover: #065f46;
+  --cadence-on-success: #ffffff;
+
+  --cadence-status-success: #047857;
+  --cadence-status-warning: #a14907;
+  --cadence-status-danger: #c70036;
+
+  --cadence-text-muted: #56667f;
+  --cadence-control-border: var(--cadence-border-color);
+  --cadence-svg-gridline: #7e8ea3;
+
+  /* Theme-aware Life Area tokens (fills vs accessible text/icons) (light) */
   --cadence-area-study: var(--color-blue-600);
   --cadence-area-body: #059669;
   --cadence-area-mind: #7c3aed;
@@ -46,13 +63,22 @@
   --cadence-area-projects: #e11d48;
   --cadence-area-muted: #94a3b8;
 
+  --cadence-area-study-text: var(--color-blue-600);
+  --cadence-area-body-text: #047857;
+  --cadence-area-mind-text: #6d28d9;
+  --cadence-area-people-text: #a14907;
+  --cadence-area-skills-text: #0e7490;
+  --cadence-area-projects-text: #cf143f;
+  --cadence-area-muted-text: var(--cadence-text-muted);
+
   /* Life Poster & Year in Pixels semantic tokens (light) */
-  --cadence-poster-neutral-fill: color-mix(in srgb, var(--cadence-area-muted) 40%, var(--cadence-bg-card) 60%);
+  --cadence-mood-surface: var(--cadence-bg-canvas);
+  --cadence-poster-neutral-fill: color-mix(in srgb, var(--cadence-area-muted) 40%, var(--cadence-mood-surface) 60%);
   --cadence-poster-neutral-stroke: color-mix(in srgb, var(--cadence-area-muted) 62%, transparent);
-  --cadence-mood-empty: color-mix(in srgb, var(--cadence-border-color) 62%, var(--cadence-bg-card) 38%);
+  --cadence-mood-empty: color-mix(in srgb, var(--cadence-border-color) 62%, var(--cadence-mood-surface) 38%);
   --cadence-mood-future-stroke: color-mix(in srgb, var(--cadence-border-color) 88%, transparent);
-  --cadence-mood-scale-start: color-mix(in oklab, var(--cadence-bg-card) 74%, var(--color-blue-600) 26%);
-  --cadence-mood-scale-mid: color-mix(in oklab, var(--cadence-bg-card) 38%, var(--color-blue-600) 62%);
+  --cadence-mood-scale-start: color-mix(in oklab, var(--cadence-mood-surface) 74%, var(--color-blue-600) 26%);
+  --cadence-mood-scale-mid: color-mix(in oklab, var(--cadence-mood-surface) 38%, var(--color-blue-600) 62%);
   --cadence-mood-scale-end: color-mix(in oklab, var(--color-blue-600) 86%, #0f172a 14%);
 
   /* Theme-token doodle accent fallbacks for Stats & Body illustrations */
@@ -83,6 +109,23 @@ html.dark {
   --cadence-popover-muted: #94a3b8;
   --cadence-popover-shadow: 0 18px 42px -12px rgb(0 0 0 / 0.65), 0 4px 14px -4px rgb(0 0 0 / 0.4);
 
+  /* Semantic accessible accent, status, muted text & control border tokens (dark) */
+  --cadence-accent-solid: #2563eb;
+  --cadence-accent-solid-hover: #1d4ed8;
+  --cadence-on-accent: #ffffff;
+
+  --cadence-success-solid: #10b981;
+  --cadence-success-solid-hover: #34d399;
+  --cadence-on-success: #022c22;
+
+  --cadence-status-success: #34d399;
+  --cadence-status-warning: #fbbf24;
+  --cadence-status-danger: #fb7185;
+
+  --cadence-text-muted: #94a3b8;
+  --cadence-control-border: var(--cadence-border-color);
+  --cadence-svg-gridline: #5b6d87;
+
   /* Theme-aware Life Area tokens (dark) */
   --cadence-area-study: var(--color-blue-400);
   --cadence-area-body: #34d399;
@@ -92,13 +135,22 @@ html.dark {
   --cadence-area-projects: #fb7185;
   --cadence-area-muted: #64748b;
 
+  --cadence-area-study-text: var(--color-blue-400);
+  --cadence-area-body-text: #34d399;
+  --cadence-area-mind-text: #a78bfa;
+  --cadence-area-people-text: #fbbf24;
+  --cadence-area-skills-text: #22d3ee;
+  --cadence-area-projects-text: #fb7185;
+  --cadence-area-muted-text: var(--cadence-text-muted);
+
   /* Life Poster & Year in Pixels semantic tokens (dark) */
-  --cadence-poster-neutral-fill: color-mix(in srgb, var(--cadence-area-muted) 46%, var(--cadence-bg-card) 54%);
+  --cadence-mood-surface: var(--cadence-bg-card);
+  --cadence-poster-neutral-fill: color-mix(in srgb, var(--cadence-area-muted) 46%, var(--cadence-mood-surface) 54%);
   --cadence-poster-neutral-stroke: color-mix(in srgb, var(--cadence-area-muted) 58%, transparent);
-  --cadence-mood-empty: color-mix(in srgb, var(--cadence-border-color) 65%, var(--cadence-bg-card) 35%);
+  --cadence-mood-empty: color-mix(in srgb, var(--cadence-border-color) 65%, var(--cadence-mood-surface) 35%);
   --cadence-mood-future-stroke: color-mix(in srgb, var(--cadence-border-color) 92%, transparent);
-  --cadence-mood-scale-start: color-mix(in oklab, var(--cadence-bg-card) 72%, var(--color-blue-400) 28%);
-  --cadence-mood-scale-mid: color-mix(in oklab, var(--cadence-bg-card) 34%, var(--color-blue-400) 66%);
+  --cadence-mood-scale-start: color-mix(in oklab, var(--cadence-mood-surface) 72%, var(--color-blue-400) 28%);
+  --cadence-mood-scale-mid: color-mix(in oklab, var(--cadence-mood-surface) 34%, var(--color-blue-400) 66%);
   --cadence-mood-scale-end: color-mix(in oklab, var(--color-blue-400) 84%, #ffffff 16%);
 
   /* Theme-token doodle accent fallbacks for Stats & Body illustrations (dark) */
@@ -213,9 +265,41 @@ html[data-density="compact"] main {
   color: var(--cadence-popover-text);
   border-width: var(--cadence-border-width);
   border-style: solid;
-  border-color: var(--cadence-border-color);
+  border-color: var(--cadence-control-border, var(--cadence-border-color));
   border-radius: var(--cadence-radius-control);
   font-family: var(--cadence-font-sans);
+}
+
+@layer utilities {
+  .cadence-btn-primary {
+    background-color: var(--cadence-accent-solid);
+    color: var(--cadence-on-accent);
+  }
+  .cadence-btn-primary:hover:not(:disabled) {
+    background-color: var(--cadence-accent-solid-hover);
+  }
+
+  .cadence-btn-success {
+    background-color: var(--cadence-success-solid);
+    color: var(--cadence-on-success);
+  }
+  .cadence-btn-success:hover:not(:disabled) {
+    background-color: var(--cadence-success-solid-hover);
+  }
+
+  .cadence-text-muted {
+    color: var(--cadence-text-muted);
+  }
+
+  .cadence-status-success {
+    color: var(--cadence-status-success);
+  }
+  .cadence-status-warning {
+    color: var(--cadence-status-warning);
+  }
+  .cadence-status-danger {
+    color: var(--cadence-status-danger);
+  }
 }
 
 .cadence-popover {
@@ -292,13 +376,13 @@ html.dark .cadence-toast-action:hover {
   color: #dc2626;
 }
 .cadence-flag-medium {
-  color: #ea580c;
+  color: #c2410c;
 }
 .cadence-flag-low {
   color: #2563eb;
 }
 .cadence-flag-none {
-  color: #64748b;
+  color: var(--cadence-text-muted);
 }
 
 html.dark .cadence-flag-high {

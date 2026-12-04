@@ -172,9 +172,9 @@ export function FocusLivePlant({
       ctx.closePath();
       ctx.fillStyle = palette.groundRimHex;
       ctx.fill();
-      if (palette.isDoodle) {
+      if (palette.isDoodle || palette.isHighContrast) {
         ctx.strokeStyle = palette.inkOutlineHex;
-        ctx.lineWidth = 1.25;
+        ctx.lineWidth = palette.isHighContrast ? 1.75 : 1.25;
         ctx.stroke();
       }
 
@@ -182,10 +182,11 @@ export function FocusLivePlant({
       ctx.ellipse(centerX, groundY, planterRx, planterRy, 0, 0, Math.PI * 2);
       ctx.fillStyle = palette.groundTopHex;
       ctx.fill();
-      ctx.strokeStyle = palette.isDoodle
-        ? palette.inkOutlineHex
-        : shadeHex(palette.groundMidHex, palette.isDark ? -0.35 : -0.18);
-      ctx.lineWidth = 1.15;
+      ctx.strokeStyle =
+        palette.isDoodle || palette.isHighContrast
+          ? palette.inkOutlineHex
+          : shadeHex(palette.groundMidHex, palette.isDark ? -0.35 : -0.18);
+      ctx.lineWidth = palette.isHighContrast ? 1.6 : 1.15;
       ctx.stroke();
 
       // Gentle breeze sway only when running & motion allowed
@@ -336,7 +337,7 @@ export function FocusLivePlant({
         <p
           className={`text-[10px] font-mono tabular-nums truncate ${
             growth.wilted
-              ? 'text-amber-700 dark:text-amber-400'
+              ? 'cadence-status-warning'
               : 'text-slate-500 dark:text-slate-400'
           }`}
         >

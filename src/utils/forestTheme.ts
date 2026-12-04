@@ -12,6 +12,7 @@ export interface SpeciesPalette {
 export interface ForestThemePalette {
   isDoodle: boolean;
   isDark: boolean;
+  isHighContrast: boolean;
   skyTopHex: string;
   skyBottomHex: string;
   groundTopHex: string;
@@ -177,6 +178,7 @@ export function resolveForestThemePalette(): ForestThemePalette {
   const root = hasDoc ? document.documentElement : null;
   const isDark = root ? root.classList.contains('dark') : false;
   const isDoodle = root ? root.getAttribute('data-style') === 'doodle' : false;
+  const isHighContrast = root ? root.classList.contains('high-contrast') : false;
   const styles =
     hasDoc && typeof getComputedStyle === 'function' && root
       ? getComputedStyle(root)
@@ -339,9 +341,10 @@ export function resolveForestThemePalette(): ForestThemePalette {
     accent: rgbToHex(wiltedAccent),
   };
 
-  return {
+  const basePalette: ForestThemePalette = {
     isDoodle,
     isDark,
+    isHighContrast,
     skyTopHex,
     skyBottomHex,
     groundTopHex: rgbToHex(groundTopRgb),
@@ -363,5 +366,30 @@ export function resolveForestThemePalette(): ForestThemePalette {
       : 'rgba(255, 248, 220, 0.65)',
     wilted,
     species,
+  };
+
+  if (!isHighContrast) {
+    return basePalette;
+  }
+
+  return {
+    ...basePalette,
+    skyTopHex: isDark ? '#02040a' : '#f8fafc',
+    skyBottomHex: isDark ? '#0b1222' : '#eef2f7',
+    groundTopHex: isDark ? '#1e4d38' : '#73bf7a',
+    groundMidHex: isDark ? '#143829' : '#58a660',
+    groundRimHex: isDark ? '#4a3525' : '#856548',
+    groundRimDarkHex: isDark ? '#2a1d14' : '#57402c',
+    stoneHex: isDark ? '#7d8ea6' : '#cbd5e1',
+    stoneDarkHex: isDark ? '#475569' : '#64748b',
+    inkOutlineHex: isDark ? '#ffffff' : '#020617',
+    wilted: {
+      bark: isDark ? '#8b7e72' : '#52473e',
+      barkDark: isDark ? '#665c52' : '#362f28',
+      canopy: isDark ? '#a89b8c' : '#6e6154',
+      canopyLight: isDark ? '#cfc4b6' : '#8e8071',
+      canopyDark: isDark ? '#786d60' : '#4a4138',
+      accent: isDark ? '#e2d9cd' : '#3f362e',
+    },
   };
 }

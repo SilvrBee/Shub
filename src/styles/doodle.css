@@ -59,6 +59,9 @@ html[data-style="doodle"] {
   /* Subtle tactile paper-grain texture (inline SVG noise) */
   --cadence-bg-layer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='dg'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.14 0 0 0 0 0.14 0 0 0 0 0.18 0 0 0 0.036 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23dg)'/%3E%3C/svg%3E");
 
+  --cadence-text-muted: #555f73;
+  --cadence-svg-gridline: #646e82;
+
   --cadence-focus-ring: color-mix(in srgb, var(--color-blue-700) 80%, #1e2433);
   --cadence-focus-ring-halo: #ffffff;
 }
@@ -67,8 +70,8 @@ html[data-style="doodle"]:not(.high-contrast) {
   --color-slate-50: #fffcf4;
   --color-slate-100: #f6f2e6;
   --color-slate-200: #d9d3c3;
-  --color-slate-300: #9da4b3;
-  --color-slate-400: #5c667a;
+  --color-slate-300: #646e82;
+  --color-slate-400: #555f73;
   --color-slate-500: #4a5468;
   --color-slate-600: #374151;
   --color-slate-700: #272f40;
@@ -110,6 +113,9 @@ html.dark[data-style="doodle"] {
 
   --cadence-bg-layer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='dg'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.95 0 0 0 0 0.96 0 0 0 0 1 0 0 0 0.032 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23dg)'/%3E%3C/svg%3E");
 
+  --cadence-text-muted: #9eb0cf;
+  --cadence-svg-gridline: #7e8fae;
+
   --cadence-focus-ring: color-mix(in srgb, var(--color-blue-300) 82%, #ffffff);
   --cadence-focus-ring-halo: #151824;
 }
@@ -121,7 +127,7 @@ html.dark[data-style="doodle"]:not(.high-contrast) {
   --color-slate-300: #cbd5e1;
   --color-slate-400: #a5b4cf;
   --color-slate-500: #93a3c0;
-  --color-slate-600: #6e7e9c;
+  --color-slate-600: #8b9cbd;
   --color-slate-700: #39425a;
   --color-slate-800: #2b3248;
   --color-slate-900: #181c2b;

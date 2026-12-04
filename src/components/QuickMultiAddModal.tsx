@@ -167,7 +167,7 @@ export function QuickMultiAddModal({
             type="button"
             onClick={onClose}
             aria-label="Close Quick Multi-Add"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg cadence-text-muted hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -190,7 +190,7 @@ export function QuickMultiAddModal({
                 value={rawText}
                 onChange={(e) => setRawText(e.target.value)}
                 placeholder={`Prepare Q4 deck tomorrow !high #Work 45m\nBook dentist appointment Friday #Health 15m\nPay utility bill Nov 30 !med #Finance 10m`}
-                className="cadence-input w-full px-3.5 py-2.5 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-sans leading-relaxed resize-y"
+                className="cadence-input w-full px-3.5 py-2.5 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder:text-[color:var(--cadence-text-muted)] font-sans leading-relaxed resize-y"
               />
             </div>
 
@@ -213,7 +213,7 @@ export function QuickMultiAddModal({
                   type="button"
                   disabled={!rawText.trim()}
                   onClick={handleParseLines}
-                  className="px-4 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-40 transition-colors"
+                  className="cadence-btn-primary px-4 py-2 rounded-lg text-xs font-medium disabled:opacity-40 transition-colors"
                 >
                   Parse &amp; Review
                 </button>
@@ -261,7 +261,7 @@ export function QuickMultiAddModal({
                     className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17]/60 space-y-2.5"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs text-slate-400 w-5 shrink-0">
+                      <span className="font-mono text-xs cadence-text-muted w-5 shrink-0">
                         {idx + 1}.
                       </span>
                       <input
@@ -285,7 +285,7 @@ export function QuickMultiAddModal({
                           setRows((prev) => prev.filter((item) => item.localId !== row.localId))
                         }
                         aria-label={`Remove row ${idx + 1}`}
-                        className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                        className="p-1.5 rounded-md cadence-text-muted hover:text-rose-600 dark:hover:text-rose-400"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -365,7 +365,7 @@ export function QuickMultiAddModal({
                     </div>
 
                     {similar.length > 0 && (
-                      <div className="pl-7 flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-300">
+                      <div className="pl-7 flex items-center gap-1.5 text-[11px] cadence-status-warning">
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                         <span>
                           Similar open task: &ldquo;{similar[0].title}&rdquo;
@@ -389,7 +389,7 @@ export function QuickMultiAddModal({
                 type="button"
                 disabled={validCount === 0}
                 onClick={handleConfirmSave}
-                className="px-4 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-40 transition-colors"
+                className="cadence-btn-primary px-4 py-2 rounded-lg text-xs font-medium disabled:opacity-40 transition-colors"
               >
                 Create {validCount} {validCount === 1 ? 'Task' : 'Tasks'}
               </button>
