@@ -40,6 +40,9 @@ html[data-style="editorial-style"] {
 
   /* Fine archival newsprint fiber texture */
   --cadence-bg-layer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='mg'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.12 0 0 0 0 0.11 0 0 0 0 0.09 0 0 0 0.036 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23mg)'/%3E%3C/svg%3E");
+
+  --cadence-focus-ring: color-mix(in srgb, var(--color-blue-700) 80%, #181615);
+  --cadence-focus-ring-halo: #faf8f3;
 }
 
 html[data-style="editorial-style"]:not(.high-contrast) {
@@ -75,6 +78,9 @@ html.dark[data-style="editorial-style"] {
   --cadence-shadow-elevated: 0 20px 44px rgba(0, 0, 0, 0.6);
 
   --cadence-bg-layer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='mg'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.96 0 0 0 0 0.94 0 0 0 0 0.89 0 0 0 0.032 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23mg)'/%3E%3C/svg%3E");
+
+  --cadence-focus-ring: color-mix(in srgb, var(--color-blue-300) 82%, #ffffff);
+  --cadence-focus-ring-halo: #121110;
 }
 
 html.dark[data-style="editorial-style"]:not(.high-contrast) {
@@ -281,7 +287,7 @@ html[data-style="editorial-style"] button.rounded-xl {
 }
 
 /* Classic editorial animated underline on links */
-html[data-style="editorial-style"] :is(a, .editorial-link) {
+html[data-style="editorial-style"] :is(a:not(.cadence-skip-link), .editorial-link) {
   text-decoration: none !important;
   background-image: linear-gradient(currentColor, currentColor);
   background-position: 0 100%;
@@ -291,8 +297,8 @@ html[data-style="editorial-style"] :is(a, .editorial-link) {
   transition: background-size 220ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms ease;
 }
 
-html[data-style="editorial-style"] :is(a, .editorial-link):hover,
-html[data-style="editorial-style"] :is(a, .editorial-link):focus-visible {
+html[data-style="editorial-style"] :is(a:not(.cadence-skip-link), .editorial-link):hover,
+html[data-style="editorial-style"] :is(a:not(.cadence-skip-link), .editorial-link):focus-visible {
   background-size: 100% 1px;
 }
 

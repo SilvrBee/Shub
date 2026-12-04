@@ -1,5 +1,10 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import {
+  isTopmostOverlay,
+  resolveDialogRestoreFocusTarget,
+  useOverlayStackEntry,
+} from '../../hooks/useDialogA11y';
 
 interface PortalPopoverProps {
   open: boolean;
@@ -13,7 +18,12 @@ interface PortalPopoverProps {
   offset?: number;
   role?: string;
   ariaLabel?: string;
+  ariaLabelledBy?: string;
+  ariaDescribedBy?: string;
   className?: string;
+  trapFocus?: boolean;
+  autoFocus?: boolean | 'first' | (() => HTMLElement | null);
+  restoreFocusOnClose?: boolean;
   children: React.ReactNode;
 }
 
@@ -30,6 +40,49 @@ interface PopoverCoords {
 
 const VIEWPORT_PADDING = 8;
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+export function getFocusablePopoverElements(container: HTMLElement | null): HTMLElement[] {
+  if (!container) return [];
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter((el) => {
+    if (el.hasAttribute('disabled')) return false;
+    if (el.getAttribute('aria-hidden') === 'true') return false;
+    if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+    }
+    return true;
+  });
+}
+
+export function resolveNextTabTarget(
+  container: HTMLElement | null,
+  activeElement: Element | null,
+  shiftKey: boolean
+): HTMLElement | null {
+  const focusables = getFocusablePopoverElements(container);
+  if (focusables.length === 0) return null;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (shiftKey) {
+    if (!activeElement || activeElement === first || !container?.contains(activeElement)) {
+      return last;
+    }
+    return null;
+  }
+  if (!activeElement || activeElement === last || !container?.contains(activeElement)) {
+    return first;
+  }
+  return null;
+}
+
 export const PortalPopover: React.FC<PortalPopoverProps> = ({
   open,
   onClose,
@@ -42,10 +95,25 @@ export const PortalPopover: React.FC<PortalPopoverProps> = ({
   offset = 6,
   role,
   ariaLabel,
+  ariaLabelledBy,
+  ariaDescribedBy,
   className = '',
+  trapFocus: trapFocusProp,
+  autoFocus = true,
+  restoreFocusOnClose = true,
   children,
 }) => {
+  const trapFocus = trapFocusProp ?? role === 'dialog';
   const popoverRef = useRef<HTMLDivElement>(null);
+  const wasOpenRef = useRef(false);
+  const hasAutoFocusedRef = useRef(false);
+  const openedAnchorRef = useRef<HTMLElement | null>(null);
+  const overlayId = useOverlayStackEntry(open && Boolean(anchorEl), {
+    isModal: false,
+    containerRef: popoverRef,
+    onEscape: onClose,
+    trapFocus,
+  });
   const [coords, setCoords] = useState<PopoverCoords>({
     top: -9999,
     left: -9999,
@@ -154,6 +222,61 @@ export const PortalPopover: React.FC<PortalPopoverProps> = ({
   }, [open, anchorEl, align, matchAnchorWidth, minWidth, maxWidth, maxHeight, offset, onClose]);
 
   useEffect(() => {
+    if (open && anchorEl) {
+      openedAnchorRef.current = anchorEl;
+      wasOpenRef.current = true;
+      return;
+    }
+
+    hasAutoFocusedRef.current = false;
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      const target = openedAnchorRef.current ?? anchorEl;
+      openedAnchorRef.current = null;
+      if (restoreFocusOnClose) {
+        const restoreTarget = resolveDialogRestoreFocusTarget(target);
+        if (restoreTarget && typeof restoreTarget.focus === 'function') {
+          restoreTarget.focus();
+        }
+      }
+    }
+  }, [open, anchorEl, restoreFocusOnClose]);
+
+  useEffect(() => {
+    return () => {
+      if (wasOpenRef.current) {
+        wasOpenRef.current = false;
+        const target = openedAnchorRef.current ?? anchorEl;
+        openedAnchorRef.current = null;
+        if (restoreFocusOnClose) {
+          const restoreTarget = resolveDialogRestoreFocusTarget(target);
+          if (restoreTarget && typeof restoreTarget.focus === 'function') {
+            restoreTarget.focus();
+          }
+        }
+      }
+    };
+  }, [anchorEl, restoreFocusOnClose]);
+
+  useEffect(() => {
+    if (!open || !coords.ready || hasAutoFocusedRef.current || !autoFocus) return;
+    hasAutoFocusedRef.current = true;
+
+    let target: HTMLElement | null = null;
+    if (typeof autoFocus === 'function') {
+      target = autoFocus();
+    }
+    if (!target) {
+      const focusables = getFocusablePopoverElements(popoverRef.current);
+      target = focusables[0] ?? popoverRef.current;
+    }
+
+    if (target && typeof target.focus === 'function') {
+      target.focus({ preventScroll: true });
+    }
+  }, [open, coords.ready, autoFocus]);
+
+  useEffect(() => {
     if (!open) return;
 
     const handlePointerDown = (event: MouseEvent | TouchEvent) => {
@@ -168,10 +291,31 @@ export const PortalPopover: React.FC<PortalPopoverProps> = ({
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (!isTopmostOverlay(overlayId)) return;
+
       if (event.key === 'Escape') {
+        event.preventDefault();
         event.stopPropagation();
         onClose();
         anchorEl?.focus();
+        return;
+      }
+
+      if (trapFocus && event.key === 'Tab' && popoverRef.current) {
+        const focusables = getFocusablePopoverElements(popoverRef.current);
+        if (focusables.length === 0) {
+          event.preventDefault();
+          return;
+        }
+        const nextTarget = resolveNextTabTarget(
+          popoverRef.current,
+          typeof document !== 'undefined' ? document.activeElement : null,
+          event.shiftKey
+        );
+        if (nextTarget) {
+          event.preventDefault();
+          nextTarget.focus();
+        }
       }
     };
 
@@ -183,7 +327,7 @@ export const PortalPopover: React.FC<PortalPopoverProps> = ({
       document.removeEventListener('touchstart', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [open, anchorEl, onClose]);
+  }, [open, anchorEl, onClose, trapFocus, overlayId]);
 
   if (!open || !anchorEl || typeof document === 'undefined') {
     return null;
@@ -196,6 +340,9 @@ export const PortalPopover: React.FC<PortalPopoverProps> = ({
       data-placement={coords.placement}
       role={role}
       aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
+      aria-describedby={ariaDescribedBy}
+      tabIndex={trapFocus || Boolean(autoFocus) ? -1 : undefined}
       style={{
         position: 'fixed',
         top: `${coords.top}px`,

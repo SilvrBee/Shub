@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, CloudUpload, Download, Loader2, X } from 'lucide-react';
 import { BackupImportProgress } from '../utils/backupUtils';
 import { LocalImportCountItem } from '../utils/localImportPrompt';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface LocalImportModalProps {
   isOpen: boolean;
@@ -14,15 +15,6 @@ interface LocalImportModalProps {
   onDownloadBackup: () => boolean;
   onNotNow: () => void;
 }
-
-const FOCUSABLE_SELECTOR = [
-  'button:not([disabled])',
-  '[href]',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(', ');
 
 function phaseLabel(phase: BackupImportProgress['phase']): string {
   switch (phase) {
@@ -48,79 +40,23 @@ export function LocalImportModal({
   onDownloadBackup,
   onNotNow,
 }: LocalImportModalProps) {
-  const panelRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const importButtonRef = useRef<HTMLButtonElement | null>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
-  const wasOpenRef = useRef(false);
   const [backupDownloadedNotice, setBackupDownloadedNotice] = useState(false);
 
   useEffect(() => {
-    if (isOpen && !wasOpenRef.current) {
-      previousFocusRef.current =
-        typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null;
+    if (isOpen) {
       setBackupDownloadedNotice(false);
-      window.setTimeout(() => {
-        importButtonRef.current?.focus();
-      }, 0);
-    } else if (!isOpen && wasOpenRef.current) {
-      const target = previousFocusRef.current;
-      previousFocusRef.current = null;
-      if (target && typeof target.focus === 'function' && target.isConnected) {
-        target.focus();
-      }
     }
-    wasOpenRef.current = isOpen;
   }, [isOpen]);
 
-  useEffect(() => {
-    return () => {
-      if (wasOpenRef.current) {
-        const target = previousFocusRef.current;
-        previousFocusRef.current = null;
-        if (target && typeof target.focus === 'function' && target.isConnected) {
-          target.focus();
-        }
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (!isImporting) {
-          e.preventDefault();
-          onNotNow();
-        }
-        return;
-      }
-      if (e.key !== 'Tab' || !panelRef.current) return;
-      const focusable = Array.from(
-        panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
-      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
-      if (focusable.length === 0) {
-        e.preventDefault();
-        return;
-      }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-      if (e.shiftKey) {
-        if (active === first || !panelRef.current.contains(active)) {
-          e.preventDefault();
-          last.focus();
-        }
-      } else if (active === last || !panelRef.current.contains(active)) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isImporting, onNotNow]);
+  useDialogA11y({
+    isOpen,
+    containerRef: dialogRef,
+    initialFocusRef: importButtonRef,
+    onClose: onNotNow,
+    canClose: !isImporting,
+  });
 
   if (!isOpen) return null;
 
@@ -133,6 +69,7 @@ export function LocalImportModal({
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
@@ -145,7 +82,6 @@ export function LocalImportModal({
       }}
     >
       <div
-        ref={panelRef}
         className="cadence-card editorial-modal editorial-preserve-pad w-full max-w-lg rounded-xl bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden"
       >
         <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-slate-200 dark:border-slate-800">

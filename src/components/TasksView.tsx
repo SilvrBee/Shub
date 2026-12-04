@@ -213,7 +213,7 @@ function DurationQuickButton({
             onChange={(e) => setCustomVal(e.target.value)}
             placeholder="Min"
             aria-label="Custom minutes"
-            className="cadence-input w-20 px-2 py-1 rounded text-xs font-mono tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none"
+            className="cadence-input w-20 px-2 py-1 rounded text-xs font-mono tabular-nums text-slate-900 dark:text-slate-100"
           />
           <button
             type="submit"
@@ -539,7 +539,7 @@ export function TasksView({
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search tasks, details, or subtasks..."
               aria-label="Search tasks"
-              className="cadence-input w-full pl-9 pr-3 py-2 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 dark:focus:border-blue-400"
+              className="cadence-input w-full pl-9 pr-3 py-2 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
             />
           </div>
 

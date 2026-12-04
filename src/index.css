@@ -43,6 +43,7 @@
   .cadence-shell > aside,
   .cadence-sidebar,
   .cadence-header,
+  .cadence-skip-link,
   .cadence-shell > canvas,
   .cadence-shell > div[aria-hidden="true"],
   [aria-live="polite"],

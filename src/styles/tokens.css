@@ -62,6 +62,10 @@
   --cadence-doodle-coral: var(--doodle-coral, var(--cadence-area-projects));
   --cadence-doodle-mint: var(--doodle-mint, var(--cadence-area-body));
   --cadence-doodle-accent: var(--doodle-accent, var(--cadence-area-study));
+
+  /* Global accessible keyboard focus tokens (light) */
+  --cadence-focus-ring: color-mix(in srgb, var(--color-blue-700) 85%, #0f172a);
+  --cadence-focus-ring-halo: #ffffff;
 }
 
 html.dark {
@@ -104,6 +108,10 @@ html.dark {
   --cadence-doodle-coral: var(--doodle-coral, var(--cadence-area-projects));
   --cadence-doodle-mint: var(--doodle-mint, var(--cadence-area-body));
   --cadence-doodle-accent: var(--doodle-accent, var(--cadence-area-study));
+
+  /* Global accessible keyboard focus tokens (dark) */
+  --cadence-focus-ring: color-mix(in srgb, var(--color-blue-300) 85%, #ffffff);
+  --cadence-focus-ring-halo: #0b0f17;
 }
 
 @layer base {
@@ -208,11 +216,6 @@ html[data-density="compact"] main {
   border-color: var(--cadence-border-color);
   border-radius: var(--cadence-radius-control);
   font-family: var(--cadence-font-sans);
-}
-
-.cadence-control:focus-visible {
-  outline: 2px solid var(--color-blue-600);
-  outline-offset: 2px;
 }
 
 .cadence-popover {
@@ -354,4 +357,109 @@ html.dark .cadence-sidebar:hover .cadence-sidebar-nav::-webkit-scrollbar-thumb,
 html.dark .cadence-sidebar-nav:hover::-webkit-scrollbar-thumb,
 html.dark .cadence-sidebar-nav:focus-within::-webkit-scrollbar-thumb {
   background-color: rgba(148, 163, 184, 0.35);
+}
+
+/* Global consistent two-part keyboard focus indicator */
+:is(
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  summary,
+  [role="button"],
+  [role="checkbox"],
+  [role="radio"],
+  [role="tab"],
+  [role="option"],
+  [role="combobox"],
+  [tabindex]
+):focus-visible {
+  outline: 2.5px solid var(--cadence-focus-ring);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--cadence-focus-ring-halo);
+}
+
+/* Inset two-part focus ring inside containers that clip overflow */
+:is(.cadence-card, .cadence-popover, .overflow-hidden, .overflow-x-auto, .overflow-y-auto)
+  :is(
+    button,
+    a,
+    input,
+    select,
+    textarea,
+    summary,
+    [role="button"],
+    [role="checkbox"],
+    [role="radio"],
+    [role="tab"],
+    [role="option"],
+    [role="combobox"],
+    [tabindex]
+  ):focus-visible {
+  outline: 2.5px solid var(--cadence-focus-ring);
+  outline-offset: -2.5px;
+  box-shadow: inset 0 0 0 4.5px var(--cadence-focus-ring-halo);
+}
+
+/* Preserve legibility on compact checkboxes and SVG graphics */
+.cadence-checkbox-box:focus-visible {
+  outline: 2.5px solid var(--cadence-focus-ring);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--cadence-focus-ring-halo);
+}
+
+svg :is([role="button"], [tabindex]):focus-visible {
+  outline: 2.5px solid var(--cadence-focus-ring);
+  outline-offset: 2px;
+  box-shadow: none;
+  filter: drop-shadow(0 0 2px var(--cadence-focus-ring-halo));
+}
+
+/* Skip target and popover wrapper should not paint a full-container box */
+#main-content[tabindex="-1"]:focus-visible,
+[data-portal-popover="true"][tabindex="-1"]:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Visually hidden skip link revealed prominently on keyboard focus */
+.cadence-skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.cadence-skip-link:focus,
+.cadence-skip-link:focus-visible {
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  clip-path: none;
+  padding: 0.625rem 1rem;
+  background-color: var(--cadence-bg-popover);
+  background-image: none;
+  color: var(--cadence-popover-text);
+  border: 2px solid var(--cadence-focus-ring);
+  border-radius: var(--cadence-radius-control);
+  box-shadow: var(--cadence-popover-shadow), 0 0 0 2px var(--cadence-focus-ring-halo);
+  outline: 2.5px solid var(--cadence-focus-ring);
+  outline-offset: 2px;
+  font-family: var(--cadence-font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
 }

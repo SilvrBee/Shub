@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import { CheckCircle2, Download, Share, Smartphone, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface PWAInstallButtonProps {
   variant?: 'sidebar' | 'settings';
@@ -10,22 +11,22 @@ interface PWAInstallButtonProps {
 export function PWAInstallButton({ variant = 'sidebar', compact = false }: PWAInstallButtonProps) {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const iosDialogRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!showIOSGuide) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowIOSGuide(false);
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [showIOSGuide]);
+  useDialogA11y({
+    isOpen: showIOSGuide,
+    containerRef: iosDialogRef,
+    onClose: () => setShowIOSGuide(false),
+  });
 
   const iosModal = showIOSGuide ? (
     <div
+      ref={iosDialogRef}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="ios-install-guide-title"
+      aria-describedby="ios-install-guide-desc"
       onClick={(e) => {
         if (e.target === e.currentTarget) setShowIOSGuide(false);
       }}
@@ -36,12 +37,12 @@ export function PWAInstallButton({ variant = 'sidebar', compact = false }: PWAIn
             <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400">
               <Smartphone className="w-4 h-4" />
             </div>
-            <h3
+            <h2
               id="ios-install-guide-title"
               className="font-display text-base font-semibold text-slate-900 dark:text-slate-100"
             >
               Install Cadence on iOS
-            </h3>
+            </h2>
           </div>
           <button
             type="button"
@@ -53,7 +54,7 @@ export function PWAInstallButton({ variant = 'sidebar', compact = false }: PWAIn
           </button>
         </div>
 
-        <ol className="space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
+        <ol id="ios-install-guide-desc" className="space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
           <li className="flex items-start gap-2.5">
             <span className="font-mono text-xs font-semibold text-blue-600 dark:text-blue-400 mt-0.5">
               1.

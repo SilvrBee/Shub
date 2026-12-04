@@ -45,6 +45,7 @@ const IconPickerButton: React.FC<IconPickerButtonProps> = ({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const btnRef = useRef<HTMLButtonElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -82,6 +83,9 @@ const IconPickerButton: React.FC<IconPickerButtonProps> = ({
         maxHeight={300}
         role="dialog"
         ariaLabel="Choose category icon"
+        trapFocus
+        restoreFocusOnClose
+        autoFocus={() => searchInputRef.current}
       >
         <div className="p-2.5 flex flex-col gap-2 min-h-0 flex-1">
           <div className="relative shrink-0">
@@ -90,6 +94,7 @@ const IconPickerButton: React.FC<IconPickerButtonProps> = ({
               className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
             />
             <input
+              ref={searchInputRef}
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -148,6 +153,7 @@ const ColorPickerButton: React.FC<ColorPickerButtonProps> = ({
 }) => {
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
+  const selectedSwatchRef = useRef<HTMLButtonElement>(null);
 
   return (
     <>
@@ -177,6 +183,9 @@ const ColorPickerButton: React.FC<ColorPickerButtonProps> = ({
         maxHeight={200}
         role="dialog"
         ariaLabel="Choose category color"
+        trapFocus
+        restoreFocusOnClose
+        autoFocus={() => selectedSwatchRef.current}
       >
         <div className="p-2.5">
           <div className="flex items-center gap-1.5 mb-2">
@@ -191,6 +200,7 @@ const ColorPickerButton: React.FC<ColorPickerButtonProps> = ({
               return (
                 <button
                   key={opt.value}
+                  ref={selected ? selectedSwatchRef : undefined}
                   type="button"
                   title={opt.label}
                   aria-label={opt.label}
@@ -198,7 +208,6 @@ const ColorPickerButton: React.FC<ColorPickerButtonProps> = ({
                   onClick={() => {
                     onSelect(opt.value);
                     setOpen(false);
-                    btnRef.current?.focus();
                   }}
                   className={`w-8 h-8 rounded-full flex items-center justify-center transition-transform hover:scale-105 cursor-pointer border ${
                     selected

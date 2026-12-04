@@ -28,6 +28,9 @@ html.high-contrast {
   --cadence-blur-card: 0px;
   --cadence-blur-header: 0px;
   --cadence-bg-layer: none;
+
+  --cadence-focus-ring: #020617;
+  --cadence-focus-ring-halo: #ffffff;
 }
 
 html.high-contrast.dark {
@@ -60,6 +63,9 @@ html.high-contrast.dark {
   --cadence-blur-card: 0px;
   --cadence-blur-header: 0px;
   --cadence-bg-layer: none;
+
+  --cadence-focus-ring: #ffffff;
+  --cadence-focus-ring-halo: #000000;
 }
 
 html.high-contrast body {
@@ -79,9 +85,63 @@ html.high-contrast.dark [role="dialog"] > div {
   background-color: #05070c;
 }
 
-html.high-contrast :is(button, a, input, select, textarea, [role="checkbox"], [role="combobox"]):focus-visible {
-  outline: 2px solid currentColor;
+html.high-contrast :is(
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  summary,
+  [role="button"],
+  [role="checkbox"],
+  [role="radio"],
+  [role="tab"],
+  [role="option"],
+  [role="combobox"],
+  [tabindex]
+):focus-visible {
+  outline: 3px solid var(--cadence-focus-ring);
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--cadence-focus-ring-halo);
+}
+
+html.high-contrast :is(.cadence-card, .cadence-popover, .overflow-hidden, .overflow-x-auto, .overflow-y-auto)
+  :is(
+    button,
+    a,
+    input,
+    select,
+    textarea,
+    summary,
+    [role="button"],
+    [role="checkbox"],
+    [role="radio"],
+    [role="tab"],
+    [role="option"],
+    [role="combobox"],
+    [tabindex]
+  ):focus-visible {
+  outline: 3px solid var(--cadence-focus-ring);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 5px var(--cadence-focus-ring-halo);
+}
+
+html.high-contrast .cadence-checkbox-box:focus-visible {
+  outline: 3px solid var(--cadence-focus-ring);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--cadence-focus-ring-halo);
+}
+
+html.high-contrast svg :is([role="button"], [tabindex]):focus-visible {
+  outline: 3px solid var(--cadence-focus-ring);
+  outline-offset: 2px;
+  box-shadow: none;
+  filter: drop-shadow(0 0 2px var(--cadence-focus-ring-halo));
+}
+
+html.high-contrast :is(#main-content, [data-portal-popover="true"])[tabindex="-1"]:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 html.high-contrast .cadence-flag-high {

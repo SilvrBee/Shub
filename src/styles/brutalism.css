@@ -47,6 +47,9 @@ html[data-style="brutalism"] {
   --cadence-bg-layer:
     linear-gradient(to right, rgba(0, 0, 0, 0.065) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(0, 0, 0, 0.065) 1px, transparent 1px);
+
+  --cadence-focus-ring: color-mix(in srgb, var(--color-blue-700) 60%, #000000);
+  --cadence-focus-ring-halo: #ffffff;
 }
 
 html[data-style="brutalism"]:not(.high-contrast) body,
@@ -90,6 +93,9 @@ html.dark[data-style="brutalism"] {
   --cadence-bg-layer:
     linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+
+  --cadence-focus-ring: color-mix(in srgb, var(--color-blue-300) 75%, #ffffff);
+  --cadence-focus-ring-halo: #0b0b0b;
 }
 
 html.dark[data-style="brutalism"]:not(.high-contrast) {
@@ -299,6 +305,25 @@ html[data-style="brutalism"]:not(.reduce-motion) main button.bg-blue-600:hover {
 html[data-style="brutalism"]:not(.reduce-motion) main button.bg-blue-600:active {
   transform: translate(2px, 2px);
   box-shadow: 0 0 0 0 var(--cadence-border-color);
+}
+
+html[data-style="brutalism"]:not(.high-contrast) aside nav button.bg-slate-100:focus-visible,
+html.dark[data-style="brutalism"]:not(.high-contrast) aside nav button.dark\:bg-slate-800\/80:focus-visible {
+  box-shadow:
+    inset 0 0 0 4.5px var(--cadence-focus-ring-halo),
+    3px 3px 0 0 var(--cadence-border-color);
+}
+
+html[data-style="brutalism"]:not(.high-contrast) main button.bg-blue-600:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--cadence-focus-ring-halo),
+    3px 3px 0 0 var(--cadence-border-color);
+}
+
+html[data-style="brutalism"]:not(.high-contrast) :is(.cadence-card, .cadence-popover, .overflow-hidden, .overflow-x-auto, .overflow-y-auto) button.bg-blue-600:focus-visible {
+  box-shadow:
+    inset 0 0 0 4.5px var(--cadence-focus-ring-halo),
+    3px 3px 0 0 var(--cadence-border-color);
 }
 
 /* Subtle divider weight inside cards */

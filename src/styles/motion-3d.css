@@ -47,6 +47,9 @@ html[data-style="motion-3d"] {
   --cadence-space-main-y: 1.75rem;
 
   --cadence-bg-layer: none;
+
+  --cadence-focus-ring: color-mix(in srgb, var(--color-blue-700) 85%, #0f172a);
+  --cadence-focus-ring-halo: #ffffff;
 }
 
 html[data-style="motion-3d"]:not(.high-contrast) {
@@ -88,6 +91,9 @@ html.dark[data-style="motion-3d"] {
   --cadence-shadow-elevated:
     0 30px 64px -18px rgba(0, 0, 0, 0.82),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
+
+  --cadence-focus-ring: color-mix(in srgb, var(--color-blue-300) 82%, #ffffff);
+  --cadence-focus-ring-halo: #070a12;
 }
 
 html.dark[data-style="motion-3d"]:not(.high-contrast) {
@@ -299,6 +305,11 @@ html.dark[data-style="motion-3d"]:not(.high-contrast) aside nav button.dark\:bg-
   box-shadow:
     0 10px 22px -10px color-mix(in srgb, var(--color-blue-500) 48%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+html[data-style="motion-3d"]:not(.high-contrast) aside nav button.bg-slate-100:focus-visible,
+html.dark[data-style="motion-3d"]:not(.high-contrast) aside nav button.dark\:bg-slate-800\/80:focus-visible {
+  box-shadow: inset 0 0 0 4.5px var(--cadence-focus-ring-halo);
 }
 
 /* Reduced motion & high-contrast safeguards */

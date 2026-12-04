@@ -185,7 +185,7 @@ export function LifeWheel({ pulses, onSelectArea }: LifeWheelProps) {
                       onSelectArea(pulse.id);
                     }
                   }}
-                  className="cursor-pointer focus:outline-none group"
+                  className="cursor-pointer group"
                 >
                   {/* Full-sector hit & track wedge */}
                   <path

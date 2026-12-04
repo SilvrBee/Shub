@@ -1,4 +1,4 @@
-import { FocusEvent, MouseEvent, useEffect, useState } from 'react';
+import { FocusEvent, MouseEvent, useEffect, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   BarChart3,
@@ -24,6 +24,7 @@ import {
 import { DashboardView } from '../types/dashboard';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { PWAInstallButton } from './PWAInstallButton';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface SidebarProps {
   activeView: DashboardView;
@@ -110,6 +111,13 @@ export function Sidebar({
 }: SidebarProps) {
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [tooltip, setTooltip] = useState<FloatingTooltip | null>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogA11y({
+    isOpen: mobileOpen,
+    containerRef: mobileDrawerRef,
+    onClose: onCloseMobile,
+  });
 
   useEffect(() => {
     setAvatarFailed(false);
@@ -487,7 +495,13 @@ export function Sidebar({
       )}
 
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div
+          ref={mobileDrawerRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+          className="fixed inset-0 z-50 lg:hidden flex"
+        >
           <div
             className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px]"
             onClick={onCloseMobile}

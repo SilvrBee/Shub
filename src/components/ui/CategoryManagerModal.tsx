@@ -1,7 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useRef } from 'react';
 import { FolderCog, X } from 'lucide-react';
 import { CategoryItem, TaskItem } from '../../types/dashboard';
 import { CategoryManager } from './CategoryManager';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 interface CategoryManagerModalProps {
   isOpen: boolean;
@@ -24,28 +25,25 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
   onReorderCategories,
   onDeleteCategory,
 }) => {
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        const openPopover = document.querySelector('[data-portal-popover="true"]');
-        if (openPopover) return;
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [isOpen, onClose]);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogA11y({
+    isOpen,
+    containerRef: dialogRef,
+    onClose,
+  });
 
   if (!isOpen) return null;
 
   return (
     <div
+      ref={dialogRef}
       data-category-manager-modal="true"
       className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="category-manager-modal-title"
+      aria-describedby="category-manager-modal-desc"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -61,7 +59,10 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
               >
                 Manage Categories
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p
+                id="category-manager-modal-desc"
+                className="text-xs text-slate-500 dark:text-slate-400"
+              >
                 Add, rename, reorder, or reassign categories across tasks.
               </p>
             </div>

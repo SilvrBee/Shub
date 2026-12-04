@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookmarkPlus,
@@ -56,6 +56,7 @@ import { EmptyStateLineIcon } from './EmptyStateIllustration';
 import { CountdownIcon } from './LifeAreaIcon';
 import { DatePickerField } from './ui/CustomDateTimePicker';
 import { CustomSelect } from './ui/CustomSelect';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 const HOUR_HEIGHT_PX = 64;
 const PX_PER_MINUTE = HOUR_HEIGHT_PX / 60;
@@ -171,6 +172,49 @@ export function PlannerView({
   const timelineScrollRef = useRef<HTMLDivElement | null>(null);
   const gridTrackRef = useRef<HTMLDivElement | null>(null);
   const hasAutoScrolledRef = useRef(false);
+
+  const blockDialogRef = useRef<HTMLDivElement | null>(null);
+  const blockTitleInputRef = useRef<HTMLInputElement | null>(null);
+  const templatesDialogRef = useRef<HTMLDivElement | null>(null);
+  const copyYesterdayDialogRef = useRef<HTMLDivElement | null>(null);
+  const copyDaysDialogRef = useRef<HTMLDivElement | null>(null);
+  const copyDaysInputRef = useRef<HTMLInputElement | null>(null);
+
+  const blockModalTitleId = useId();
+  const templatesModalTitleId = useId();
+  const templatesModalDescId = useId();
+  const copyYesterdayTitleId = useId();
+  const copyYesterdayDescId = useId();
+  const copyDaysTitleId = useId();
+
+  useDialogA11y({
+    isOpen: Boolean(blockModal),
+    containerRef: blockDialogRef,
+    initialFocusRef: blockTitleInputRef,
+    onClose: () => setBlockModal(null),
+  });
+
+  useDialogA11y({
+    isOpen: templatesModalOpen,
+    containerRef: templatesDialogRef,
+    onClose: () => {
+      setTemplatesModalOpen(false);
+      setEditingTemplateId(null);
+    },
+  });
+
+  useDialogA11y({
+    isOpen: copyYesterdayModalOpen,
+    containerRef: copyYesterdayDialogRef,
+    onClose: () => setCopyYesterdayModalOpen(false),
+  });
+
+  useDialogA11y({
+    isOpen: copyDaysModalOpen,
+    containerRef: copyDaysDialogRef,
+    initialFocusRef: copyDaysInputRef,
+    onClose: () => setCopyDaysModalOpen(false),
+  });
 
   // Minute-aligned live clock for the "now" line
   useEffect(() => {
@@ -1373,14 +1417,18 @@ export function PlannerView({
       {/* Block Create / Edit Modal */}
       {blockModal && (
         <div
+          ref={blockDialogRef}
           role="dialog"
           aria-modal="true"
-          aria-label={blockModal.editingId ? 'Edit planner block' : 'New planner block'}
+          aria-labelledby={blockModalTitleId}
           className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
         >
           <div className="cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-md shadow-xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+              <h2
+                id={blockModalTitleId}
+                className="font-display text-base font-semibold text-slate-900 dark:text-slate-100"
+              >
                 {blockModal.editingId ? 'Edit Block' : 'New Planner Block'}
               </h2>
               <button
@@ -1402,6 +1450,7 @@ export function PlannerView({
                   Title
                 </label>
                 <input
+                  ref={blockTitleInputRef}
                   id="planner-block-title"
                   type="text"
                   required
@@ -1647,18 +1696,26 @@ export function PlannerView({
       {/* Templates Modal */}
       {templatesModalOpen && (
         <div
+          ref={templatesDialogRef}
           role="dialog"
           aria-modal="true"
-          aria-label="Planner templates"
+          aria-labelledby={templatesModalTitleId}
+          aria-describedby={templatesModalDescId}
           className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
         >
           <div className="cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
               <div>
-                <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+                <h2
+                  id={templatesModalTitleId}
+                  className="font-display text-base font-semibold text-slate-900 dark:text-slate-100"
+                >
                   Day Templates
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p
+                  id={templatesModalDescId}
+                  className="text-xs text-slate-500 dark:text-slate-400"
+                >
                   Save routines from any day and apply them by replacing or merging
                 </p>
               </div>
@@ -1917,16 +1974,24 @@ export function PlannerView({
       {/* Copy Yesterday Conflict Choice Modal (when target day already has blocks) */}
       {copyYesterdayModalOpen && (
         <div
+          ref={copyYesterdayDialogRef}
           role="dialog"
           aria-modal="true"
-          aria-label="Copy yesterday into today"
+          aria-labelledby={copyYesterdayTitleId}
+          aria-describedby={copyYesterdayDescId}
           className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
         >
           <div className="cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-sm p-5 space-y-4 shadow-xl">
-            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+            <h2
+              id={copyYesterdayTitleId}
+              className="font-display text-base font-semibold text-slate-900 dark:text-slate-100"
+            >
               Copy yesterday ({yesterdayBlocks.length} blocks)
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p
+              id={copyYesterdayDescId}
+              className="text-xs text-slate-500 dark:text-slate-400"
+            >
               This day already has {dayBlocks.length} blocks. Replace existing blocks or merge yesterday&apos;s blocks alongside them?
             </p>
             <div className="flex flex-wrap justify-end gap-2">
@@ -1979,9 +2044,10 @@ export function PlannerView({
       {/* Copy Next N Days Modal */}
       {copyDaysModalOpen && (
         <div
+          ref={copyDaysDialogRef}
           role="dialog"
           aria-modal="true"
-          aria-label="Copy this day to the next N days"
+          aria-labelledby={copyDaysTitleId}
           className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
         >
           <form
@@ -1989,7 +2055,10 @@ export function PlannerView({
             className="cadence-card bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-sm p-5 space-y-4 shadow-xl"
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+              <h2
+                id={copyDaysTitleId}
+                className="font-display text-base font-semibold text-slate-900 dark:text-slate-100"
+              >
                 Copy day forward
               </h2>
               <button
@@ -2010,6 +2079,7 @@ export function PlannerView({
                 Number of following days (1–14)
               </label>
               <input
+                ref={copyDaysInputRef}
                 id="planner-copy-days-count"
                 type="number"
                 min={1}

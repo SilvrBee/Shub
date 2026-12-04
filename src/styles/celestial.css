@@ -48,6 +48,9 @@ html[data-style="celestial"] {
 
   /* Starfield + nebula backdrop rendered by CelestialBackdrop */
   --cadence-bg-layer: none;
+
+  --cadence-focus-ring: color-mix(in srgb, var(--color-blue-300) 78%, #ffffff);
+  --cadence-focus-ring-halo: #030612;
 }
 
 /* Accessible neutral contrast calibrated for dark starlit panels */
@@ -368,10 +371,31 @@ html[data-style="celestial"] main table thead th {
   transform-origin: center;
 }
 
-.celestial-star-node:hover,
+.celestial-star-node:hover {
+  transform: scale(1.28);
+}
+
 .celestial-star-node:focus-visible {
   transform: scale(1.28);
-  outline: none;
+  outline: 2.5px solid var(--cadence-focus-ring);
+  outline-offset: 2px;
+  filter: drop-shadow(0 0 2px var(--cadence-focus-ring-halo));
+}
+
+html.reduce-motion .celestial-star-node:focus-visible {
+  transform: none;
+  outline: 2.5px solid var(--cadence-focus-ring);
+  outline-offset: 2px;
+  filter: drop-shadow(0 0 2px var(--cadence-focus-ring-halo));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .celestial-star-node:focus-visible {
+    transform: none;
+    outline: 2.5px solid var(--cadence-focus-ring);
+    outline-offset: 2px;
+    filter: drop-shadow(0 0 2px var(--cadence-focus-ring-halo));
+  }
 }
 
 /* Staggered fade-in entrances on every tab */

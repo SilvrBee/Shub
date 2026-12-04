@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ListPlus, Plus, Trash2, X } from 'lucide-react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { CategoryItem, TaskItem, TaskPriority } from '../types/dashboard';
 import { parseQuickAddLines } from '../utils/quickAddParser';
 import { findSimilarOpenTasks } from '../utils/taskUtils';
@@ -51,6 +52,8 @@ export function QuickMultiAddModal({
   const [rawText, setRawText] = useState(initialText);
   const [rows, setRows] = useState<QuickMultiAddRow[]>([]);
   const [step, setStep] = useState<'paste' | 'review'>('paste');
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const parseToRows = (text: string): QuickMultiAddRow[] => {
     const parsed = parseQuickAddLines(text, categories, new Date(), defaultPriority);
@@ -78,20 +81,12 @@ export function QuickMultiAddModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialText]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (
-        e.key === 'Escape' &&
-        !e.defaultPrevented &&
-        !document.querySelector('[data-portal-popover="true"]')
-      ) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [isOpen, onClose]);
+  useDialogA11y({
+    isOpen,
+    containerRef: dialogRef,
+    initialFocusRef: textareaRef,
+    onClose,
+  });
 
   const categoryOptions = useMemo(
     () => [
@@ -144,10 +139,12 @@ export function QuickMultiAddModal({
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="quick-multi-add-title"
+      aria-describedby="quick-multi-add-desc"
     >
       <div className="cadence-card editorial-preserve-pad w-full max-w-3xl max-h-[90vh] flex flex-col rounded-xl bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
@@ -160,7 +157,7 @@ export function QuickMultiAddModal({
               >
                 Quick Multi-Add
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p id="quick-multi-add-desc" className="text-xs text-slate-500 dark:text-slate-400">
                 Paste one task per line — supports today, tomorrow, Mon–Sun, Nov 30, !high/!med/!low, #category, 30m/2h
               </p>
             </div>
@@ -186,13 +183,14 @@ export function QuickMultiAddModal({
                 Task Lines
               </label>
               <textarea
+                ref={textareaRef}
                 id="quick-multi-add-textarea"
                 rows={7}
                 autoFocus
                 value={rawText}
                 onChange={(e) => setRawText(e.target.value)}
                 placeholder={`Prepare Q4 deck tomorrow !high #Work 45m\nBook dentist appointment Friday #Health 15m\nPay utility bill Nov 30 !med #Finance 10m`}
-                className="cadence-input w-full px-3.5 py-2.5 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 font-sans leading-relaxed resize-y"
+                className="cadence-input w-full px-3.5 py-2.5 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-sans leading-relaxed resize-y"
               />
             </div>
 
@@ -279,7 +277,7 @@ export function QuickMultiAddModal({
                         }}
                         aria-label={`Task ${idx + 1} title`}
                         placeholder="Task title..."
-                        className="cadence-input flex-1 px-3 py-1.5 rounded-md text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-600"
+                        className="cadence-input flex-1 px-3 py-1.5 rounded-md text-sm text-slate-900 dark:text-slate-100"
                       />
                       <button
                         type="button"
@@ -360,7 +358,7 @@ export function QuickMultiAddModal({
                           }}
                           aria-label={`Task ${idx + 1} duration minutes`}
                           placeholder="Min"
-                          className="cadence-input w-20 px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none"
+                          className="cadence-input w-20 px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums text-slate-900 dark:text-slate-100"
                         />
                         <span className="text-xs text-slate-500 dark:text-slate-400">min</span>
                       </div>

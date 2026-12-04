@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Bell, Pin, Plus, Repeat, RotateCcw, Settings2, Trash2, X } from 'lucide-react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import {
   CategoryItem,
   SubtaskItem,
@@ -83,6 +84,8 @@ export function TaskModal({
   const [pinned, setPinned] = useState(false);
   const [subtasks, setSubtasks] = useState<SubtaskItem[]>([]);
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const titleInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -137,21 +140,12 @@ export function TaskModal({
     }
   }, [categories, category, isOpen]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (
-        e.key === 'Escape' &&
-        !e.defaultPrevented &&
-        !document.querySelector('[data-portal-popover="true"]') &&
-        !document.querySelector('[data-category-manager-modal="true"]')
-      ) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [isOpen, onClose]);
+  useDialogA11y({
+    isOpen,
+    containerRef: dialogRef,
+    initialFocusRef: titleInputRef,
+    onClose,
+  });
 
   const similarTasks = useMemo(
     () => findSimilarOpenTasks(title, existingTasks, initialTask?.id),
@@ -250,6 +244,7 @@ export function TaskModal({
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
@@ -298,6 +293,7 @@ export function TaskModal({
               Title <span className="text-rose-500">*</span>
             </label>
             <input
+              ref={titleInputRef}
               id="task-title"
               type="text"
               required
@@ -305,7 +301,7 @@ export function TaskModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="What needs to get done?"
-              className="cadence-input w-full px-3.5 py-2.5 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 dark:focus:border-blue-400"
+              className="cadence-input w-full px-3.5 py-2.5 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
             />
             {similarTasks.length > 0 && (
               <div
@@ -335,7 +331,7 @@ export function TaskModal({
               value={details}
               onChange={(e) => setDetails(e.target.value)}
               placeholder="Links, context, or next steps..."
-              className="cadence-input w-full px-3.5 py-2 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 dark:focus:border-blue-400 resize-y"
+              className="cadence-input w-full px-3.5 py-2 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 resize-y"
             />
           </div>
 
@@ -539,7 +535,7 @@ export function TaskModal({
                   onChange={(e) => setDurationMinutes(e.target.value)}
                   placeholder="Custom"
                   aria-label="Custom estimated duration in minutes"
-                  className="cadence-input w-24 px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-600"
+                  className="cadence-input w-24 px-2.5 py-1.5 rounded-md text-xs font-mono tabular-nums text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
                 />
                 <span className="text-xs text-slate-500 dark:text-slate-400">min</span>
               </div>
@@ -653,7 +649,7 @@ export function TaskModal({
                         );
                       }}
                       aria-label="Subtask title"
-                      className={`flex-1 bg-transparent text-xs focus:outline-none ${
+                      className={`flex-1 bg-transparent text-xs rounded-sm ${
                         st.completed
                           ? 'line-through text-slate-400 dark:text-slate-500'
                           : 'text-slate-800 dark:text-slate-200'
@@ -685,7 +681,7 @@ export function TaskModal({
                 }}
                 placeholder="Add a subtask step..."
                 aria-label="New subtask"
-                className="cadence-input flex-1 px-3 py-1.5 rounded-lg text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-600"
+                className="cadence-input flex-1 px-3 py-1.5 rounded-lg text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
               />
               <button
                 type="button"

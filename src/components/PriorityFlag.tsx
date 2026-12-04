@@ -231,13 +231,16 @@ export function PriorityFlagPicker({
         anchorEl={triggerRef.current}
         onClose={() => {
           setOpen(false);
-          triggerRef.current?.focus();
         }}
         minWidth={150}
         maxWidth={190}
         maxHeight={220}
         role="menu"
         ariaLabel={`Priority options for ${taskTitle}`}
+        autoFocus={() =>
+          itemRefs.current[Math.max(0, PRIORITY_ORDER.indexOf(priority))] ?? null
+        }
+        restoreFocusOnClose
         className="p-1"
       >
         <div onKeyDown={handleMenuKeyDown} className="space-y-0.5">

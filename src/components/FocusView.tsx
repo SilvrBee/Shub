@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { formatDateKey, getTodayKey } from '../data/initialData';
 import { useDoodleCelebratePulse, useIsDoodleTheme } from '../hooks/useCadenceStyle';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import {
   AppStyleId,
   DEFAULT_FOCUS_SETTINGS,
@@ -66,6 +67,7 @@ import { DoodleHeaderScene } from './DoodleKit';
 import { EmptyStateIllustration } from './EmptyStateIllustration';
 import { FocusChronometerDial } from './FocusChronometerDial';
 import { StatsForest } from './StatsForest';
+import { PortalPopover } from './ui/PortalPopover';
 
 export type FocusNotificationPermission = NotificationPermission | 'unsupported';
 
@@ -189,6 +191,10 @@ export function FocusView({
   const [studioTab, setStudioTab] = useState<StudioPanelTab>('stats');
   const [zenMode, setZenMode] = useState(false);
   const enteredFullscreenRef = useRef(false);
+  const zenDialogRef = useRef<HTMLDivElement | null>(null);
+  const zenExitButtonRef = useRef<HTMLButtonElement | null>(null);
+  const zenTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const dailyGoalTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [internalDailyGoalMinutes, setInternalDailyGoalMinutes] = useState<number>(() =>
     readSavedDailyGoal()
   );
@@ -236,8 +242,16 @@ export function FocusView({
     }
   };
 
+  useDialogA11y({
+    isOpen: zenMode,
+    containerRef: zenDialogRef,
+    initialFocusRef: zenExitButtonRef,
+    restoreFocusToRef: zenTriggerRef,
+    onClose: exitZenMode,
+  });
+
   useEffect(() => {
-    if (!zenMode || typeof document === 'undefined' || typeof window === 'undefined') return;
+    if (!zenMode || typeof document === 'undefined') return;
     const onFullscreenChange = () => {
       if (document.fullscreenElement) {
         enteredFullscreenRef.current = true;
@@ -246,16 +260,9 @@ export function FocusView({
         setZenMode(false);
       }
     };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        exitZenMode();
-      }
-    };
     document.addEventListener('fullscreenchange', onFullscreenChange);
-    window.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('fullscreenchange', onFullscreenChange);
-      window.removeEventListener('keydown', onKeyDown);
     };
   }, [zenMode]);
 
@@ -637,15 +644,21 @@ export function FocusView({
   if (zenMode) {
     return (
       <div
-        role="region"
-        aria-label="Zen Focus Sanctuary"
+        ref={zenDialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="zen-focus-dialog-title"
         className="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 sm:p-10 overflow-y-auto bg-slate-50 dark:bg-[#0B0F17]"
         style={{
           backgroundColor: 'var(--cadence-bg-canvas)',
           backgroundImage: 'var(--cadence-bg-layer)',
         }}
       >
+        <h2 id="zen-focus-dialog-title" className="sr-only">
+          Zen Focus Sanctuary
+        </h2>
         <button
+          ref={zenExitButtonRef}
           type="button"
           onClick={exitZenMode}
           className="fixed top-5 right-5 z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white/85 dark:bg-[#121927]/85 backdrop-blur-md border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700 transition-colors whitespace-nowrap"
@@ -701,7 +714,7 @@ export function FocusView({
                   ? 'What are you focusing on?'
                   : 'Break intention...'
               }
-              className="w-full px-3 py-2 rounded-lg text-center text-sm bg-transparent border border-transparent hover:border-slate-200/80 dark:hover:border-slate-800/80 focus:bg-white/70 dark:focus:bg-[#121927]/70 focus:border-blue-600 dark:focus:border-blue-400 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none transition-colors"
+              className="w-full px-3 py-2 rounded-lg text-center text-sm bg-transparent border border-transparent hover:border-slate-200/80 dark:hover:border-slate-800/80 focus:bg-white/70 dark:focus:bg-[#121927]/70 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 transition-colors"
             />
           </div>
 
@@ -858,8 +871,10 @@ export function FocusView({
           {/* Daily Goal Trigger */}
           <div className="relative">
             <button
+              ref={dailyGoalTriggerRef}
               type="button"
               onClick={() => setEditingGoal((v) => !v)}
+              aria-haspopup="dialog"
               aria-expanded={editingGoal}
               className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121927] text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700 transition-colors whitespace-nowrap shrink-0"
             >
@@ -878,54 +893,70 @@ export function FocusView({
               </span>
             </button>
 
-            {editingGoal && (
-              <div className="cadence-popover absolute right-0 mt-2 w-64 p-3.5 z-30 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-slate-800 dark:text-slate-100">
-                    Daily Focus Target
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setEditingGoal(false)}
-                    className="text-[11px] text-slate-500 hover:text-slate-900 dark:hover:text-slate-100"
-                  >
-                    Done
-                  </button>
-                </div>
-                <div className="grid grid-cols-5 gap-1">
-                  {DAILY_GOAL_PRESETS.map((mins) => (
-                    <button
-                      key={mins}
-                      type="button"
-                      onClick={() => handleUpdateDailyGoal(mins)}
-                      className={`py-1 rounded text-[11px] font-mono tabular-nums transition-colors ${
-                        dailyGoalMinutes === mins
-                          ? 'bg-blue-600 text-white font-medium'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                      }`}
-                    >
-                      {mins}m
-                    </button>
-                  ))}
-                </div>
-                <label className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
-                  <span>Custom (min)</span>
-                  <input
-                    type="number"
-                    min={15}
-                    max={600}
-                    step={15}
-                    value={dailyGoalMinutes}
-                    onChange={(e) => handleUpdateDailyGoal(Number(e.target.value))}
-                    className="w-20 px-2 py-1 rounded text-xs font-mono tabular-nums bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                  />
-                </label>
+            <PortalPopover
+              open={editingGoal}
+              anchorEl={dailyGoalTriggerRef.current}
+              onClose={() => setEditingGoal(false)}
+              align="end"
+              minWidth={256}
+              maxWidth={272}
+              maxHeight={260}
+              role="dialog"
+              ariaLabelledBy="daily-focus-target-title"
+              trapFocus
+              autoFocus
+              restoreFocusOnClose
+              className="p-3.5 space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <span
+                  id="daily-focus-target-title"
+                  className="text-xs font-medium text-slate-800 dark:text-slate-100"
+                >
+                  Daily Focus Target
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setEditingGoal(false)}
+                  className="text-[11px] text-slate-500 hover:text-slate-900 dark:hover:text-slate-100"
+                >
+                  Done
+                </button>
               </div>
-            )}
+              <div className="grid grid-cols-5 gap-1">
+                {DAILY_GOAL_PRESETS.map((mins) => (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => handleUpdateDailyGoal(mins)}
+                    className={`py-1 rounded text-[11px] font-mono tabular-nums transition-colors ${
+                      dailyGoalMinutes === mins
+                        ? 'bg-blue-600 text-white font-medium'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {mins}m
+                  </button>
+                ))}
+              </div>
+              <label className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
+                <span>Custom (min)</span>
+                <input
+                  type="number"
+                  min={15}
+                  max={600}
+                  step={15}
+                  value={dailyGoalMinutes}
+                  onChange={(e) => handleUpdateDailyGoal(Number(e.target.value))}
+                  className="w-20 px-2 py-1 rounded text-xs font-mono tabular-nums bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                />
+              </label>
+            </PortalPopover>
           </div>
 
           {/* Zen Sanctuary Toggle */}
           <button
+            ref={zenTriggerRef}
             type="button"
             onClick={enterZenMode}
             aria-pressed={zenMode}
@@ -1227,7 +1258,7 @@ export function FocusView({
                     ? 'What are you committing to right now?'
                     : 'Optional break intention (stretch, water, walk)...'
                 }
-                className="w-full px-3.5 py-2.5 rounded-lg text-sm bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 dark:focus:border-blue-400"
+                className="w-full px-3.5 py-2.5 rounded-lg text-sm bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
               />
 
               {!isRunning && effectivePhase === 'work' && quickIntentionChips.length > 0 && (
@@ -1874,7 +1905,7 @@ export function FocusView({
                         onChange={(e) => setLogQuery(e.target.value)}
                         placeholder="Filter log..."
                         aria-label="Search focus session log"
-                        className="w-full pl-8 pr-2.5 py-1.5 rounded-md text-xs bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 dark:focus:border-blue-400"
+                        className="w-full pl-8 pr-2.5 py-1.5 rounded-md text-xs bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
                       />
                     </div>
 

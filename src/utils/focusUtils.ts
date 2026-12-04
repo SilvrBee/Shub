@@ -366,10 +366,15 @@ export function formatFocusTabTitle(
   active: ActiveFocusSession | null,
   nowMs: number,
   unreadReminderCount: number,
-  baseTitle: string
+  baseTitle: string,
+  viewLabel?: string
 ): string {
   const reminderPrefix = unreadReminderCount > 0 ? `(${unreadReminderCount}) ` : '';
+  const cleanView = viewLabel?.trim();
   if (!active) {
+    if (cleanView) {
+      return `${reminderPrefix}${cleanView} · Cadence`;
+    }
     return `${reminderPrefix}${baseTitle}`;
   }
 
@@ -385,6 +390,12 @@ export function formatFocusTabTitle(
       : active.phase === 'long-break'
         ? 'Long break'
         : active.intention.trim().slice(0, 32) || 'Focus';
+
+  if (cleanView) {
+    const viewSuffix =
+      phaseText.toLowerCase() === cleanView.toLowerCase() ? '' : ` · ${cleanView}`;
+    return `${reminderPrefix}${clock} · ${phaseText}${viewSuffix} · Cadence`;
+  }
 
   return `${reminderPrefix}${clock} · ${phaseText} — Cadence`;
 }

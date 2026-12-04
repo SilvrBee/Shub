@@ -279,7 +279,7 @@ export function HabitsView({
             onChange={(e) => setNewHabitName(e.target.value)}
             placeholder="New habit name (e.g., 20 min mobility)"
             aria-label="New habit name"
-            className="flex-1 px-3 py-2 rounded-lg text-sm bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-600"
+            className="flex-1 px-3 py-2 rounded-lg text-sm bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
           />
           <input
             type="text"
@@ -287,7 +287,7 @@ export function HabitsView({
             onChange={(e) => setNewHabitCategory(e.target.value)}
             placeholder="Category"
             aria-label="Habit category"
-            className="sm:w-28 px-3 py-2 rounded-lg text-sm bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-600"
+            className="sm:w-28 px-3 py-2 rounded-lg text-sm bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100"
           />
           <CustomSelect
             ariaLabel="Weekly target days"

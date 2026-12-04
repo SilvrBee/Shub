@@ -30,6 +30,9 @@ html[data-style="classic"] {
   --cadence-space-main-y: 2rem;
 
   --cadence-bg-layer: none;
+
+  --cadence-focus-ring: color-mix(in srgb, var(--color-blue-700) 85%, #0f172a);
+  --cadence-focus-ring-halo: #ffffff;
 }
 
 html.dark[data-style="classic"] {
@@ -41,4 +44,7 @@ html.dark[data-style="classic"] {
   --cadence-bg-header: rgba(15, 21, 33, 0.95);
   --cadence-bg-card: #121927;
   --cadence-bg-input: #0b0f17;
+
+  --cadence-focus-ring: color-mix(in srgb, var(--color-blue-300) 85%, #ffffff);
+  --cadence-focus-ring-halo: #0b0f17;
 }

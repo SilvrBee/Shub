@@ -13,20 +13,24 @@ export function ReminderOverlay({
   onOpenTask,
   onDismissToast,
 }: ReminderOverlayProps) {
-  if (toasts.length === 0) return null;
-
   return (
     <div
+      role="region"
       aria-live="polite"
+      aria-atomic="false"
       aria-label="Task reminder notifications"
       className="fixed bottom-4 right-4 z-50 flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"
     >
-      {toasts.slice(-4).map((toast) => (
-        <div
-          key={toast.triggerKey}
-          role="status"
-          className="pointer-events-auto cadence-card editorial-preserve-pad rounded-xl bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-700 shadow-lg p-3.5 flex items-start gap-3"
-        >
+      {toasts.slice(-4).map((toast) => {
+        const isDeadlineHeadsUp = toast.kind === 'deadline-heads-up';
+        return (
+          <div
+            key={toast.triggerKey}
+            role={isDeadlineHeadsUp ? 'alert' : 'status'}
+            aria-live={isDeadlineHeadsUp ? 'assertive' : 'polite'}
+            aria-atomic="true"
+            className="pointer-events-auto cadence-card editorial-preserve-pad rounded-xl bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-700 shadow-lg p-3.5 flex items-start gap-3"
+          >
           <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 shrink-0">
             <BellRing className="w-4 h-4" aria-hidden="true" />
           </div>
@@ -57,7 +61,8 @@ export function ReminderOverlay({
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { WorkspaceResetProgress } from '../utils/backupUtils';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface ResetWorkspaceModalProps {
   isOpen: boolean;
@@ -21,15 +22,6 @@ interface ResetWorkspaceModalProps {
   onConfirmReset: () => void | Promise<void>;
   onCancel: () => void;
 }
-
-const FOCUSABLE_SELECTOR = [
-  'button:not([disabled])',
-  '[href]',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(', ');
 
 const CLOUD_ITEMS_TO_DELETE = [
   'Tasks & planner blocks/templates',
@@ -81,78 +73,22 @@ export function ResetWorkspaceModal({
   const inputId = useId();
   const titleId = useId();
   const descId = useId();
-  const panelRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
-  const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    if (isOpen && !wasOpenRef.current) {
-      previousFocusRef.current =
-        typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null;
+    if (isOpen) {
       setConfirmationText('');
-      window.setTimeout(() => {
-        inputRef.current?.focus();
-      }, 0);
-    } else if (!isOpen && wasOpenRef.current) {
-      const target = previousFocusRef.current;
-      previousFocusRef.current = null;
-      if (target && typeof target.focus === 'function' && target.isConnected) {
-        target.focus();
-      }
     }
-    wasOpenRef.current = isOpen;
   }, [isOpen]);
 
-  useEffect(() => {
-    return () => {
-      if (wasOpenRef.current) {
-        const target = previousFocusRef.current;
-        previousFocusRef.current = null;
-        if (target && typeof target.focus === 'function' && target.isConnected) {
-          target.focus();
-        }
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (!isResetting) {
-          e.preventDefault();
-          onCancel();
-        }
-        return;
-      }
-      if (e.key !== 'Tab' || !panelRef.current) return;
-      const focusable = Array.from(
-        panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
-      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
-      if (focusable.length === 0) {
-        e.preventDefault();
-        return;
-      }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-      if (e.shiftKey) {
-        if (active === first || !panelRef.current.contains(active)) {
-          e.preventDefault();
-          last.focus();
-        }
-      } else if (active === last || !panelRef.current.contains(active)) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isResetting, onCancel]);
+  useDialogA11y({
+    isOpen,
+    containerRef: dialogRef,
+    initialFocusRef: inputRef,
+    onClose: onCancel,
+    canClose: !isResetting,
+  });
 
   if (!isOpen) return null;
 
@@ -161,6 +97,7 @@ export function ResetWorkspaceModal({
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
@@ -173,7 +110,6 @@ export function ResetWorkspaceModal({
       }}
     >
       <div
-        ref={panelRef}
         className="cadence-card editorial-modal editorial-preserve-pad w-full max-w-xl rounded-xl bg-white dark:bg-[#121927] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden"
       >
         <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-slate-200 dark:border-slate-800">

@@ -226,7 +226,8 @@ import {
   YearlyTheme,
 } from './types/dashboard';
 import { Sidebar } from './components/Sidebar';
-import { Header } from './components/Header';
+import { Header, VIEW_LABELS } from './components/Header';
+import { SkipLink } from './components/SkipLink';
 import { HomeView } from './components/HomeView';
 import { AreaDetailView } from './components/AreaDetailView';
 import { BodyView } from './components/BodyView';
@@ -1726,15 +1727,27 @@ export default function App() {
 
   const [focusNowMs, setFocusNowMs] = useState<number>(() => Date.now());
   const [lastFocusOutcome, setLastFocusOutcome] = useState<LastFocusOutcome | null>(null);
+  const prevActiveViewRef = useRef<DashboardView>(activeView);
+  const [viewAnnouncement, setViewAnnouncement] = useState<string>('');
 
   useEffect(() => {
+    const viewLabel = VIEW_LABELS[activeView] || 'Home';
     document.title = formatFocusTabTitle(
       focusSettings.activeSession,
       focusNowMs,
       unreadReminderCount,
-      BASE_DOCUMENT_TITLE
+      BASE_DOCUMENT_TITLE,
+      viewLabel
     );
-  }, [focusSettings.activeSession, focusNowMs, unreadReminderCount]);
+  }, [activeView, focusSettings.activeSession, focusNowMs, unreadReminderCount]);
+
+  useEffect(() => {
+    if (prevActiveViewRef.current !== activeView) {
+      prevActiveViewRef.current = activeView;
+      const viewLabel = VIEW_LABELS[activeView] || 'Home';
+      setViewAnnouncement(`${viewLabel} view`);
+    }
+  }, [activeView]);
 
   const handleRequestNotificationPermission = () => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
@@ -4360,6 +4373,15 @@ export default function App() {
         styleCrossFading ? 'style-crossfade' : ''
       }`}
     >
+      <SkipLink />
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+      >
+        {viewAnnouncement}
+      </div>
       {activeStyleDef.id === 'celestial' && (
         <CelestialBackdrop reducedMotion={appSettings.reducedMotion} />
       )}
@@ -4405,7 +4427,11 @@ export default function App() {
           }}
         />
 
-        <main className="cadence-main flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-8 py-6 sm:py-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="cadence-main flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-8 py-6 sm:py-8"
+        >
           <ErrorBoundary
             inline
             resetKey={`${activeView}:${selectedArea ?? ''}`}

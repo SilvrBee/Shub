@@ -17,7 +17,7 @@ interface HeaderProps {
   onClearAllReminders: () => void;
 }
 
-const VIEW_LABELS: Record<DashboardView, string> = {
+export const VIEW_LABELS: Record<DashboardView, string> = {
   [DashboardView.Home]: 'Home',
   [DashboardView.Planner]: 'Planner',
   [DashboardView.Tasks]: 'Tasks',
@@ -107,7 +107,11 @@ export function Header({
           maxWidth={380}
           maxHeight={420}
           role="dialog"
-          ariaLabel="Missed and recent reminders"
+          ariaLabelledBy="header-reminders-title"
+          ariaDescribedBy="header-reminders-desc"
+          trapFocus
+          autoFocus
+          restoreFocusOnClose
         >
           <div className="flex flex-col max-h-[400px]">
             <div
@@ -115,10 +119,11 @@ export function Header({
               style={{ borderColor: 'var(--cadence-border-subtle)' }}
             >
               <div>
-                <h2 className="text-xs font-semibold">
+                <h2 id="header-reminders-title" className="text-xs font-semibold">
                   {missedCount > 0 ? 'Missed & Recent Reminders' : 'Reminders'}
                 </h2>
                 <p
+                  id="header-reminders-desc"
                   className="text-[11px]"
                   style={{ color: 'var(--cadence-popover-muted)' }}
                 >

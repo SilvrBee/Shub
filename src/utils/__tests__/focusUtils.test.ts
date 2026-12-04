@@ -257,6 +257,19 @@ describe('focusUtils — Pomodoro cycling, tab title & settings validation', () 
     expect(formatFocusTabTitle(sw, startMs + 125_000, 0, base)).toBe(
       '02:05 ↑ · Focus — Cadence'
     );
+
+    // Combined activeView label + running timer + unread reminders
+    expect(formatFocusTabTitle(null, 0, 0, base, 'Planner')).toBe('Planner · Cadence');
+    expect(formatFocusTabTitle(null, 0, 3, base, 'Tasks')).toBe('(3) Tasks · Cadence');
+    expect(formatFocusTabTitle(countdown, startMs + 300_000, 1, base, 'Planner')).toBe(
+      '(1) 20:00 · Organic Chem · Planner · Cadence'
+    );
+    expect(formatFocusTabTitle(brk, startMs + 60_000, 0, base, 'Home')).toBe(
+      '04:00 · Short break · Home · Cadence'
+    );
+    expect(formatFocusTabTitle(sw, startMs + 125_000, 0, base, 'Focus')).toBe(
+      '02:05 ↑ · Focus · Cadence'
+    );
   });
 
   it('validates and clamps focus settings and active session payloads safely', () => {
